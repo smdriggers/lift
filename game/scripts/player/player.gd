@@ -4,10 +4,14 @@ extends CharacterBody3D
 ## First-person crew member, simulated in ship space (the interior never moves).
 ## The owning peer simulates its own movement; position and look replicate to everyone else.
 ## M0 shortcut: movement is owner-authoritative. Host reconciliation comes later (IMPLEMENTATION.md §6).
+##
+## Stations: look at one and press E to take it; E again to leave. While operating, movement
+## keys go to the station, and the view may switch to the station's camera (turrets).
 
 const GRAVITY := 9.81
 const KILL_Y := -60.0
 const LOOK_DOWN_PITCH := -0.35
+const INTERACT_RANGE := 2.3
 
 ## DESIGN.md §5.1: a jog of 6.6 ft/s (2 m/s) is the reference pace along the keel.
 @export var walk_speed: float = 2.0
@@ -23,6 +27,10 @@ var debug_autowalk: bool = false
 var head: Node3D
 var camera: Camera3D
 var body_mesh: MeshInstance3D
+## The station this (local) player is operating, if any.
+var station: Station = null
+## The station under the crosshair, if any (local player only).
+var focus: Station = null
 var _ladders: Array[Area3D] = []
 
 
@@ -85,8 +93,41 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+# --- Stations -------------------------------------------------------------------
+
+func attach_station(s: Station) -> void:
+	station = s
+	velocity = Vector3.ZERO
+	var stand := s.stand_transform()
+	position = stand.origin
+	rotation.y = stand.basis.get_euler().y
+	head.rotation.x = 0.0
+	var cam := s.get_view_camera()
+	if cam != null:
+		cam.current = true
+	s.local_entered()
+
+
+func detach_station() -> void:
+	var s := station
+	station = null
+	camera.current = true
+	if s != null:
+		s.local_exited()
+
+
+# --- Input ----------------------------------------------------------------------
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority():
+		return
+	if event.is_action_pressed("interact"):
+		if station != null:
+			station.request_leave()
+		elif focus != null:
+			focus.request_enter()
+		return
+	if station != null and station.local_input(event):
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion := event as InputEventMouseMotion
@@ -101,6 +142,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_multiplayer_authority():
 		return
+	if station != null:
+		focus = null
+		station.local_physics(delta)
+		return
+	_update_focus()
+
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if debug_autowalk:
 		input = Vector2(0.0, -1.0)
@@ -127,6 +174,23 @@ func _physics_process(delta: float) -> void:
 
 	if position.y < KILL_Y:
 		respawn()
+
+
+func _update_focus() -> void:
+	focus = null
+	var from := camera.global_position
+	var to := from - camera.global_transform.basis.z * INTERACT_RANGE
+	var query := PhysicsRayQueryParameters3D.create(from, to, Station.INTERACT_LAYER)
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return
+	var collider := hit["collider"] as Node
+	if collider != null and collider.has_meta(&"station"):
+		var s := collider.get_meta(&"station") as Station
+		if s != null and s.occupant == 0:
+			focus = s
 
 
 ## On a ladder: W climbs (or descends when looking down), S does the opposite. No gravity.

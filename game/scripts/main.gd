@@ -11,6 +11,10 @@ extends Node
 ##   --autotest-shot=PATH [--shot-delay=S]  save a screenshot, then quit
 ##   --autotest-net=S [--autowalk]        client check: players replicated and ship moving
 ##   --autotest-host=S                    host check: a remote player joined and moved
+##   --station=NAME [--autogun]           take a station on spawn (Helm, Elevator,
+##                                        Telegraph_Port, Telegraph_Starboard, ChinTurret)
+##   --no-enemies                         no fighter waves
+##   --autotest-gunnery=S                 check that the turret shot down at least one fighter
 ##   --quit-after=S
 
 const INPUT_KEYS := {
@@ -20,13 +24,16 @@ const INPUT_KEYS := {
 	"move_right": KEY_D,
 	"jump": KEY_SPACE,
 	"sprint": KEY_SHIFT,
+	"interact": KEY_E,
+	"reload": KEY_R,
+	"station_center": KEY_C,
+	"toggle_lead_assist": KEY_L,
 	"ship_autopilot": KEY_P,
-	"ship_throttle_up": KEY_UP,
-	"ship_throttle_down": KEY_DOWN,
-	"ship_rudder_left": KEY_LEFT,
-	"ship_rudder_right": KEY_RIGHT,
-	"ship_elevator_up": KEY_PAGEUP,
-	"ship_elevator_down": KEY_PAGEDOWN,
+}
+
+const INPUT_MOUSE := {
+	"fire": MOUSE_BUTTON_LEFT,
+	"aim": MOUSE_BUTTON_RIGHT,
 }
 
 var game: Game
@@ -58,6 +65,9 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	game.debug_view = str(_args.get("view", ""))
 	game.debug_pitch_deg = _arg_float("pitch", 0.0)
 	game.debug_autowalk = _args.has("autowalk")
+	game.debug_station = str(_args.get("station", ""))
+	game.debug_autogun = _args.has("autogun")
+	game.combat_enabled = not _args.has("no-enemies")
 	add_child(game)
 
 	var err: Error = OK
@@ -88,6 +98,10 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_client(_arg_float("autotest-net", 6.0))
 	if _args.has("autotest-host"):
 		_autotest_host(_arg_float("autotest-host", 10.0))
+	if _args.has("autotest-bridge"):
+		_autotest_bridge()
+	if _args.has("autotest-gunnery"):
+		_autotest_gunnery(_arg_float("autotest-gunnery", 60.0))
 	if _args.has("report-after"):
 		_report_after(_arg_float("report-after", 5.0))
 
@@ -155,6 +169,40 @@ func _autotest_host(seconds: float) -> void:
 	get_tree().quit(0 if ok else 1)
 
 
+func _autotest_gunnery(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+	var ok := game.net_kills >= 1
+	print("GUNNERY_TEST %s kills=%d waves=%d hull_hits=%d rounds_in_flight=%d" % [
+		"PASS" if ok else "FAIL", game.net_kills, game.waves.net_wave, game.net_ship_hits, game.projectiles.count()])
+	get_tree().quit(0 if ok else 1)
+
+
+## Host/solo: crews the helm and both telegraphs in turn, rings FLANK, puts the wheel hard to
+## starboard, and checks the ship answers (engines acknowledge, speed rises, heading turns).
+func _autotest_bridge() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var st := game.ship.stations
+	var sc := game.ship_controller
+	for t_name: String in ["Telegraph_Port", "Telegraph_Starboard"]:
+		var t := st[t_name] as TelegraphStation
+		t.request_enter()
+		await get_tree().physics_frame
+		t.submit(5)
+	var helm := st["Helm"] as WheelStation
+	helm.request_enter()
+	await get_tree().physics_frame
+	helm.submit(1.0)
+	var heading0 := sc.heading_deg()
+	var speed0 := sc.speed()
+	await get_tree().create_timer(25.0).timeout
+	var turned := fposmod(sc.heading_deg() - heading0, 360.0)
+	var ok := (not sc.net_autopilot) and sc.acknowledged_order(-1) == 5 and sc.acknowledged_order(1) == 5 \
+		and sc.speed() > speed0 + 2.0 and turned > 5.0 and turned < 180.0 and helm.occupant == multiplayer.get_unique_id()
+	print("BRIDGE_TEST %s autopilot=%s acks=%s speed %.1f->%.1f m/s turned_to_starboard=%.1f deg helm_occupant=%d" % [
+		"PASS" if ok else "FAIL", sc.net_autopilot, sc.net_engine_acks, speed0, sc.speed(), turned, helm.occupant])
+	get_tree().quit(0 if ok else 1)
+
+
 ## Prints where the local player ended up (used to check ladders and walking).
 func _report_after(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
@@ -181,6 +229,13 @@ func _setup_input() -> void:
 		var ev := InputEventKey.new()
 		ev.physical_keycode = INPUT_KEYS[action]
 		InputMap.action_add_event(action, ev)
+	for action: String in INPUT_MOUSE:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		var mb := InputEventMouseButton.new()
+		mb.button_index = INPUT_MOUSE[action]
+		InputMap.action_add_event(action, mb)
 
 
 func _parse_args() -> void:
@@ -212,7 +267,7 @@ func _build_menu() -> void:
 	title.add_theme_font_size_override("font_size", 56)
 	box.add_child(title)
 	var sub := Label.new()
-	sub.text = "M0 prototype"
+	sub.text = "M1 prototype: anti-aircraft"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 

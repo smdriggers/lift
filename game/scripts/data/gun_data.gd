@@ -1,0 +1,33 @@
+class_name GunData
+extends Resource
+
+## Tunables for one gun type (IMPLEMENTATION.md §4.3, DESIGN.md §7.2-7.3).
+## Defaults are the ship's turret gun: M2-sized, tuned so lead and drop matter at 100-800 m.
+
+@export var muzzle_velocity: float = 520.0  # m/s
+@export var drag: float = 0.00006           # quadratic drag coefficient, 1/m
+@export var rate_of_fire: float = 9.0       # rounds per second
+@export var dispersion_deg: float = 0.25    # cone half-angle
+@export var tracer_interval: int = 3        # every Nth round is a tracer
+@export var damage: float = 12.0
+@export var lifetime: float = 4.0           # seconds before a round is discarded
+@export var ammo_per_box: int = 100
+@export var reload_time: float = 4.0
+@export var heat_per_shot: float = 0.012    # fraction of the overheat limit
+@export var cooling_per_second: float = 0.15
+@export var overheat_recover: float = 0.4   # can fire again once heat falls below this
+@export var slew_rate_deg: float = 110.0    # how fast the mount follows your aim
+@export var yaw_limit_deg: float = 160.0
+@export var pitch_min_deg: float = -70.0
+@export var pitch_max_deg: float = 15.0
+
+
+static func enemy_fighter_gun() -> GunData:
+	var g := GunData.new()
+	g.muzzle_velocity = 600.0
+	g.rate_of_fire = 12.0
+	g.dispersion_deg = 0.9
+	g.tracer_interval = 2
+	g.damage = 8.0
+	g.lifetime = 2.5
+	return g

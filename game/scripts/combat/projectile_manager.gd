@@ -1,0 +1,147 @@
+class_name ProjectileManager
+extends Node
+
+## All rounds in flight, in WORLD space (IMPLEMENTATION.md §4.3). Rounds are lightweight records
+## stepped each physics tick with swept hit tests, never rigid bodies.
+## Every peer simulates every round (the shooter broadcasts each shot); only the host applies
+## damage, so effects are local and cheap while outcomes stay authoritative.
+## Tracers render as stretched boxes in one MultiMesh under the World node.
+
+const TEAM_SHIP := 0
+const TEAM_ENEMY := 1
+const MAX_ROUNDS := 2048
+const MAX_TRACERS := 512
+const FOG_FLOOR_Y := 0.0
+
+
+class Round:
+	var pos: Vector3
+	var vel: Vector3
+	var age: float
+	var life: float
+	var drag: float
+	var damage: float
+	var team: int
+	var shooter: int
+	var tracer: bool
+
+
+var game: Game
+var _rounds: Array[Round] = []
+var _tracers: MultiMesh
+
+
+func setup(p_game: Game) -> void:
+	game = p_game
+	var box := BoxMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	box.material = mat
+	_tracers = MultiMesh.new()
+	_tracers.transform_format = MultiMesh.TRANSFORM_3D
+	_tracers.use_colors = true
+	_tracers.mesh = box
+	_tracers.instance_count = MAX_TRACERS
+	_tracers.visible_instance_count = 0
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Tracers"
+	mmi.multimesh = _tracers
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.extra_cull_margin = 16384.0
+	game.world.add_child(mmi)
+
+
+## Fire a round from this peer and broadcast it to everyone else.
+func fire(pos: Vector3, vel: Vector3, team: int, tracer: bool, damage: float, drag: float, life: float) -> void:
+	var shooter := multiplayer.get_unique_id()
+	_spawn(pos, vel, team, shooter, tracer, damage, drag, life)
+	_rpc_fire.rpc(pos, vel, team, shooter, tracer, damage, drag, life)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func _rpc_fire(pos: Vector3, vel: Vector3, team: int, shooter: int, tracer: bool, damage: float, drag: float, life: float) -> void:
+	_spawn(pos, vel, team, shooter, tracer, damage, drag, life)
+
+
+func _spawn(pos: Vector3, vel: Vector3, team: int, shooter: int, tracer: bool, damage: float, drag: float, life: float) -> void:
+	if _rounds.size() >= MAX_ROUNDS:
+		return
+	var r := Round.new()
+	r.pos = pos
+	r.vel = vel
+	r.life = life
+	r.drag = drag
+	r.damage = damage
+	r.team = team
+	r.shooter = shooter
+	r.tracer = tracer
+	_rounds.append(r)
+
+
+func count() -> int:
+	return _rounds.size()
+
+
+func _physics_process(delta: float) -> void:
+	var server := multiplayer.is_server()
+	var pose := game.ship_controller.display_pose
+	var fighters := game.alive_fighters()
+	var i := _rounds.size() - 1
+	while i >= 0:
+		var r := _rounds[i]
+		var p0 := r.pos
+		r.vel = Ballistics.step_velocity(r.vel, r.drag, delta)
+		r.pos += r.vel * delta
+		r.age += delta
+		var dead := r.age > r.life or r.pos.y < FOG_FLOOR_Y
+		if not dead and r.team == TEAM_SHIP:
+			for f: Fighter in fighters:
+				var part := f.hit_test(p0, r.pos)
+				if part >= 0:
+					game.fx.spark(r.pos)
+					if server:
+						f.apply_hit(part, r.damage, r.shooter)
+					dead = true
+					break
+		elif not dead and r.team == TEAM_ENEMY:
+			var hit := _ship_hit(pose, p0, r.pos)
+			if hit != Vector3.INF:
+				game.fx.spark(hit)
+				if server:
+					game.register_ship_hit()
+				dead = true
+		if dead:
+			_rounds[i] = _rounds[_rounds.size() - 1]
+			_rounds.pop_back()
+		i -= 1
+
+
+## First point of the segment inside the hull or control car, or Vector3.INF.
+func _ship_hit(pose: Transform3D, a_world: Vector3, b_world: Vector3) -> Vector3:
+	var a := ShipFrame.world_to_ship_point(pose, a_world)
+	var b := ShipFrame.world_to_ship_point(pose, b_world)
+	# Cheap reject against the hull's bounding capsule.
+	if absf(a.z) > ShipDims.LENGTH * 0.5 + 20.0 and absf(b.z) > ShipDims.LENGTH * 0.5 + 20.0 and signf(a.z) == signf(b.z):
+		return Vector3.INF
+	var steps := 6
+	for s: int in range(1, steps + 1):
+		var q := a.lerp(b, float(s) / float(steps))
+		if absf(q.z) < ShipDims.LENGTH * 0.5 and Vector2(q.x, q.y - ShipDims.AXIS_Y).length() < ShipDims.hull_radius(q.z):
+			return ShipFrame.ship_to_world_point(pose, q)
+	return Vector3.INF
+
+
+func _process(_delta: float) -> void:
+	var n := 0
+	for r: Round in _rounds:
+		if not r.tracer or n >= MAX_TRACERS:
+			continue
+		var length := clampf(r.vel.length() * 0.025, 2.0, 16.0)
+		var dir := r.vel.normalized()
+		var centre := r.pos - dir * (length * 0.5)
+		var xf := Transform3D(GreyboxBuilder.basis_along(dir) * Basis.from_scale(Vector3(0.12, 0.12, length)), centre)
+		_tracers.set_instance_transform(n, xf)
+		_tracers.set_instance_color(n, Color(5.0, 3.0, 1.0) if r.team == TEAM_SHIP else Color(5.0, 1.2, 0.8))
+		n += 1
+	_tracers.visible_instance_count = n

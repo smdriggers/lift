@@ -1,34 +1,116 @@
 class_name Hud
 extends CanvasLayer
 
-## M0 debug HUD: session/ship status, controls and a crosshair.
+## Prototype HUD: session/ship/combat status, station prompts and readouts, a crosshair,
+## hit markers, and the optional lead-assist reticle (L, off by default: DESIGN.md §7.2).
+
+const HIT_MARKER_TIME := 0.15
+const KILL_MARKER_TIME := 0.6
 
 var game: Game
-var _label: Label
+var lead_assist: bool = false
+var _status: Label
+var _station: Label
+var _overlay: Control
+var _hit_time: float = 0.0
+var _kill_time: float = 0.0
 
 
 func _ready() -> void:
-	_label = Label.new()
-	_label.position = Vector2(14.0, 10.0)
-	_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.92))
-	_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.8))
-	_label.add_theme_constant_override("outline_size", 5)
-	add_child(_label)
-
-	var cross := ColorRect.new()
-	cross.color = Color(1.0, 1.0, 1.0, 0.8)
-	cross.anchor_left = 0.5
-	cross.anchor_right = 0.5
-	cross.anchor_top = 0.5
-	cross.anchor_bottom = 0.5
-	cross.offset_left = -2.0
-	cross.offset_right = 2.0
-	cross.offset_top = -2.0
-	cross.offset_bottom = 2.0
-	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(cross)
+	_status = _label(Vector2(14.0, 10.0))
+	_station = _label(Vector2(14.0, 0.0))
+	_station.anchor_top = 1.0
+	_station.anchor_bottom = 1.0
+	_station.offset_top = -90.0
+	_overlay = Control.new()
+	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.draw.connect(_draw_overlay)
+	add_child(_overlay)
+	game.hit_confirmed.connect(_on_hit)
 
 
-func _process(_delta: float) -> void:
-	if game != null:
-		_label.text = game.status_text()
+func _label(pos: Vector2) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.92))
+	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.8))
+	l.add_theme_constant_override("outline_size", 5)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	return l
+
+
+func _on_hit(killed: bool) -> void:
+	_hit_time = HIT_MARKER_TIME
+	if killed:
+		_kill_time = KILL_MARKER_TIME
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_lead_assist"):
+		lead_assist = not lead_assist
+
+
+func _process(delta: float) -> void:
+	_hit_time = maxf(0.0, _hit_time - delta)
+	_kill_time = maxf(0.0, _kill_time - delta)
+	if game == null:
+		return
+	_status.text = game.status_text()
+	var p := game.local_player()
+	var lines := PackedStringArray()
+	if p != null and p.station != null:
+		lines.append(p.station.hud_text())
+		lines.append("E  leave station")
+	elif p != null and p.focus != null:
+		lines.append("E  %s" % p.focus.prompt_text())
+	else:
+		lines.append("WASD move  Shift sprint  Space jump  E use  Esc free mouse   Ladders: W climbs, look down + W descends")
+	lines.append("L  lead assist %s" % ("ON" if lead_assist else "OFF"))
+	_station.text = "\n".join(lines)
+	_overlay.queue_redraw()
+
+
+func _draw_overlay() -> void:
+	var size := _overlay.size
+	var c := size * 0.5
+	var p := game.local_player() if game != null else null
+	var turret: TurretStation = null
+	if p != null and p.station is TurretStation:
+		turret = p.station as TurretStation
+	if turret != null:
+		# Ring sight.
+		_overlay.draw_arc(c, 26.0, 0.0, TAU, 48, Color(1, 1, 1, 0.75), 1.5)
+		_overlay.draw_line(c + Vector2(-40, 0), c + Vector2(-10, 0), Color(1, 1, 1, 0.75), 1.5)
+		_overlay.draw_line(c + Vector2(10, 0), c + Vector2(40, 0), Color(1, 1, 1, 0.75), 1.5)
+		_overlay.draw_line(c + Vector2(0, 10), c + Vector2(0, 30), Color(1, 1, 1, 0.75), 1.5)
+		if lead_assist:
+			_draw_lead_markers(turret)
+	else:
+		_overlay.draw_rect(Rect2(c - Vector2(2, 2), Vector2(4, 4)), Color(1, 1, 1, 0.8))
+	if _hit_time > 0.0 or _kill_time > 0.0:
+		var col := Color(1.0, 0.25, 0.2) if _kill_time > 0.0 else Color(1, 1, 1)
+		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			_overlay.draw_line(c + d * 8.0, c + d * 16.0, col, 2.0)
+	if _kill_time > 0.0:
+		var font := ThemeDB.fallback_font
+		_overlay.draw_string(font, c + Vector2(-24, -40), "KILL", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1.0, 0.3, 0.25))
+
+
+## Lead-assist: a diamond where to aim for each fighter in front of the gun.
+func _draw_lead_markers(turret: TurretStation) -> void:
+	var cam := turret.get_view_camera()
+	var sc := game.ship_controller
+	var muzzle := turret.muzzle_world_position()
+	var root := ShipFrame.world_root_transform(sc.display_pose)
+	for f: Fighter in game.alive_fighters():
+		if f.position.distance_to(muzzle) > 1500.0:
+			continue
+		var dir := Ballistics.lead_direction(muzzle, sc.net_velocity, f.position, f.velocity, turret.gun.muzzle_velocity, turret.gun.drag)
+		var aim_scene := root * (muzzle + dir * 300.0)
+		if cam.is_position_behind(aim_scene):
+			continue
+		var s := cam.unproject_position(aim_scene)
+		var pts := PackedVector2Array([s + Vector2(0, -7), s + Vector2(7, 0), s + Vector2(0, 7), s + Vector2(-7, 0), s + Vector2(0, -7)])
+		_overlay.draw_polyline(pts, Color(1.0, 0.85, 0.3, 0.9), 1.5)

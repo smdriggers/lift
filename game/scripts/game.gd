@@ -1,26 +1,43 @@
 class_name Game
 extends Node3D
 
-## One play session: the ship (static, ship space), the world that moves around it,
-## the players, and the HUD. Built identically on every peer before connecting, so
-## replicated node paths always exist.
+## One play session: the ship (static, ship space), the world that moves around it, players,
+## enemies, rounds in flight, effects and the HUD. Built identically on every peer before
+## connecting, so replicated node paths always exist.
+
+signal hit_confirmed(killed: bool)
 
 var ship: ShipGreybox
 var ship_controller: ShipController
 var world: TestWorld
 var players: Node3D
+var enemies: Node3D
 var spawner: MultiplayerSpawner
+var enemy_spawner: MultiplayerSpawner
+var projectiles: ProjectileManager
+var fx: WorldFx
+var waves: WaveDirector
+var hud: Hud
 var environment: Environment
 
 ## Debug: start the local player at a named viewpoint (see ShipGreybox.debug_view).
 var debug_view: String = ""
 var debug_pitch_deg: float = 0.0
 var debug_autowalk: bool = false
+## Debug: take this station as soon as we spawn (e.g. "ChinTurret").
+var debug_station: String = ""
+var debug_autogun: bool = false
+var combat_enabled: bool = true
+
+# Replicated host -> clients.
+var net_kills: int = 0
+var net_ship_hits: int = 0
 
 var _next_spawn_index: int = 0
 
 
 func _ready() -> void:
+	add_to_group("game")
 	environment = _make_environment()
 	var we := WorldEnvironment.new()
 	we.environment = environment
@@ -32,11 +49,28 @@ func _ready() -> void:
 	ship_controller = ShipController.new()
 	ship_controller.name = "ShipController"
 	add_child(ship_controller)
+	ship_controller.bind_stations(
+		ship.stations["Helm"] as WheelStation,
+		ship.stations["Elevator"] as WheelStation,
+		ship.stations["Telegraph_Port"] as TelegraphStation,
+		ship.stations["Telegraph_Starboard"] as TelegraphStation)
 	world = TestWorld.new()
 	world.name = "World"
 	world.ship = ship_controller
 	world.environment = environment
 	add_child(world)
+	enemies = Node3D.new()
+	enemies.name = "Enemies"
+	world.add_child(enemies)
+
+	fx = WorldFx.new()
+	fx.name = "Fx"
+	add_child(fx)
+	fx.setup(world)
+	projectiles = ProjectileManager.new()
+	projectiles.name = "Projectiles"
+	add_child(projectiles)
+	projectiles.setup(self)
 
 	players = Node3D.new()
 	players.name = "Players"
@@ -46,12 +80,35 @@ func _ready() -> void:
 	spawner.spawn_path = NodePath("../Players")
 	spawner.spawn_function = _spawn_player
 	add_child(spawner)
+	enemy_spawner = MultiplayerSpawner.new()
+	enemy_spawner.name = "EnemySpawner"
+	enemy_spawner.spawn_path = NodePath("../World/Enemies")
+	enemy_spawner.spawn_function = _spawn_fighter
+	add_child(enemy_spawner)
 
-	var hud := Hud.new()
+	waves = WaveDirector.new()
+	waves.name = "Waves"
+	waves.game = self
+	waves.enabled = combat_enabled
+	add_child(waves)
+
+	var cfg := SceneReplicationConfig.new()
+	for prop: String in ["net_kills", "net_ship_hits"]:
+		var path := NodePath(".:" + prop)
+		cfg.add_property(path)
+		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	var sync := MultiplayerSynchronizer.new()
+	sync.name = "Sync"
+	sync.replication_config = cfg
+	add_child(sync)
+
+	hud = Hud.new()
 	hud.name = "Hud"
 	hud.game = self
 	add_child(hud)
 
+
+# --- Players --------------------------------------------------------------------
 
 ## Host (and solo): spawn our own player and one for each peer that joins.
 func begin_host() -> void:
@@ -67,6 +124,10 @@ func _on_peer_connected(peer_id: int) -> void:
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	print("[net] peer %d disconnected" % peer_id)
+	for node: Node in get_tree().get_nodes_in_group("stations"):
+		var s := node as Station
+		if s != null and s.occupant == peer_id:
+			s.occupant = 0
 	var p := players.get_node_or_null(str(peer_id))
 	if p != null:
 		p.queue_free()
@@ -91,8 +152,71 @@ func _spawn_player(data: Variant) -> Node:
 	if is_local:
 		p.head.rotation.x = deg_to_rad(debug_pitch_deg)
 		p.debug_autowalk = debug_autowalk
+		if debug_station != "":
+			_take_station_soon(debug_station)
 	return p
 
+
+func _take_station_soon(station_name: String) -> void:
+	await get_tree().create_timer(0.3).timeout
+	var s := ship.stations.get(station_name) as Station
+	if s == null:
+		push_warning("No station named %s" % station_name)
+		return
+	if s is TurretStation:
+		(s as TurretStation).debug_autogun = debug_autogun
+	s.request_enter()
+
+
+func local_player() -> Player:
+	return players.get_node_or_null(str(multiplayer.get_unique_id())) as Player
+
+
+# --- Enemies and combat -----------------------------------------------------------
+
+## Host: spawn a fighter on every peer.
+func spawn_fighter(id: int, pos: Vector3, yaw: float, seed_value: int) -> void:
+	enemy_spawner.spawn([id, pos, yaw, seed_value])
+
+
+func _spawn_fighter(data: Variant) -> Node:
+	var args: Array = data
+	var f := Fighter.new()
+	f.setup(self, args[0], args[1], args[2], args[3])
+	return f
+
+
+func alive_fighters() -> Array[Fighter]:
+	var out: Array[Fighter] = []
+	for child: Node in enemies.get_children():
+		var f := child as Fighter
+		if f != null and not f.is_down() and not f.is_queued_for_deletion():
+			out.append(f)
+	return out
+
+
+## Host: tell the shooter their round connected.
+func notify_hit(shooter: int, killed: bool) -> void:
+	if shooter == multiplayer.get_unique_id():
+		hit_confirmed.emit(killed)
+	elif shooter > 0:
+		_rpc_hit_marker.rpc_id(shooter, killed)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func _rpc_hit_marker(killed: bool) -> void:
+	hit_confirmed.emit(killed)
+
+
+func register_kill(_shooter: int) -> void:
+	net_kills += 1
+
+
+func register_ship_hit() -> void:
+	net_ship_hits += 1
+
+
+# --- Debug / HUD ------------------------------------------------------------------
 
 ## Debug: a fixed camera outside the hull, in ship space.
 func use_outside_camera() -> void:
@@ -108,13 +232,15 @@ func use_outside_camera() -> void:
 func status_text() -> String:
 	var sc := ship_controller
 	var lines := PackedStringArray()
-	lines.append("LIFT  M0 prototype   [%s]   players aboard: %d" % [Net.mode.to_upper(), players.get_child_count()])
-	lines.append("Ship  %.1f m/s   hdg %03d   alt %d m   throttle %d%%   rudder %+d%%   autopilot %s" % [
+	# Looked up at runtime (not the `Net` identifier) so scripts depending on Game still compile
+	# in `-s` test/tool runs, where autoloads are not loaded.
+	var net := get_node_or_null("/root/Net")
+	var mode := str(net.get("mode")) if net != null else "offline"
+	lines.append("LIFT  M1 prototype   [%s]   players aboard: %d" % [mode.to_upper(), players.get_child_count()])
+	lines.append("Ship  %.1f m/s   hdg %03d   alt %d m   engines %d%%   rudder %+d%%   elevator %+d%%   autopilot %s" % [
 		sc.speed(), int(sc.heading_deg()), int(sc.altitude()), int(sc.net_throttle * 100.0),
-		int(sc.net_rudder * 100.0), "ON" if sc.net_autopilot else "OFF"])
-	lines.append("WASD move  Shift sprint  Space jump  Mouse look  Esc free mouse   Ladder: W climbs, look down + W descends")
-	if multiplayer.is_server():
-		lines.append("Ship (host): P autopilot  Up/Down throttle  Left/Right rudder  PgUp/PgDn elevator")
+		int(sc.net_rudder * 100.0), int(sc.net_elevator * 100.0), "ON (P)" if sc.net_autopilot else "OFF (P)"])
+	lines.append("Wave %d   fighters %d   kills %d   hull hits taken %d" % [waves.net_wave, waves.net_alive, net_kills, net_ship_hits])
 	return "\n".join(lines)
 
 

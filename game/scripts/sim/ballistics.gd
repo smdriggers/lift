@@ -1,0 +1,56 @@
+class_name Ballistics
+extends RefCounted
+
+## Projectile physics in WORLD space (IMPLEMENTATION.md §4.3). Pure logic.
+## Rounds are integrated with gravity plus quadratic drag, and hit-tested with swept segments.
+
+const GRAVITY := Vector3(0.0, -9.81, 0.0)
+
+
+## New velocity after dt: gravity plus drag opposing motion (a = -k |v| v).
+static func step_velocity(vel: Vector3, drag: float, dt: float) -> Vector3:
+	return vel + (GRAVITY - vel * vel.length() * drag) * dt
+
+
+## Time for a round to travel `distance` under quadratic drag (ignoring gravity):
+## v(t) = v0 / (1 + k v0 t)  =>  d(t) = ln(1 + k v0 t) / k.
+static func flight_time(distance: float, muzzle_speed: float, drag: float) -> float:
+	if drag < 1e-7:
+		return distance / muzzle_speed
+	return (exp(drag * distance) - 1.0) / (drag * muzzle_speed)
+
+
+## True if the segment a->b passes within `radius` of `centre`.
+static func segment_hits_sphere(a: Vector3, b: Vector3, centre: Vector3, radius: float) -> bool:
+	var ab := b - a
+	var len2 := ab.length_squared()
+	var t := 0.0
+	if len2 > 1e-9:
+		t = clampf((centre - a).dot(ab) / len2, 0.0, 1.0)
+	return (a + ab * t).distance_squared_to(centre) <= radius * radius
+
+
+## Aim direction to hit a moving target. Accounts for the shooter's velocity (inherited by the
+## round), target motion, gravity drop and drag slowdown. Used by AI gunners, enemy fighters
+## and the optional lead-assist reticle.
+static func lead_direction(shooter_pos: Vector3, shooter_vel: Vector3, target_pos: Vector3, target_vel: Vector3, muzzle_speed: float, drag: float) -> Vector3:
+	var rel_vel := target_vel - shooter_vel
+	var aim := target_pos
+	for i: int in 8:
+		var t := flight_time(shooter_pos.distance_to(aim), muzzle_speed, drag)
+		aim = target_pos + rel_vel * t - GRAVITY * (0.5 * t * t)
+	return (aim - shooter_pos).normalized()
+
+
+## Returns `dir` randomly deflected within a cone of `half_angle_deg`.
+static func disperse(dir: Vector3, half_angle_deg: float, rng: RandomNumberGenerator) -> Vector3:
+	if half_angle_deg <= 0.0:
+		return dir
+	var side := dir.cross(Vector3.UP)
+	if side.length_squared() < 1e-6:
+		side = dir.cross(Vector3.RIGHT)
+	side = side.normalized()
+	var up := side.cross(dir).normalized()
+	var r := tan(deg_to_rad(half_angle_deg)) * sqrt(rng.randf())
+	var a := rng.randf() * TAU
+	return (dir + side * (cos(a) * r) + up * (sin(a) * r)).normalized()

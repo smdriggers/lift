@@ -244,7 +244,7 @@ Get each milestone playable before starting the next. Work out the remaining M0 
 
 ---
 
-## 9. M0 status (2026-12-07)
+## 9. M0 status (2026-12-07) — complete
 
 Branch `m0-foundations`. Everything here is a grey-box spike.
 
@@ -286,3 +286,41 @@ Run these from the repo root. `$GODOT` is `C:/Users/smdri/Downloads/Godot_v4.7.2
   - Host: `$GODOT --headless --path game -- --host --bind=127.0.0.1 --autotest-host=10`
   - Client: `$GODOT --headless --path game -- --join=127.0.0.1 --autotest-net=7 --autowalk`
 - Screenshot: `... -- --solo --view=bridge --autotest-shot=C:/path/shot.png`
+
+---
+
+## 10. M1 status (2026-12-08)
+
+Branch `m1-anti-aircraft`. Everything is still grey-box, and the numbers are first-pass tuning.
+
+**Built**
+- **Stations** (`scripts/stations/`): a base `Station` with replicated occupancy and state. The occupant's input goes to the host through `submit()`. Press E to take or leave a station.
+  - **Bridge:** helm wheel (A/D, C centres), elevator wheel (W/S), and port and starboard engine telegraphs (W/S step the order, and a needle shows the gondola's acknowledgement).
+  - **Chin turret:** reached by its own ladder from the keel. The mouse aims and the mount slews at a limited rate. LMB fires, RMB zooms, R reloads. There's a 100-round box and the gun overheats.
+- **`EngineSim`** (`scripts/sim/`): the telegraph order, then the gondola's acknowledgement after a delay, then the throttle ramps. Until AI crew arrive in M3/M4 every gondola counts as crewed by a stand-in. Autopilot (P) flies the ship until someone takes the helm.
+- **`Ballistics`** (`scripts/sim/`): quadratic drag, gravity, swept hit tests and a lead solver. Rounds inherit the ship's velocity.
+- **`ProjectileManager`:** the firing peer simulates its round and broadcasts it, and every peer simulates every round for tracers. Hits are applied only on the host. Enemy rounds hit-test the hull in ship space.
+- **`Fighter` and `WaveDirector`:** fighters make approach, attack and break runs, lead their shots, and have hit parts (engine, pilot, wings). Engine hits can set them on fire. Wave N sends N+1 fighters, up to 6.
+- **FX and HUD:** tracers and puffs (smoke, sparks, flashes, explosions) drawn with MultiMesh. The HUD shows a ring sight, hit and kill markers, and an optional lead-assist diamond (L).
+- **Data:** `GunData` holds the gun numbers, including the enemy fighter gun.
+
+**Verified**
+- 29 unit tests pass.
+- Solo autogun: 3 kills in 90 s.
+- Networked: a client crewing the turret gets kills on the host's fighters, and the host sees them.
+- Bridge: the telegraphs reach full ahead with all four gondolas acknowledging, the ship accelerates from 0.2 to 18.7 m/s, and the helm turns it 18° to starboard.
+- Screenshots of the bridge, the turret sight, the turret pit and the outside view look correct.
+
+**M1 shortcuts to revisit**
+- Hull hits are only counted. There's no ship damage model yet (M2).
+- Gondola crew are stand-ins. "Uncrewed gondolas ignore the telegraph" is implemented in `EngineSim` but unused until there's crew.
+- The sky is still the M0 test sky. The volumetric cloud decision (§4.10) moves to M2.
+- Players can't be hurt yet.
+
+### M1 commands
+In addition to the M0 commands:
+- Crew the turret: `$GODOT --path game -- --solo --station=ChinTurret`. The other stations are `Helm`, `Elevator`, `Telegraph_Port` and `Telegraph_Starboard`. `--view=turret` frames the turret pit.
+- No fighters: add `--no-enemies`.
+- Gunnery autotest: `$GODOT --headless --path game -- --solo --station=ChinTurret --autogun --autotest-gunnery=90`
+- Bridge autotest: `$GODOT --headless --path game -- --solo --autotest-bridge`
+- Networked gunnery: the host runs `--host --bind=127.0.0.1 --autotest-host=60` and the client runs `--join=127.0.0.1 --station=ChinTurret --autogun --autotest-gunnery=50`
