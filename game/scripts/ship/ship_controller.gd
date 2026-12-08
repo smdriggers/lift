@@ -8,6 +8,7 @@ extends Node
 ## Control sources (host):
 ## - Rudder: the helm wheel. Elevator: the elevator wheel.
 ## - Throttle: the telegraphs set orders; EngineSim gondolas acknowledge and spool.
+## - Buoyancy: BuoyancySim gives net static lift; the gas valves and ballast panel change it.
 ## - Debug autopilot (P, host): steers in a gentle circle while nobody holds the helm.
 ##   Taking the helm switches it off.
 
@@ -17,9 +18,12 @@ const CLIENT_SMOOTHING := 12.0
 const GONDOLA_SIDES := [-1, 1, -1, 1]
 
 @export var data: ShipData
+@export var buoyancy_data: BuoyancyData
 
 var motion: ShipMotion
 var engines: EngineSim
+## Host only: the authoritative buoyancy state.
+var buoyancy: BuoyancySim
 var autopilot: bool = true
 ## The ship's world pose for this frame, on every peer.
 var display_pose: Transform3D = Transform3D.IDENTITY
@@ -27,6 +31,7 @@ var display_pose: Transform3D = Transform3D.IDENTITY
 var helm: WheelStation
 var elevator_wheel: WheelStation
 var telegraphs: Dictionary = {} # side (int) -> TelegraphStation
+var gas_valves: GasValveStation
 
 # Replicated host -> clients.
 var net_position: Vector3 = START_POSITION
@@ -37,8 +42,18 @@ var net_rudder: float = 0.0
 var net_elevator: float = 0.0
 var net_autopilot: bool = true
 var net_engine_acks: PackedInt32Array = PackedInt32Array([3, 3, 3, 3])
+# Buoyancy readouts (gauges and HUD).
+var net_lift_kg: float = 0.0
+var net_mass_kg: float = 0.0
+var net_pressure_height: float = 0.0
+var net_gas_fraction: float = 1.0
+var net_leak_kg_s: float = 0.0
+var net_auto_venting: bool = false
+var net_ballast: PackedFloat32Array = PackedFloat32Array()
+var net_open_holes: int = 0
 
 var _time: float = 0.0
+var _initial_gas: float = 1.0
 
 
 func _ready() -> void:
@@ -47,9 +62,16 @@ func _ready() -> void:
 	motion = ShipMotion.new(data)
 	motion.position = START_POSITION
 	engines = EngineSim.new(GONDOLA_SIDES.size())
+	if buoyancy_data == null:
+		buoyancy_data = BuoyancyData.new()
+	buoyancy = BuoyancySim.new(ShipDims.gas_cell_volumes(), buoyancy_data)
+	buoyancy.weigh_off(START_POSITION.y)
+	_initial_gas = buoyancy.total_gas()
+	net_ballast = buoyancy.ballast.duplicate()
 	display_pose = motion.get_transform()
 	var cfg := SceneReplicationConfig.new()
-	for prop: String in ["net_position", "net_rotation", "net_velocity", "net_throttle", "net_rudder", "net_elevator", "net_autopilot", "net_engine_acks"]:
+	for prop: String in ["net_position", "net_rotation", "net_velocity", "net_throttle", "net_rudder", "net_elevator", "net_autopilot", "net_engine_acks",
+			"net_lift_kg", "net_mass_kg", "net_pressure_height", "net_gas_fraction", "net_leak_kg_s", "net_auto_venting", "net_ballast", "net_open_holes"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
@@ -59,10 +81,11 @@ func _ready() -> void:
 	add_child(sync)
 
 
-func bind_stations(p_helm: WheelStation, p_elevator: WheelStation, port: TelegraphStation, starboard: TelegraphStation) -> void:
+func bind_stations(p_helm: WheelStation, p_elevator: WheelStation, port: TelegraphStation, starboard: TelegraphStation, p_gas_valves: GasValveStation) -> void:
 	helm = p_helm
 	elevator_wheel = p_elevator
 	telegraphs = {-1: port, 1: starboard}
+	gas_valves = p_gas_valves
 
 
 func _physics_process(delta: float) -> void:
@@ -90,7 +113,13 @@ func _physics_process(delta: float) -> void:
 	elif elevator_wheel != null:
 		motion.elevator = elevator_wheel.value
 
+	buoyancy.vent_open = gas_valves.value if gas_valves != null else 0.0
+	buoyancy.step(delta, motion.position.y, _mean_abs_throttle())
+	motion.vertical_force = buoyancy.net_force()
+	motion.mass = buoyancy.total_mass()
+
 	motion.step(delta)
+	_publish_buoyancy()
 	net_position = motion.position
 	net_rotation = motion.get_basis().get_rotation_quaternion()
 	net_velocity = motion.get_velocity()
@@ -112,6 +141,50 @@ func _process(delta: float) -> void:
 		var target := net_position + net_velocity / CLIENT_SMOOTHING
 		var rot := display_pose.basis.get_rotation_quaternion().slerp(net_rotation, k)
 		display_pose = Transform3D(Basis(rot), display_pose.origin.lerp(target, k))
+
+
+func _mean_abs_throttle() -> float:
+	var t := 0.0
+	for th: float in engines.throttles:
+		t += absf(th)
+	return t / maxf(float(engines.count()), 1.0)
+
+
+func _publish_buoyancy() -> void:
+	net_lift_kg = buoyancy.net_lift_kg()
+	net_mass_kg = buoyancy.total_mass()
+	net_pressure_height = buoyancy.pressure_height()
+	net_gas_fraction = buoyancy.total_gas() / _initial_gas
+	net_leak_kg_s = buoyancy.leak_rate(motion.position.y) * buoyancy.data.lift_per_std_m3
+	net_auto_venting = buoyancy.auto_venting
+	if net_ballast != buoyancy.ballast:
+		net_ballast = buoyancy.ballast.duplicate()
+	net_open_holes = buoyancy.open_hole_count()
+
+
+## Host: start draining ballast bag `bag`.
+func release_ballast(bag: int) -> void:
+	if is_multiplayer_authority():
+		buoyancy.release_ballast(bag)
+
+
+## One-line buoyancy summary for the HUD.
+func buoyancy_text() -> String:
+	var ballast := 0.0
+	for b: float in net_ballast:
+		ballast += b
+	var t := "alt %d m   climb %+.1f m/s   static lift %+d kg   gas %d%%   ballast %d kg   pressure height %d m" % [
+		int(altitude()), climb_rate(), int(net_lift_kg), int(net_gas_fraction * 100.0), int(ballast), int(net_pressure_height)]
+	if net_auto_venting:
+		t += "   AUTO-VENTING"
+	if net_open_holes > 0:
+		t += "   %d holes leaking %.1f kg/s" % [net_open_holes, net_leak_kg_s]
+	return t
+
+
+## Climb rate, m/s.
+func climb_rate() -> float:
+	return net_velocity.y
 
 
 ## The order the gondolas on `side` have acknowledged (the fore gondola on that side).

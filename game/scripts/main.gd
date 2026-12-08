@@ -15,6 +15,7 @@ extends Node
 ##                                        Telegraph_Port, Telegraph_Starboard, ChinTurret)
 ##   --no-enemies                         no fighter waves
 ##   --autotest-gunnery=S                 check that the turret shot down at least one fighter
+##   --autotest-buoyancy                  drop ballast and vent gas from the bridge stations
 ##   --quit-after=S
 
 const INPUT_KEYS := {
@@ -100,6 +101,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_host(_arg_float("autotest-host", 10.0))
 	if _args.has("autotest-bridge"):
 		_autotest_bridge()
+	if _args.has("autotest-buoyancy"):
+		_autotest_buoyancy()
 	if _args.has("autotest-gunnery"):
 		_autotest_gunnery(_arg_float("autotest-gunnery", 60.0))
 	if _args.has("report-after"):
@@ -203,6 +206,34 @@ func _autotest_bridge() -> void:
 	get_tree().quit(0 if ok else 1)
 
 
+func _autotest_buoyancy() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var st := game.ship.stations
+	var sc := game.ship_controller
+	var lift0 := sc.net_lift_kg
+	var ballast := st["Ballast"] as BallastStation
+	ballast.request_enter()
+	await get_tree().physics_frame
+	ballast.submit(0)
+	ballast.submit(1)
+	await get_tree().create_timer(30.0).timeout
+	var lift_dropped := sc.net_lift_kg
+	var climb := sc.motion.vertical_speed
+	var valves := st["GasValves"] as GasValveStation
+	valves.request_enter()
+	await get_tree().physics_frame
+	valves.submit(1.0)
+	await get_tree().create_timer(15.0).timeout
+	valves.submit(0.0)
+	await get_tree().create_timer(1.0).timeout
+	var lift_vented := sc.net_lift_kg
+	var expected_vent := 15.0 * sc.buoyancy.data.vent_rate * sc.buoyancy.data.lift_per_std_m3
+	var ok := absf(lift0) < 5.0 and absf(lift_dropped - lift0 - 2.0 * sc.buoyancy.data.ballast_bag_mass) < 20.0 		and climb > 0.5 and absf(lift_dropped - lift_vented - expected_vent) < expected_vent * 0.15 		and valves.occupant == multiplayer.get_unique_id() and ballast.occupant == 0
+	print("BUOYANCY_TEST %s lift %+.0f -> ballast %+.0f (climb %.2f m/s) -> vented %+.0f (expected -%.0f) ballast=%s" % [
+		"PASS" if ok else "FAIL", lift0, lift_dropped, climb, lift_vented, expected_vent, sc.net_ballast])
+	get_tree().quit(0 if ok else 1)
+
+
 ## Prints where the local player ended up (used to check ladders and walking).
 func _report_after(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
@@ -267,7 +298,7 @@ func _build_menu() -> void:
 	title.add_theme_font_size_override("font_size", 56)
 	box.add_child(title)
 	var sub := Label.new()
-	sub.text = "M1 prototype: anti-aircraft"
+	sub.text = "M2 prototype: buoyancy and damage"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 

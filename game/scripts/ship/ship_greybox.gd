@@ -85,6 +85,9 @@ func debug_view(view: String) -> Transform3D:
 	match view:
 		"bridge":
 			return Transform3D(Basis.IDENTITY, Vector3(0.0, car_floor_y + 0.02, car_z + PARTITION_OFFSET - 1.0))
+		"bridge_stbd":
+			var zf := car_z - CAR_HALF_LENGTH
+			return Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-0.6, car_floor_y + 0.02, zf + 2.75))
 		"nav":
 			return Transform3D(Basis.IDENTITY, Vector3(0.0, car_floor_y + 0.02, car_z + 2.6))
 		"ladder":
@@ -360,10 +363,11 @@ func _build_bridge_fixtures(f: float, zf: float, zp: float) -> void:
 	# Elevator wheel (altitude): port side, facing inboard; the operator faces port.
 	_b.box(Vector3(-1.34, f + 0.5, zf + 2.4), Vector3(0.2, 1.0, 0.2), &"wood")
 	_add_station(WheelStation.make_elevator(), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-1.12, f, zf + 2.4)))
-	# Gas-venting control and ballast toggles, starboard side.
-	_b.box(Vector3(1.48, f + 1.2, zf + 2.2), Vector3(0.15, 0.6, 0.5), &"brass")
-	_b.strut(Vector3(1.38, f + 1.0, zf + 2.2), Vector3(1.2, f + 1.45, zf + 2.2), 0.05, &"gunmetal")
-	_b.box(Vector3(1.48, f + 1.2, zf + 3.0), Vector3(0.12, 0.4, 0.7), &"gunmetal")
+	# Gas valves (with the buoyancy gauges) and the ballast panel, starboard side, facing
+	# inboard; the operator faces starboard.
+	var face_stbd := Basis(Vector3.UP, -PI * 0.5)
+	_add_station(GasValveStation.make(), Transform3D(face_stbd, Vector3(1.32, f, zf + 2.2)))
+	_add_station(BallastStation.make(), Transform3D(face_stbd, Vector3(1.32, f, zf + 3.3)))
 	# Engine telegraphs in the front corners: one per side, each orders that side's gondolas.
 	for side: int in [-1, 1]:
 		_b.box(Vector3(float(side) * 1.1, f + 0.55, zf + 0.45), Vector3(0.25, 1.1, 0.25), &"", true)

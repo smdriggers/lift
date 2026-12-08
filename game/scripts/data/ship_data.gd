@@ -17,3 +17,9 @@ extends Resource
 @export var max_pitch_deg: float = 6.0
 ## How quickly pitch follows the elevator, 1/s.
 @export var pitch_response: float = 0.3
+
+@export_group("Vertical motion (buoyancy)")
+## Quadratic drag against climbing and sinking, N per (m/s)². High = slow, heavy height changes.
+@export var vertical_drag: float = 1100.0
+## Air the hull drags along when it moves up or down, kg (added mass).
+@export var added_mass: float = 40000.0

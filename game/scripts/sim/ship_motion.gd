@@ -4,7 +4,8 @@ extends RefCounted
 ## Integrates the ship's pose in WORLD space from its control inputs.
 ## Pure logic: no Node dependencies (IMPLEMENTATION.md §3.2).
 ## Conventions: forward = -Z, up = +Y. yaw 0 faces -Z; positive yaw turns to port (left).
-## Buoyancy is not modelled yet (M2); vertical motion comes from pitch only.
+## Vertical motion has two parts: flying along the pitched nose (dynamic lift from the
+## elevator), and a buoyant climb/sink driven by `vertical_force` from BuoyancySim.
 
 var data: ShipData
 var position: Vector3 = Vector3.ZERO
@@ -18,6 +19,12 @@ var throttle: float = 0.0
 var rudder: float = 0.0
 ## -1 (nose down) .. 1 (nose up).
 var elevator: float = 0.0
+## Net static lift, N (positive = up). Set each tick from BuoyancySim.
+var vertical_force: float = 0.0
+## Ship mass, kg. Set each tick from BuoyancySim.
+var mass: float = 52000.0
+## Buoyant climb rate, m/s (world up).
+var vertical_speed: float = 0.0
 
 
 func _init(p_data: ShipData = null) -> void:
@@ -39,6 +46,9 @@ func step(dt: float) -> void:
 	var target_pitch := clampf(elevator, -1.0, 1.0) * deg_to_rad(data.max_pitch_deg)
 	pitch += (target_pitch - pitch) * (1.0 - exp(-data.pitch_response * dt))
 
+	var drag := data.vertical_drag * vertical_speed * absf(vertical_speed)
+	vertical_speed += (vertical_force - drag) / (mass + data.added_mass) * dt
+
 	position += get_velocity() * dt
 
 
@@ -51,7 +61,7 @@ func get_forward() -> Vector3:
 
 
 func get_velocity() -> Vector3:
-	return get_forward() * speed
+	return get_forward() * speed + Vector3.UP * vertical_speed
 
 
 func get_transform() -> Transform3D:

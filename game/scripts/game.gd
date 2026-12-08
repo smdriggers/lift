@@ -53,7 +53,8 @@ func _ready() -> void:
 		ship.stations["Helm"] as WheelStation,
 		ship.stations["Elevator"] as WheelStation,
 		ship.stations["Telegraph_Port"] as TelegraphStation,
-		ship.stations["Telegraph_Starboard"] as TelegraphStation)
+		ship.stations["Telegraph_Starboard"] as TelegraphStation,
+		ship.stations["GasValves"] as GasValveStation)
 	world = TestWorld.new()
 	world.name = "World"
 	world.ship = ship_controller
@@ -236,10 +237,11 @@ func status_text() -> String:
 	# in `-s` test/tool runs, where autoloads are not loaded.
 	var net := get_node_or_null("/root/Net")
 	var mode := str(net.get("mode")) if net != null else "offline"
-	lines.append("LIFT  M1 prototype   [%s]   players aboard: %d" % [mode.to_upper(), players.get_child_count()])
-	lines.append("Ship  %.1f m/s   hdg %03d   alt %d m   engines %d%%   rudder %+d%%   elevator %+d%%   autopilot %s" % [
-		sc.speed(), int(sc.heading_deg()), int(sc.altitude()), int(sc.net_throttle * 100.0),
+	lines.append("LIFT  M2 prototype   [%s]   players aboard: %d" % [mode.to_upper(), players.get_child_count()])
+	lines.append("Ship  %.1f m/s   hdg %03d   engines %d%%   rudder %+d%%   elevator %+d%%   autopilot %s" % [
+		sc.speed(), int(sc.heading_deg()), int(sc.net_throttle * 100.0),
 		int(sc.net_rudder * 100.0), int(sc.net_elevator * 100.0), "ON (P)" if sc.net_autopilot else "OFF (P)"])
+	lines.append("Lift  " + sc.buoyancy_text())
 	lines.append("Wave %d   fighters %d   kills %d   hull hits taken %d" % [waves.net_wave, waves.net_alive, net_kills, net_ship_hits])
 	return "\n".join(lines)
 

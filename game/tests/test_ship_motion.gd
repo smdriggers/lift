@@ -59,3 +59,22 @@ func test_up_elevator_climbs() -> void:
 	_run(m, 60.0)
 	check(m.position.y > 50.0, "gains altitude with nose up")
 	check_near(rad_to_deg(m.pitch), m.data.max_pitch_deg, 0.1, "pitch settles at max")
+
+
+func test_buoyant_force_climbs_slowly_to_terminal_rate() -> void:
+	var m := ShipMotion.new()
+	m.vertical_force = 900.0 * 9.80665 # one ballast bag's worth of lift
+	_run(m, 5.0)
+	check(m.vertical_speed > 0.0 and m.vertical_speed < 1.0, "heavy: still slow after 5 s (%.2f m/s)" % m.vertical_speed)
+	_run(m, 120.0)
+	var terminal := sqrt(m.vertical_force / m.data.vertical_drag)
+	check_near(m.vertical_speed, terminal, 0.05, "settles at the drag-limited rate")
+	check(m.position.y > 100.0, "has climbed")
+
+
+func test_negative_lift_sinks() -> void:
+	var m := ShipMotion.new()
+	m.vertical_force = -2000.0 * 9.80665
+	_run(m, 60.0)
+	check(m.vertical_speed < -2.0, "sinking (%.2f m/s)" % m.vertical_speed)
+	check(m.get_velocity().y < -2.0, "velocity includes the sink, so rounds inherit it")
