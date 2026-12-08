@@ -24,6 +24,8 @@ var orders: PackedInt32Array = PackedInt32Array()
 var acks: PackedInt32Array = PackedInt32Array()
 var throttles: PackedFloat32Array = PackedFloat32Array()
 var crew: PackedInt32Array = PackedInt32Array()
+## Fraction of full power each gondola's engines can give (from EngineDamageSim).
+var power: PackedFloat32Array = PackedFloat32Array()
 var _timers: PackedFloat32Array = PackedFloat32Array()
 
 
@@ -33,6 +35,7 @@ func _init(count: int = 4) -> void:
 		acks.append(DEFAULT_ORDER)
 		throttles.append(0.0)
 		crew.append(CREW_STANDIN)
+		power.append(1.0)
 		_timers.append(0.0)
 
 
@@ -72,11 +75,11 @@ func step(dt: float) -> void:
 		throttles[i] = move_toward(throttles[i], target, throttle_rate * dt)
 
 
-## Combined throttle for ShipMotion: the mean of all gondolas.
+## Combined thrust for ShipMotion: the mean of all gondolas' throttle times their power.
 func total_throttle() -> float:
 	var sum := 0.0
-	for t: float in throttles:
-		sum += t
+	for i: int in count():
+		sum += throttles[i] * power[i]
 	return sum / float(maxi(count(), 1))
 
 
