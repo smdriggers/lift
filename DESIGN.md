@@ -214,10 +214,9 @@ One invented design:
 - ~~The detailed layout will come from the user's rough sketches.~~ **Layout [Decided], from the user's sketch** (`refs/bomb-bay-sketch.png`), in cross-section:
   - The keel catwalk runs straight through the bomb bay, between two bomb racks.
   - One tall rack each side of the keel, port and starboard, standing on the hull bottom and rising beside the keel. Each holds its bombs stacked on a hold/release mechanism.
-  - Each rack has its own bomb-bay doors in the hull underside directly below it: port doors and starboard doors.
+  - ~~Each rack has its own bomb-bay doors.~~ **[Decided]** One big pair of clamshell doors in the hull underside spans both racks and the keel catwalk. Hinged at their outer edges, they swing down and open, so with the doors open the catwalk crosses directly over open sky.
 - **[Proposed]**, my reading of the sketch, to confirm:
   - Bombs hang horizontally, nose forward, stacked in two columns about four high per rack (eight a side), as in the sketch's inset photo.
-  - Each side's doors are a pair hinged at their outer edges that swing down and open, clamshell style (the dashed lines).
 - **[Decided]** The standard bomb is WW2-style, as in the sketch's inset photo: a cylindrical general-purpose bomb with a rounded nose, a box-fin tail and painted bands, hung horizontally on the rack.
 - **[Decided]** The pear-shaped 1916 Zeppelin bomb (`refs/zeppelin-bomb-1916.webp`: cast body, ring tail, carrying shackle) comes later as an advanced bomb type.
 - Dropping bombs lightens the ship (6.2).
