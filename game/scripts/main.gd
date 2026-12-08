@@ -22,6 +22,8 @@ extends Node
 ##   --start-altitude=M --fog-countdown=S override the start altitude and fog clock
 ##   --autotest-fog                       sink into the fog floor; check countdown and loss
 ##   --autotest-crew                      shoot the chin-turret gunner; check death and keel respawn
+##   --no-standins                        uncrewed engine gondolas hold their throttle
+##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
 ##   --quit-after=S
 
 const INPUT_KEYS := {
@@ -73,6 +75,7 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	game.debug_pitch_deg = _arg_float("pitch", 0.0)
 	game.debug_autowalk = _args.has("autowalk")
 	game.debug_station = str(_args.get("station", ""))
+	game.debug_no_standins = _args.has("no-standins")
 	game.debug_start_altitude = _arg_float("start-altitude", NAN)
 	game.debug_fog_countdown = _arg_float("fog-countdown", -1.0)
 	game.debug_autogun = _args.has("autogun")
@@ -111,6 +114,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_bridge()
 	if _args.has("autotest-buoyancy"):
 		_autotest_buoyancy()
+	if _args.has("autotest-gondola"):
+		_autotest_gondola()
 	if _args.has("autotest-crew"):
 		_autotest_crew()
 	if _args.has("autotest-fog"):
@@ -248,6 +253,42 @@ func _autotest_buoyancy() -> void:
 	var ok := absf(lift0) < 5.0 and absf(lift_dropped - lift0 - 2.0 * sc.buoyancy.data.ballast_bag_mass) < 20.0 		and climb > 0.5 and absf(lift_dropped - lift_vented - expected_vent) < expected_vent * 0.15 		and valves.occupant == multiplayer.get_unique_id() and ballast.occupant == 0
 	print("BUOYANCY_TEST %s lift %+.0f -> ballast %+.0f (climb %.2f m/s) -> vented %+.0f (expected -%.0f) ballast=%s" % [
 		"PASS" if ok else "FAIL", lift0, lift_dropped, climb, lift_vented, expected_vent, sc.net_ballast])
+	get_tree().quit(0 if ok else 1)
+
+
+## Walk from the keel down the catwalk into gondola 1, take its engine controls, have the
+## bridge ring FLANK on the port telegraph, and check: the stand-in crewed port gondola (3) answers by itself, ours
+## doesn't until we move the reply handle, then its throttle follows.
+func _autotest_gondola() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var st := game.ship.stations
+	var sc := game.ship_controller
+	var p := game.local_player()
+	var tele := st["Telegraph_Port"] as TelegraphStation
+	var start := game.ship.debug_view("gondola_walk_0")
+	p.position = start.origin
+	p.rotation.y = start.basis.get_euler().y
+	p.debug_autowalk = true
+	await get_tree().create_timer(6.0).timeout
+	p.debug_autowalk = false
+	var c := game.ship.gondola_centre(0)
+	var inside := absf(p.position.x - c.x) < 1.4 and absf(p.position.y - (c.y - ShipGreybox.GONDOLA_HALF.y)) < 0.2
+	var engine := st["Engine_0"] as EngineStation
+	engine.request_enter()
+	await get_tree().create_timer(0.5).timeout
+	# The bridge rings FLANK (set on the host directly: our one player is busy in the gondola).
+	tele._apply(5)
+	await get_tree().create_timer(sc.engines.ack_delay + 1.5).timeout
+	var unanswered := sc.reply_setting(0) == EngineSim.DEFAULT_ORDER and sc.reply_setting(2) == 5
+	var throttle0 := sc.engine_throttle(0)
+	engine.submit(4)
+	await get_tree().physics_frame
+	engine.submit(5)
+	await get_tree().create_timer(3.0).timeout
+	var answered := sc.reply_setting(0) == 5 and sc.engine_throttle(0) > throttle0 + 0.3
+	var ok := inside and engine.occupant == p.peer_id and unanswered and answered
+	print("GONDOLA_TEST %s walked_in=%s pos=%s crewed=%s stand-in answered alone=%s ours waited=%s answered+spooled=%s throttle %.2f->%.2f" % [
+		"PASS" if ok else "FAIL", inside, p.position, engine.occupant == p.peer_id, sc.reply_setting(2) == 5, unanswered, answered, throttle0, sc.engine_throttle(0)])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -426,7 +467,7 @@ func _build_menu() -> void:
 	title.add_theme_font_size_override("font_size", 56)
 	box.add_child(title)
 	var sub := Label.new()
-	sub.text = "M2 prototype: buoyancy and damage"
+	sub.text = "M3 prototype: the whole crew"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 

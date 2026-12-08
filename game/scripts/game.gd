@@ -28,6 +28,8 @@ var debug_autowalk: bool = false
 ## Debug: start altitude (m, NAN = default) and fog countdown (s, <= 0 = default) overrides.
 var debug_start_altitude: float = NAN
 var debug_fog_countdown: float = -1.0
+## Debug: uncrewed gondolas hold their throttle instead of using stand-in crews.
+var debug_no_standins: bool = false
 ## Debug: take this station as soon as we spawn (e.g. "ChinTurret").
 var debug_station: String = ""
 var debug_autogun: bool = false
@@ -65,6 +67,9 @@ func _ready() -> void:
 		ship.stations["Telegraph_Port"] as TelegraphStation,
 		ship.stations["Telegraph_Starboard"] as TelegraphStation,
 		ship.stations["GasValves"] as GasValveStation)
+	for i: int in ShipGreybox.ENGINE_GONDOLAS.size():
+		ship_controller.engine_stations.append(ship.stations["Engine_%d" % i] as EngineStation)
+	ship_controller.standin_crews = not debug_no_standins
 	world = TestWorld.new()
 	world.name = "World"
 	world.ship = ship_controller
@@ -260,7 +265,7 @@ func status_text() -> String:
 	# in `-s` test/tool runs, where autoloads are not loaded.
 	var net := get_node_or_null("/root/Net")
 	var mode := str(net.get("mode")) if net != null else "offline"
-	lines.append("LIFT  M2 prototype   [%s]   players aboard: %d" % [mode.to_upper(), players.get_child_count()])
+	lines.append("LIFT  M3 prototype   [%s]   players aboard: %d" % [mode.to_upper(), players.get_child_count()])
 	lines.append("Ship  %.1f m/s   hdg %03d   engines %d%%   rudder %+d%%   elevator %+d%%   autopilot %s" % [
 		sc.speed(), int(sc.heading_deg()), int(sc.net_throttle * 100.0),
 		int(sc.net_rudder * 100.0), int(sc.net_elevator * 100.0), "ON (P)" if sc.net_autopilot else "OFF (P)"])

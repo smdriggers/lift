@@ -39,6 +39,11 @@ var helm: WheelStation
 var elevator_wheel: WheelStation
 var telegraphs: Dictionary = {} # side (int) -> TelegraphStation
 var gas_valves: GasValveStation
+## Engine stations, one per gondola (same order as GONDOLA_SIDES).
+var engine_stations: Array[EngineStation] = []
+## Gondolas nobody is crewing acknowledge by themselves (a stand-in for AI crew until M4).
+## False: an uncrewed gondola holds its last throttle (the full rule, DESIGN.md §6.1).
+var standin_crews: bool = true
 
 # Replicated host -> clients.
 var net_position: Vector3 = Vector3(0.0, DEFAULT_START_ALTITUDE, 0.0)
@@ -49,6 +54,7 @@ var net_rudder: float = 0.0
 var net_elevator: float = 0.0
 var net_autopilot: bool = true
 var net_engine_acks: PackedInt32Array = PackedInt32Array([3, 3, 3, 3])
+var net_engine_throttles: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 # Buoyancy readouts (gauges and HUD).
 var net_lift_kg: float = 0.0
 var net_mass_kg: float = 0.0
@@ -87,7 +93,7 @@ func _ready() -> void:
 	net_ballast = buoyancy.ballast.duplicate()
 	display_pose = motion.get_transform()
 	var cfg := SceneReplicationConfig.new()
-	for prop: String in ["net_position", "net_rotation", "net_velocity", "net_throttle", "net_rudder", "net_elevator", "net_autopilot", "net_engine_acks",
+	for prop: String in ["net_position", "net_rotation", "net_velocity", "net_throttle", "net_rudder", "net_elevator", "net_autopilot", "net_engine_acks", "net_engine_throttles",
 			"net_lift_kg", "net_mass_kg", "net_pressure_height", "net_gas_fraction", "net_leak_kg_s", "net_auto_venting", "net_ballast", "net_open_holes",
 			"net_fog_time_left", "net_in_fog", "net_ship_lost", "net_fog_clearance"]:
 		var path := NodePath(".:" + prop)
@@ -119,6 +125,11 @@ func _physics_process(delta: float) -> void:
 		var t := telegraphs.get(GONDOLA_SIDES[i]) as TelegraphStation
 		if t != null:
 			engines.set_order(i, t.order)
+		var es: EngineStation = engine_stations[i] if i < engine_stations.size() else null
+		if es != null and es.occupant != 0:
+			engines.set_crew(i, EngineSim.CREW_MANUAL)
+		else:
+			engines.set_crew(i, EngineSim.CREW_STANDIN if standin_crews else EngineSim.CREW_NONE)
 	engines.step(delta)
 	motion.throttle = engines.total_throttle()
 
@@ -147,6 +158,7 @@ func _physics_process(delta: float) -> void:
 	net_elevator = motion.elevator
 	net_autopilot = autopilot
 	net_engine_acks = engines.acks.duplicate()
+	net_engine_throttles = engines.throttles.duplicate()
 
 
 func _process(delta: float) -> void:
@@ -160,6 +172,29 @@ func _process(delta: float) -> void:
 		var target := net_position + net_velocity / CLIENT_SMOOTHING
 		var rot := display_pose.basis.get_rotation_quaternion().slerp(net_rotation, k)
 		display_pose = Transform3D(Basis(rot), display_pose.origin.lerp(target, k))
+
+
+## The order the bridge telegraph is showing for gondola i.
+func ordered_setting(i: int) -> int:
+	var t := telegraphs.get(GONDOLA_SIDES[i]) as TelegraphStation
+	return t.order if t != null else EngineSim.DEFAULT_ORDER
+
+
+## The setting gondola i has acknowledged (its reply handle).
+func reply_setting(i: int) -> int:
+	return net_engine_acks[i] if i < net_engine_acks.size() else EngineSim.DEFAULT_ORDER
+
+
+func engine_throttle(i: int) -> float:
+	return net_engine_throttles[i] if i < net_engine_throttles.size() else 0.0
+
+
+## Host: the crew at gondola i moved its reply handle.
+func set_engine_reply(i: int, reply: int) -> void:
+	if is_multiplayer_authority():
+		engines.set_crew(i, EngineSim.CREW_MANUAL)
+		engines.set_reply(i, reply)
+		net_engine_acks = engines.acks.duplicate()
 
 
 func _mean_abs_throttle() -> float:

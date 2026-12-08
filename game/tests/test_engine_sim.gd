@@ -28,7 +28,7 @@ func test_crewed_gondola_acknowledges_after_delay() -> void:
 func test_uncrewed_gondola_holds_last_throttle() -> void:
 	var e := EngineSim.new(1)
 	_run(e, 10.0)
-	e.crewed[0] = false
+	e.set_crew(0, EngineSim.CREW_NONE)
 	e.set_order(0, 1)
 	_run(e, 20.0)
 	check(e.acks[0] == EngineSim.DEFAULT_ORDER, "no acknowledgement without crew")
@@ -49,3 +49,23 @@ func test_order_is_clamped() -> void:
 	check(e.orders[0] == EngineSim.SETTING_NAMES.size() - 1, "clamped to FLANK")
 	e.set_order(0, -3)
 	check(e.orders[0] == 0, "clamped to ASTERN")
+
+
+func test_manual_crew_acknowledges_only_when_reply_is_set() -> void:
+	var e := EngineSim.new(1)
+	_run(e, 10.0)
+	e.set_crew(0, EngineSim.CREW_MANUAL)
+	e.set_order(0, 5)
+	_run(e, e.ack_delay * 3.0)
+	check(e.acks[0] == EngineSim.DEFAULT_ORDER, "a player gondola doesn't answer by itself")
+	check_near(e.throttles[0], 0.55, 0.001, "throttle stays at the last acknowledged setting")
+	e.set_reply(0, 5)
+	check(e.acks[0] == 5, "reply handle acknowledges")
+	_run(e, 10.0)
+	check_near(e.throttles[0], 1.0, 0.001, "throttle follows the reply")
+
+
+func test_reply_ignored_without_manual_crew() -> void:
+	var e := EngineSim.new(1)
+	e.set_reply(0, 0)
+	check(e.acks[0] == EngineSim.DEFAULT_ORDER, "stand-in gondola ignores stray replies")
