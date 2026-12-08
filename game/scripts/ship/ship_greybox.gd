@@ -162,6 +162,12 @@ func debug_view(view: String) -> Transform3D:
 		"dorsal_gun_ladder":
 			# On the dorsal catwalk at the foot of the ladder up to the dorsal gun.
 			return Transform3D(Basis(Vector3.UP, PI), Vector3(SHAFT_X, ShipDims.dorsal_floor_y(dorsal_gun_z) + 0.05, dorsal_gun_z))
+		"quarters":
+			# On the keel aft of the crew quarters, looking forward along them.
+			return Transform3D(Basis.IDENTITY, Vector3(0.0, ShipDims.keel_floor_y(29.5) + 0.05, 29.5))
+		"ballast_fwd":
+			# On the keel aft of the forward ballast bags, looking forward.
+			return Transform3D(Basis.IDENTITY, Vector3(0.0, ShipDims.keel_floor_y(-38.0) + 0.05, -38.0))
 		"keel_mid":
 			return Transform3D(Basis.IDENTITY, Vector3(0.0, ShipDims.keel_floor_y(7.5) + 0.05, 7.5))
 		"bridge_stbd":
@@ -586,6 +592,21 @@ func _build_turret_pit() -> void:
 	add_child(lamp)
 
 	_add_station(TurretStation.make("ChinTurret", "the chin turret"), Transform3D(Basis.IDENTITY, Vector3(0.0, y, turret_z - 0.5)))
+
+
+## True if the keel's `side` (x sign) is free of doors, ladders and floor hatches between z0 and
+## z1, so bay contents can go there.
+func keel_side_clear(z0: float, z1: float, side: float) -> bool:
+	var ext := ShipDims.keel_extent()
+	if z0 < ext.x + 1.0 or z1 > ext.y - 1.0:
+		return false
+	for hz: Vector2 in _hatches:
+		if z1 > hz.x - 0.6 and z0 < hz.y + 0.6:
+			return false
+	for d: Vector3 in _side_doors + _shafts:
+		if z1 > d.x - 0.6 and z0 < d.y + 0.6 and signf(d.z) == signf(side):
+			return false
+	return true
 
 
 func _in_shaft(za: float, zb: float, side: float) -> bool:

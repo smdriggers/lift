@@ -429,6 +429,11 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
   - 60,000 kg·m makes one degree of trim, capped at 12°. Trim adds to the elevator's target pitch, so with forward speed it also climbs or dives.
   - The ballast bags hang at z −82, −72, −52, −42 (forward) and 42, 52, 72, 82 (aft). The ballast station labels each one fwd or aft.
   - The gas-valve panel has a TRIM gauge (needle up = level, ±10° full scale), and the HUD shows trim from 0.5°.
+- **Keel bays** (`KeelBays`), grey-box contents open to the walkway (DESIGN.md §5.2):
+  - The eight water ballast bags hang at their `BuoyancyData` positions, on alternate sides. Each shrinks as it drains, so the crew can see which are spent.
+  - Fuel tanks hang in pairs in the bays just outside the keel's side walls, under the gas cells.
+  - Crew quarters from z 10.5 to 27.5: low cots or a folding table along both sides of the walkway, with hammocks slung above them parallel to it (`refs/keel-crew-quarters.jpg`).
+  - Nothing goes where it would block a door, ladder or hatch (`ShipGreybox.keel_side_clear`).
 - **Ladders:** pushing towards the rungs only climbs, so you can't drift off a ladder that has nothing behind it. At the top you step off. Ladders up from the keel sit beside the walkway (x = 0.75), and the keel's side wall is cut to 0.8 m there.
 
 **Verified**
@@ -449,7 +454,7 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 - All M1 and M2 autotests and the LAN test still pass.
 
 **Still to do for M3**
-- The girder and walkway kit, and keel bays with their contents (tanks, berths, ballast bags) along the full length.
+- The girder and walkway kit (the art pass). Keel bay contents are grey-box: more bay types (food and ammo lockers, water tanks, the speaking tube) can follow the same pattern.
 - The bomb bay room. Its layout is **[Open]**, waiting on the user's sketches.
 - Side catwalks: later, timing not set (DESIGN.md §5.3).
 - Gondola walls, glass and rails are grey-box.
@@ -459,7 +464,7 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 - Trim: `$GODOT --headless --path game -- --solo --no-enemies --autotest-trim`. Dropping the four forward bags trims the ship 3.7° nose up.
 - Control surfaces: `$GODOT --headless --path game -- --solo --no-enemies --autotest-controls`.
 - Holes on cell faces and tops: `$GODOT --headless --path game -- --solo --no-enemies --autotest-holes`.
-- Views: `dorsal` (on the dorsal catwalk amidships) and `dorsal_gun_ladder`. `top_ladder` is now the foot of ring ladder 9.
+- Views: `dorsal` (on the dorsal catwalk amidships), `dorsal_gun_ladder`, `quarters` (looking forward along the crew quarters) and `ballast_fwd`. `top_ladder` is now the foot of ring ladder 9.
 - Jams: `$GODOT --headless --path game -- --solo --no-enemies --autotest-jam`. Turret damage and repair: `--autotest-turret`. Both also work as a client joining a host.
 - Engine damage loop: `$GODOT --headless --path game -- --solo --no-enemies --autotest-engine`. `--debug-engine-fire` sets engine 1 alight after 1 s (pair it with `--view=gondola_0`).
 - Crew death: `$GODOT --headless --path game -- --solo --no-enemies --autotest-crew`. It also works as a client joining a host.

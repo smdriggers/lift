@@ -19,6 +19,7 @@ var fx: WorldFx
 var gas_damage: GasDamage
 var engine_damage: EngineDamage
 var control_surfaces: ControlSurfaces
+var keel_bays: KeelBays
 var waves: WaveDirector
 var hud: Hud
 var environment: Environment
@@ -98,6 +99,10 @@ func _ready() -> void:
 	control_surfaces.setup(self)
 	add_child(control_surfaces)
 	ship_controller.surfaces = control_surfaces.sim
+	keel_bays = KeelBays.new()
+	keel_bays.name = "KeelBays"
+	keel_bays.game = self
+	add_child(keel_bays)
 	projectiles = ProjectileManager.new()
 	projectiles.name = "Projectiles"
 	add_child(projectiles)
