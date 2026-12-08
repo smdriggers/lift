@@ -213,7 +213,7 @@ One invented design:
 - The bomb bay is a room in the keel. Its doors open in the hull underside to drop ordnance.
 - ~~The detailed layout will come from the user's rough sketches.~~ **Layout [Decided], from the user's sketch** (`refs/bomb-bay-sketch.png`), in cross-section:
   - The keel catwalk runs straight through the bomb bay, between two bomb racks.
-  - One tall rack each side of the keel, port and starboard, standing on the hull bottom and rising beside the keel. Each holds its bombs stacked on a hold/release mechanism.
+  - Tall racks stand each side of the keel, port and starboard, on the hull bottom and rising beside the keel. Each holds its bombs stacked on a hold/release mechanism.
   - ~~Each rack has its own bomb-bay doors.~~ **[Decided]** One big pair of clamshell doors in the hull underside spans both racks and the keel catwalk. Hinged at their outer edges, they swing down and open, so with the doors open the catwalk crosses directly over open sky.
 - **[Decided]** Four racks: two on each side of the keel catwalk. Each holds six bombs, so the ship carries 24.
 - **[Proposed]** Each side's two racks stand one behind the other along the bay. Each rack holds its six bombs in two columns of three, hanging horizontally with the nose forward.
