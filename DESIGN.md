@@ -146,10 +146,12 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
 ### 6.4 Gas cell damage [Decided]
 - Gas cells take damage as holes. Patching works like boarding up holes in Sea of Thieves.
 - **[Proposed]** Each hole leaks at a rate set by its size. A patch stops the leak but doesn't restore lost gas. Gas can only be refilled between missions.
+- **[Proposed]** Hits close together enlarge one hole rather than making many. Each hole is patched from the keel walkway, at the underside of its cell, since crew can't climb girders to the hull skin.
 
 ### 6.5 Fog floor [Decided in concept; details Proposed]
 - Below the islands is a fog layer you can't see through.
 - When the ship's lowest point enters the fog, a **countdown** starts (about 60 s, tunable). Climb out before it ends.
+- **[Proposed]** Once clear of the fog the clock recovers at 1 s per second, so dipping in and out repeatedly still runs it down.
 - **[Proposed]** If the countdown runs out, the ship is lost and the mission fails. Inside the fog visibility is near zero, instruments are what you fly by, and the ambience turns threatening.
 - What happens after a loss (restart the mission, or campaign consequences) is **[Open]**.
 

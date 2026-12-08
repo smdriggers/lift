@@ -162,7 +162,7 @@ Keep simulation logic in plain classes (`RefCounted` / static functions in `scri
 - **Death [Decided]:** an AI crew member who dies is removed from the roster for good. A player who dies respawns at the `SPAWN_keel_central` marker amidships after a tunable delay.
 
 ### 4.10 World [Proposed]
-- **Sky:** a procedural sky plus volumetric clouds. Choose between Godot volumetric fog and a cloud shader during M1.
+- **Sky:** a procedural sky plus volumetric clouds. Choose between Godot volumetric fog and a cloud shader before the M7 art pass (deferred from M1; the test sky is enough for greybox milestones).
 - **Islands:** imported meshes placed in world space. For distant islands, swap in impostors or reduced LODs.
 - **Fog floor:** an altitude plane drawn with a fog volume and shader. `FogFloor` checks the ship's lowest point against the plane and drives the countdown.
 - **Window rain:** a `window_rain.gdshader` applied to the glass meshes in the control car.
@@ -216,8 +216,8 @@ Taken from `zeppelin-blender-brief.md`:
 | # | Name | Goal / exit criteria |
 |---|---|---|
 | **M0** | Foundations | Godot project in `game/`, version pinned. Ship-fixed frame spike: walk around a grey-box keel and control car while the ship flies and turns through a test sky. Two peers on LAN walking together. Unit tests running. **Done (2026-12-07), see §9.** |
-| **M1** | Anti-aircraft slice | Control car blockout with helm and telegraphs; one turret with physics ballistics (lead + drop, ship velocity inherited); fighters doing strafe runs; plane damage and kills; tracers; a basic HUD. **Is shooting planes fun?** |
-| **M2** | Buoyancy & damage | `BuoyancySim` + `ShipMotion` fully wired. Venting, ballast and gauges. Gas cell holes and patching. Fog floor countdown and ship loss. |
+| **M1** | Anti-aircraft slice | Control car blockout with helm and telegraphs; one turret with physics ballistics (lead + drop, ship velocity inherited); fighters doing strafe runs; plane damage and kills; tracers; a basic HUD. **Is shooting planes fun?** **Done (2026-12-08), see §10.** |
+| **M2** | Buoyancy & damage | `BuoyancySim` + `ShipMotion` fully wired. Venting, ballast and gauges. Gas cell holes and patching. Fog floor countdown and ship loss. **Done (2026-12-08), see §11.** |
 | **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. |
 | **M4** | AI crew | Navmesh, crew orders over comms, AI at the engines, AI gunners, patching and resupply tasks. Solo play is viable. |
 | **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. |
@@ -314,7 +314,7 @@ Branch `m1-anti-aircraft`. Everything is still grey-box, and the numbers are fir
 **M1 shortcuts to revisit**
 - Hull hits are only counted. There's no ship damage model yet (M2).
 - Gondola crew are stand-ins. "Uncrewed gondolas ignore the telegraph" is implemented in `EngineSim` but unused until there's crew.
-- The sky is still the M0 test sky. The volumetric cloud decision (§4.10) moves to M2.
+- The sky is still the M0 test sky. The volumetric cloud decision (§4.10) is deferred to the art pass.
 - Players can't be hurt yet.
 
 ### M1 commands
@@ -324,3 +324,50 @@ In addition to the M0 commands:
 - Gunnery autotest: `$GODOT --headless --path game -- --solo --station=ChinTurret --autogun --autotest-gunnery=90`
 - Bridge autotest: `$GODOT --headless --path game -- --solo --autotest-bridge`
 - Networked gunnery: the host runs `--host --bind=127.0.0.1 --autotest-host=60` and the client runs `--join=127.0.0.1 --station=ChinTurret --autogun --autotest-gunnery=50`
+
+---
+
+## 11. M2 status (2026-12-08)
+
+Branch `m2-buoyancy-damage`. Still grey-box; every number is a starting tunable in a `Resource`.
+
+**Built**
+- **`BuoyancySim`** (`scripts/sim/`, unit-tested): 20 gas cells sized from the hull and scaled to the Shenandoah's 59,500 m³.
+  - Gas is tracked per cell as *standard volume* (sea-level m³), so its lift is constant until the cells are full. Above that, the **pressure height**, the cells vent automatically: a soft ceiling.
+  - Masses: structure, crew, ammo, fuel (burned with throttle), ordnance, and 8 × 900 kg water-ballast bags.
+  - Gas valves, hole leaks (rate × hole area × fill), patching.
+  - The ground crew's **weigh-off** makes the ship neutral at its start altitude (600 m, 91% full, pressure height about 1,540 m).
+  - Gas is stored in float64: in float32, per-tick leaks next to a cell's 2,900 m³ lost about 10% to rounding.
+- **Vertical motion:** `ShipMotion` turns net static lift into a buoyant climb or sink against strong quadratic drag and a 40 t added air mass. One ballast bag's worth of lift climbs at about 2.8 m/s after half a minute. The elevator's pitch-along-the-nose climb (M0) is kept on top as the dynamic-lift term.
+- **Bridge, starboard side:**
+  - `GasValveStation`: a W/S lever, plus a gauge panel with altimeter, variometer, static lift and gas.
+  - `BallastStation`: A/D choose a bag, W drops it, and a water level shows for each bag.
+- **Gas cell damage:** enemy rounds that hit the envelope hole the cell they strike (`GasDamage`, host-authoritative, replicated). A hit within 4 m of an open hole in the same cell enlarges that hole instead of making a new one.
+- **Patching:** every hole has a **patch point on the underside of its cell, reachable from the keel walkway** (see DESIGN.md §6.4). Hold E on it for 2.5 s. A patch stops the leak, but lost gas stays lost.
+- **Fog floor:**
+  - `FogFloorSim` (unit-tested) checks the greybox's lowest points against the fog. The 60 s clock runs down in the fog and recovers at 1 s/s once clear.
+  - At zero the ship is lost and the host stops the waves. What happens next is still **[Open]**.
+  - Inside the fog, visibility closes in. The HUD shows the countdown and the loss banner.
+- **HUD:** a "Lift" line showing altitude, climb, static lift, gas, ballast, pressure height, leaks and fog clearance.
+
+**Verified**
+- 43 unit tests pass.
+- Buoyancy: dropping two bags gave +1,805 kg of static lift and a 3.5 m/s climb. Fifteen seconds of venting took off 687 kg, against an expected 689.
+- Damage: three envelope hits made two holes, which leaked. Patching them from the keel, through the real look-and-hold-E path, stopped the leak. It works solo and as a client patching holes the host made.
+- Fog: the ship sank into the fog, was lost when its clock ran out, and the waves stopped.
+- M1 regressions still pass: gunnery, bridge, and LAN join and walk.
+- In 2 minutes of autogun combat the ship takes about 30 holes leaking about 10 kg/s and sinks at about 2 m/s unless someone patches or drops ballast.
+
+**M2 shortcuts to revisit**
+- Patch points are reached from the keel only. Holes in the ends of the ship, beyond the keel, are clamped to the keel's ends.
+- Ballast and gas have no trim effect: dropping a bag forward doesn't pitch the ship.
+- The bridge has no dedicated trim or lift gauge beyond the four dials on the gas-valve panel.
+- Holes don't affect other systems yet: no damage to engines, turrets or control surfaces (DESIGN.md §8).
+- The fog floor is a flat plane at y = 0 with a density ramp: no volumetric fog, no ambience change.
+
+### M2 commands
+- Buoyancy autotest: `$GODOT --headless --path game -- --solo --no-enemies --autotest-buoyancy`
+- Damage autotest: `$GODOT --headless --path game -- --solo --no-enemies --autotest-damage`. As a networked client, the host adds `--debug-holes`.
+- Fog autotest: `$GODOT --headless --path game -- --solo --start-altitude=40 --fog-countdown=10 --autotest-fog`
+- Views: `bridge_stbd` (gas valves and ballast) and `keel_mid` (where `--debug-holes` puts its holes). For example: `-- --solo --no-enemies --debug-holes --view=keel_mid --pitch=40`
+- Start near the fog: `--start-altitude=60`
