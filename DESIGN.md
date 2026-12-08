@@ -216,7 +216,7 @@ One invented design:
   - Tall racks stand each side of the keel, port and starboard, on the hull bottom and rising beside the keel. Each holds its bombs stacked on a hold/release mechanism.
   - ~~Each rack has its own bomb-bay doors.~~ **[Decided]** One big pair of clamshell doors in the hull underside spans both racks and the keel catwalk. Hinged at their outer edges, they swing down and open, so with the doors open the catwalk crosses directly over open sky.
 - **[Decided]** Four racks: two on each side of the keel catwalk. Each holds six bombs, so the ship carries 24.
-- **[Proposed]** Each side's two racks stand one behind the other along the bay. Each rack holds its six bombs in two columns of three, hanging horizontally with the nose forward.
+- **[Decided]** Each side's two racks stand one behind the other along the bay. Each rack holds its six bombs in two columns of three, hanging horizontally with the nose forward.
 - **[Decided]** The standard bomb is WW2-style, as in the sketch's inset photo: a cylindrical general-purpose bomb with a rounded nose, a box-fin tail and painted bands, hung horizontally on the rack.
 - **[Decided]** The pear-shaped 1916 Zeppelin bomb (`refs/zeppelin-bomb-1916.webp`: cast body, ring tail, carrying shackle) comes later as an advanced bomb type.
 - Dropping bombs lightens the ship (6.2).
