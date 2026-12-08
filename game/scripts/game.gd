@@ -38,7 +38,8 @@ var debug_autowalk: bool = false
 var debug_start_altitude: float = NAN
 var debug_fog_countdown: float = -1.0
 ## Debug: uncrewed gondolas hold their throttle instead of using stand-in crews.
-var debug_no_standins: bool = false
+## Start with no AI crew aboard (tests that need every station free).
+var debug_no_crew: bool = false
 ## Debug: take this station as soon as we spawn (e.g. "ChinTurret").
 var debug_station: String = ""
 var debug_autogun: bool = false
@@ -79,7 +80,6 @@ func _ready() -> void:
 		ship.stations["GasValves"] as GasValveStation)
 	for i: int in ShipGreybox.ENGINE_GONDOLAS.size():
 		ship_controller.engine_stations.append(ship.stations["Engine_%d" % i] as EngineStation)
-	ship_controller.standin_crews = not debug_no_standins
 	world = TestWorld.new()
 	world.name = "World"
 	world.ship = ship_controller
@@ -172,6 +172,8 @@ func begin_host() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	_spawn_for(multiplayer.get_unique_id())
+	if not debug_no_crew:
+		_spawn_default_crew()
 
 
 func _on_peer_connected(peer_id: int) -> void:
@@ -244,6 +246,24 @@ func _spawn_bot(data: Variant) -> Node:
 	var b := CrewBot.new()
 	b.setup(self, args[0], args[1])
 	return b
+
+
+## Host: the solo crew (DESIGN.md §4.2), at their posts as the sortie starts. An empty post
+## name is a rigger, who waits on the keel amidships for damage-control work.
+func _spawn_default_crew() -> void:
+	var posts := CrewData.new().default_posts
+	for i: int in posts.size():
+		var post := posts[i]
+		var pos := ship.spawn_point(i) + Vector3(0.0, 0.0, 4.0 + float(i / 4) * 1.5)
+		if post != "" and ship.stations.has(post):
+			pos = (ship.global_transform.affine_inverse() * (ship.stations[post] as Station).stand_transform()).origin
+		var b := spawn_bot(pos)
+		if post != "":
+			b.send_to_station(post)
+
+
+func bot_for_occupant(occupant: int) -> CrewBot:
+	return crew.get_node_or_null("Bot_%d" % -occupant) as CrewBot
 
 
 func bots() -> Array[CrewBot]:

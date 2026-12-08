@@ -101,6 +101,8 @@ func hud_text() -> String:
 
 
 func prompt_text() -> String:
+	if occupant < 0:
+		return "Take over %s" % display_name
 	return "Take %s" % display_name
 
 
@@ -152,7 +154,8 @@ func _rpc_submit(value: Variant) -> void:
 
 
 func _server_enter(peer: int) -> void:
-	if occupant != 0:
+	# A player takes over from an AI crew member (occupant < 0), who stands by (CrewBot).
+	if occupant > 0 or (occupant < 0 and peer < 0):
 		return
 	for node: Node in get_tree().get_nodes_in_group("stations"):
 		var s := node as Station

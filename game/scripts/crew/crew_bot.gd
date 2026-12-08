@@ -107,6 +107,7 @@ func send_to_station(station_name: String) -> bool:
 	_leave_station()
 	if not _go(game.nav.station_points[station_name]):
 		return false
+	_stepping_aside = false
 	target_station = st
 	net_task = "to %s" % st.display_name
 	return true
@@ -164,11 +165,16 @@ func _physics_process(delta: float) -> void:
 		net_climbing = walker.climbing()
 		if walker.done():
 			_arrived()
+	elif target_station != null and crewing() == null:
+		_stand_by(delta)
 	net_position = position
 	rotation.y = net_yaw
 
 
 func _arrived() -> void:
+	if _stepping_aside:
+		_stepping_aside = false
+		return
 	if target_station == null:
 		net_task = "idle"
 		return
@@ -184,6 +190,36 @@ func _arrived() -> void:
 		net_task = "at %s" % target_station.display_name
 	else:
 		net_task = "waiting at %s" % target_station.display_name
+
+
+var _standby_check: float = 0.0
+
+
+## Relieved at its post (a player took over) or found it taken: wait beside it and take it
+## back once it's free (DESIGN.md §4.4: it keeps that job until moved).
+func _stand_by(delta: float) -> void:
+	_standby_check -= delta
+	if _standby_check > 0.0:
+		return
+	_standby_check = 0.5
+	var st_name := String(target_station.name)
+	if target_station.occupant == 0:
+		send_to_station(st_name)
+		return
+	net_task = "standing by at %s" % target_station.display_name
+	var g := game.nav.g
+	var sp: int = game.nav.station_points[st_name]
+	if position.distance_to(g.position(sp)) < 0.3:
+		# Step out of the way, to the nav point the station hangs off.
+		var aside := g.neighbours(sp)
+		if not aside.is_empty():
+			walker.speed = data.walk_speed
+			walker.set_path(position, g, PackedInt64Array([aside[0]]))
+			# Arriving there mustn't count as reaching the post.
+			_stepping_aside = true
+
+
+var _stepping_aside: bool = false
 
 
 func _process(delta: float) -> void:

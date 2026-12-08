@@ -13,3 +13,16 @@ extends Resource
 @export var jump_height: float = 0.35
 @export var max_health: float = 100.0
 @export var hit_radius: float = 0.32
+
+## AI gunners (DESIGN.md §4.4): engage fighters inside this range, m; aim at a point off the
+## true lead by a random error (std dev, degrees) re-rolled every `gunner_retarget_time` s;
+## fire while the mount is within the cone of that point.
+@export var gunner_range: float = 900.0
+@export var gunner_aim_error_deg: float = 0.8
+@export var gunner_retarget_time: float = 2.0
+@export var gunner_fire_cone_deg: float = 2.0
+
+## The solo crew (DESIGN.md §4.2) and where each starts: station names, or "" for a rigger who
+## waits on the keel amidships for damage-control work. [Proposed]
+@export var default_posts: PackedStringArray = PackedStringArray([
+	"Engine_0", "Engine_1", "Engine_2", "Engine_3", "ChinTurret", "TopTurret", "", ""])

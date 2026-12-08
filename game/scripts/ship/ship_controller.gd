@@ -43,9 +43,6 @@ var telegraphs: Dictionary = {} # side (int) -> TelegraphStation
 var gas_valves: GasValveStation
 ## Engine stations, one per gondola (same order as GONDOLA_SIDES).
 var engine_stations: Array[EngineStation] = []
-## Gondolas nobody is crewing acknowledge by themselves (a stand-in for AI crew until M4).
-## False: an uncrewed gondola holds its last throttle (the full rule, DESIGN.md §6.1).
-var standin_crews: bool = true
 
 # Replicated host -> clients.
 var net_position: Vector3 = Vector3(0.0, DEFAULT_START_ALTITUDE, 0.0)
@@ -133,10 +130,14 @@ func _physics_process(delta: float) -> void:
 		if t != null:
 			engines.set_order(i, t.order)
 		var es: EngineStation = engine_stations[i] if i < engine_stations.size() else null
-		if es != null and es.occupant != 0:
+		# A player works the reply handle; AI crew answer after a short delay (as the M3
+		# stand-ins did); an empty gondola holds its throttle (DESIGN.md §4.4, §6.1).
+		if es != null and es.occupant > 0:
 			engines.set_crew(i, EngineSim.CREW_MANUAL)
+		elif es != null and es.occupant < 0:
+			engines.set_crew(i, EngineSim.CREW_STANDIN)
 		else:
-			engines.set_crew(i, EngineSim.CREW_STANDIN if standin_crews else EngineSim.CREW_NONE)
+			engines.set_crew(i, EngineSim.CREW_NONE)
 	engines.step(delta)
 	motion.throttle = engines.total_throttle()
 

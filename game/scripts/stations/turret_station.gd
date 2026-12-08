@@ -170,7 +170,11 @@ func local_exited() -> void:
 
 
 func _submit_state() -> void:
-	submit({"ammo": _local_ammo, "heat": _local_heat, "jammed": _jam.jammed})
+	var state := {"ammo": _local_ammo, "heat": _local_heat, "jammed": _jam.jammed}
+	if occupant < 0 and multiplayer.is_server():
+		_apply(state)
+	else:
+		submit(state)
 
 
 func local_input(event: InputEvent) -> bool:
@@ -193,12 +197,21 @@ func _clamp_targets() -> void:
 func local_physics(delta: float) -> void:
 	if debug_autogun:
 		_autogun()
+	_camera.fov = lerpf(_camera.fov, ZOOM_FOV if Input.is_action_pressed("aim") else NORMAL_FOV, 1.0 - exp(-12.0 * delta))
+	var trigger := Input.is_action_pressed("fire") or debug_trigger or (debug_autogun and _autogun_on_target)
+	var holding := Input.is_action_pressed("reload") or debug_hold_reload or debug_autogun
+	_gun_step(delta, trigger, holding, Input.is_action_just_pressed("reload"), debug_autogun)
+	_shake = maxf(0.0, _shake - delta * 6.0)
+	_camera.h_offset = _rng.randf_range(-1.0, 1.0) * 0.012 * _shake
+	_camera.v_offset = _rng.randf_range(-1.0, 1.0) * 0.012 * _shake
+
+
+## The gun itself, for whoever crews it: slew, cool, clear jams, reload, fire, report.
+func _gun_step(delta: float, trigger: bool, holding: bool, reload_pressed: bool, auto_reload: bool) -> void:
 	var slew := deg_to_rad(gun.slew_rate_deg) * delta
 	aim_yaw = move_toward(aim_yaw, _target_yaw, slew)
 	aim_pitch = move_toward(aim_pitch, _target_pitch, slew)
 	_process(delta)
-
-	_camera.fov = lerpf(_camera.fov, ZOOM_FOV if Input.is_action_pressed("aim") else NORMAL_FOV, 1.0 - exp(-12.0 * delta))
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_local_heat = maxf(0.0, _local_heat - gun.cooling_per_second * delta)
 	if _overheated and _local_heat <= gun.overheat_recover:
@@ -206,28 +219,22 @@ func local_physics(delta: float) -> void:
 
 	if _jam.jammed:
 		# R works the charging handle instead of reloading.
-		var holding := Input.is_action_pressed("reload") or debug_hold_reload or debug_autogun
 		if _jam.work(delta, holding):
 			_submit_state()
 	elif _reload_left > 0.0:
 		_reload_left -= delta
 		if _reload_left <= 0.0:
 			_local_ammo = gun.ammo_per_box
-	elif Input.is_action_just_pressed("reload") and _local_ammo < gun.ammo_per_box:
+	elif reload_pressed and _local_ammo < gun.ammo_per_box:
 		_reload_left = gun.reload_time
 
-	var trigger := Input.is_action_pressed("fire") or debug_trigger or (debug_autogun and _autogun_on_target)
 	while trigger and not is_disabled() and _cooldown <= 0.0 and _reload_left <= 0.0 and not _overheated and _local_ammo > 0 and not _jam.jammed:
 		_fire_round()
 		_cooldown += 1.0 / gun.rate_of_fire
 		if _jam.after_shot(_local_heat, _rng.randf()):
 			_submit_state()
-	if _local_ammo == 0 and _reload_left <= 0.0 and debug_autogun:
+	if _local_ammo == 0 and _reload_left <= 0.0 and auto_reload:
 		_reload_left = gun.reload_time
-
-	_shake = maxf(0.0, _shake - delta * 6.0)
-	_camera.h_offset = _rng.randf_range(-1.0, 1.0) * 0.012 * _shake
-	_camera.v_offset = _rng.randf_range(-1.0, 1.0) * 0.012 * _shake
 
 	_aim_send -= delta
 	if _aim_send <= 0.0:
@@ -258,7 +265,8 @@ func _fire_round() -> void:
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _rpc_aim(yaw: float, pitch: float) -> void:
-	if multiplayer.get_remote_sender_id() == occupant:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender == occupant or (sender == 1 and occupant < 0):
 		aim_yaw = yaw
 		aim_pitch = pitch
 
@@ -297,6 +305,71 @@ func _autogun() -> void:
 		_autogun_on_target = aim_at_world(best.position, best.velocity) < 1.0
 
 
+# --- AI gunner (host) ----------------------------------------------------------------
+
+var _bot_offset: Vector3 = Vector3.ZERO
+var _bot_retarget: float = 0.0
+var _bot_target: Fighter = null
+
+
+func _occupant_changed(previous: int, current: int) -> void:
+	var host := is_inside_tree() and multiplayer.is_server()
+	# A bot hands the gun over as it is, before a host player picks it up (in super).
+	if host and previous < 0:
+		_apply({"ammo": _local_ammo, "heat": _local_heat, "jammed": _jam.jammed})
+	super(previous, current)
+	if host and current < 0:
+		local_entered() # the bot picks up the gun as it was left
+		_bot_target = null
+
+
+func _physics_process(delta: float) -> void:
+	if occupant >= 0 or not multiplayer.is_server():
+		return
+	if _crew_data == null:
+		_crew_data = CrewData.new()
+	if is_disabled():
+		# A bot gunner repairs its own shot-out mount, at a player's pace.
+		_autogun_on_target = false
+		_bot_repair += delta
+		if _bot_repair >= gun.repair_time:
+			_bot_repair = 0.0
+			_server_repair()
+		return
+	_bot_repair = 0.0
+	_bot_aim(delta, _crew_data)
+	_gun_step(delta, _autogun_on_target, true, false, true)
+
+
+var _crew_data: CrewData = null
+var _bot_repair: float = 0.0
+
+
+## An AI gunner picks the nearest fighter in range and leads it, with a lead error that it
+## re-rolls every few seconds: worse than a good human gunner (DESIGN.md §4.4).
+func _bot_aim(delta: float, crew: CrewData) -> void:
+	_autogun_on_target = false
+	var g := game()
+	var me := g.ship_controller.display_pose * global_position
+	_bot_retarget -= delta
+	if _bot_target == null or _bot_target.is_down() or not is_instance_valid(_bot_target) or _bot_retarget <= 0.0:
+		_bot_retarget = crew.gunner_retarget_time
+		_bot_target = null
+		var best_d := crew.gunner_range
+		for f: Fighter in g.alive_fighters():
+			var d := f.position.distance_to(me)
+			if d < best_d:
+				best_d = d
+				_bot_target = f
+		var err := deg_to_rad(crew.gunner_aim_error_deg)
+		_bot_offset = Vector3(_rng.randfn(0.0, err), _rng.randfn(0.0, err), _rng.randfn(0.0, err))
+	if _bot_target == null:
+		return
+	var d := _bot_target.position.distance_to(me)
+	var miss := _bot_offset * d
+	_autogun_on_target = aim_at_world(_bot_target.position + miss, _bot_target.velocity) < crew.gunner_fire_cone_deg
+
+
 func hud_text() -> String:
 	var status := ""
 	if is_disabled():
@@ -332,7 +405,8 @@ func register_hit() -> void:
 # --- Hold-E job at the mount (Player._update_focus picks this over taking the station) ---
 
 func hold_available(_id: int) -> bool:
-	return occupant == 0 and health < gun.max_health - 0.001
+	# Free, or crewed by an AI gunner (a player can lend a hand; DESIGN.md §8).
+	return occupant <= 0 and health < gun.max_health - 0.001
 
 
 func hold_time(_id: int) -> float:
@@ -357,7 +431,7 @@ func _rpc_repair() -> void:
 
 
 func _server_repair() -> void:
-	if occupant == 0:
+	if occupant <= 0:
 		health = minf(health + gun.repair_amount, gun.max_health)
 
 
