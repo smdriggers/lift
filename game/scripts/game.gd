@@ -20,6 +20,8 @@ var gas_damage: GasDamage
 var engine_damage: EngineDamage
 var control_surfaces: ControlSurfaces
 var keel_bays: KeelBays
+## Crew waypoint graph of the ship (ship space), built once from the layout.
+var nav: ShipNavBuilder
 var waves: WaveDirector
 var hud: Hud
 var environment: Environment
@@ -55,6 +57,7 @@ func _ready() -> void:
 	ship = ShipGreybox.new()
 	ship.name = "Ship"
 	add_child(ship)
+	nav = ShipNavBuilder.build(ship)
 	ship_controller = ShipController.new()
 	ship_controller.name = "ShipController"
 	if not is_nan(debug_start_altitude):

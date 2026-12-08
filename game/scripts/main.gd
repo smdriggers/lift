@@ -30,6 +30,7 @@ extends Node
 ##   --autotest-holes                     hole a cell's flank and top; patch from a ring ladder and the dorsal catwalk
 ##   --autotest-jam                       jam the chin gun on its first shot, check it won't fire, clear it
 ##   --autotest-turret                    shoot out the top turret, check it won't fire, repair it at the mount
+##   --autotest-nav                       crew nav graph: every station reachable, floor under every walked edge
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
 ##   --quit-after=S
 
@@ -121,6 +122,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_bridge()
 	if _args.has("autotest-buoyancy"):
 		_autotest_buoyancy()
+	if _args.has("autotest-nav"):
+		_autotest_nav()
 	if _args.has("autotest-gondola"):
 		_autotest_gondola()
 	if _args.has("autotest-turret"):
@@ -511,6 +514,65 @@ func _autotest_engine() -> void:
 	print("ENGINE_TEST %s health after hits %.2f (power %.2f) others untouched=%s burned=%s focused=%s fire out=%s repaired=%s (%.2f)" % [
 		"PASS" if ok else "FAIL", after_hits, power_hit, others_ok, burned, focused, out, repaired, ed.health_fraction(i)])
 	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_nav() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var nav := game.nav
+	var g := nav.g
+	var start := g.nearest(game.ship.spawn_point(0))
+	var unreachable := PackedStringArray()
+	var longest := 0.0
+	for st_name: String in nav.station_points:
+		var path := g.path(start, nav.station_points[st_name])
+		if path.is_empty():
+			unreachable.append(st_name)
+		else:
+			longest = maxf(longest, g.path_length(path))
+	# Floor check: rays down at points along every walked edge must hit within 0.35 m.
+	var space := game.ship.get_world_3d().direct_space_state
+	var xf := game.ship.global_transform
+	var edges := 0
+	var floating := PackedStringArray()
+	var blocked := PackedStringArray()
+	for id: int in range(g.point_count()):
+		for n: int in g.neighbours(id):
+			if n < id or g.edge_kind(id, n) != ShipNavGraph.Edge.WALK:
+				continue
+			edges += 1
+			var a := g.position(id)
+			var b := g.position(n)
+			var wq := PhysicsRayQueryParameters3D.create(xf * (a + Vector3(0.0, 1.1, 0.0)), xf * (b + Vector3(0.0, 1.1, 0.0)))
+			wq.collision_mask = 1
+			var wall := space.intersect_ray(wq)
+			if not wall.is_empty():
+				blocked.append("%d-%d %s->%s at %s" % [id, n, a, b, xf.affine_inverse() * (wall["position"] as Vector3)])
+			for t: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+				# A ladder's end sits over its hole in the floor; only test where the edge leaves it.
+				var p := a.lerp(b, t)
+				if (_has_climb(g, id) and p.distance_to(a) < 0.55) or (_has_climb(g, n) and p.distance_to(b) < 0.55):
+					continue
+				var q := PhysicsRayQueryParameters3D.create(xf * (p + Vector3(0.0, 0.5, 0.0)), xf * (p - Vector3(0.0, 0.35, 0.0)))
+				q.collision_mask = 1
+				if space.intersect_ray(q).is_empty():
+					floating.append("%d-%d@%.2f %s" % [id, n, t, p])
+					break
+	var ok := unreachable.is_empty() and floating.is_empty() and blocked.is_empty() and nav.station_points.size() >= 15
+	print("NAV_TEST %s points=%d walk_edges=%d stations=%d unreachable=%s no_floor=%d walled=%d longest_path=%.0fm" % [
+		"PASS" if ok else "FAIL", g.point_count(), edges, nav.station_points.size(), unreachable, floating.size(), blocked.size(), longest])
+	for w: String in blocked.slice(0, 20):
+		print("  wall: ", w)
+	for f: String in floating.slice(0, 20):
+		print("  no floor: ", f)
+	get_tree().quit(0 if ok else 1)
+
+
+func _has_climb(g: ShipNavGraph, id: int) -> bool:
+	for n: int in g.neighbours(id):
+		if g.is_climb(id, n):
+			return true
+	return false
 
 
 func _autotest_gondola() -> void:
