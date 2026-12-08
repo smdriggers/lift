@@ -164,6 +164,25 @@ func _server_patch(id: int) -> void:
 
 # --- Hold-E job (see Player._update_hold) ---
 
+## Host: open holes as AI damage-control jobs: [id, where the worker stands (ship space)].
+## Keel holes are worked from the walkway under them, face holes from the ring ladder (hands at
+## the hole), top holes from the dorsal catwalk.
+func bot_jobs() -> Array:
+	var out := []
+	for id: int in net_open.size():
+		if net_open[id] == 0:
+			continue
+		var p := net_points[id]
+		match int(net_kind[id]):
+			Kind.FACE:
+				out.append([id, p - Vector3(0.0, 1.4, 0.0)])
+			Kind.DORSAL:
+				out.append([id, Vector3(0.0, ShipDims.dorsal_floor_y(p.z), p.z)])
+			_:
+				out.append([id, Vector3(0.0, ShipDims.keel_floor_y(p.z), p.z)])
+	return out
+
+
 func hold_available(id: int) -> bool:
 	return id >= 0 and id < net_open.size() and net_open[id] != 0
 

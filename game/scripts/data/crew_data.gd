@@ -22,7 +22,7 @@ extends Resource
 @export var gunner_retarget_time: float = 2.0
 @export var gunner_fire_cone_deg: float = 2.0
 
-## The solo crew (DESIGN.md §4.2) and where each starts: station names, or "" for a rigger who
-## waits on the keel amidships for damage-control work. [Proposed]
+## The solo crew (DESIGN.md §4.2) and where each starts: station names, or "" for a rigger on
+## damage control. [Proposed]
 @export var default_posts: PackedStringArray = PackedStringArray([
 	"Engine_0", "Engine_1", "Engine_2", "Engine_3", "ChinTurret", "TopTurret", "", ""])

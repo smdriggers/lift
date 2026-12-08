@@ -105,6 +105,7 @@ func send_to_station(station_name: String) -> bool:
 	if st == null or not game.nav.station_points.has(station_name):
 		return false
 	_leave_station()
+	_end_damage_control()
 	if not _go(game.nav.station_points[station_name]):
 		return false
 	_stepping_aside = false
@@ -127,6 +128,103 @@ func send_to_point(pos: Vector3, task: String = "moving") -> bool:
 func stand_by_on_keel() -> bool:
 	var z := 2.0 + float(bot_id % 6) * 1.2
 	return send_to_point(Vector3(0.0, ShipDims.keel_floor_y(z), z), "standing by on the keel")
+
+
+## Host (comms order): stand by on the keel, off any duty.
+func order_keel() -> void:
+	_end_damage_control()
+	stand_by_on_keel()
+
+
+# --- Damage control (DESIGN.md §8) ----------------------------------------------------
+
+## Host: on damage-control duty (the comms panel's order; riggers start on it). The bot takes
+## the most urgent unclaimed job (Game.damage_jobs), walks there and works it as a player
+## would (the same hold time), then looks for the next.
+var damage_control: bool = false
+var _job: Array = [] # [node, id, stand point, priority]
+var _at_job: bool = false
+var _job_time: float = 0.0
+var _dc_check: float = 0.0
+var _dc_idle: bool = false
+
+
+func start_damage_control() -> void:
+	_leave_station()
+	target_station = null
+	_stepping_aside = false
+	_drop_job()
+	damage_control = true
+	_dc_idle = false
+	_dc_check = 0.0
+	net_task = "damage control"
+
+
+func _end_damage_control() -> void:
+	_drop_job()
+	damage_control = false
+
+
+static func _job_key(node: Node, id: int) -> String:
+	return "%d:%d" % [node.get_instance_id(), id]
+
+
+func _drop_job() -> void:
+	if not _job.is_empty():
+		var key := _job_key(_job[0], _job[1])
+		if game.job_claims.get(key, 0) == bot_id:
+			game.job_claims.erase(key)
+	_job = []
+	_at_job = false
+	_job_time = 0.0
+
+
+func _dc_step(delta: float) -> void:
+	if _job.is_empty():
+		_dc_check -= delta
+		if _dc_check > 0.0:
+			return
+		_dc_check = 0.5
+		if not _pick_job() and not _dc_idle:
+			_dc_idle = true
+			stand_by_on_keel()
+			net_task = "damage control: standing by"
+		return
+	var node: Node = _job[0]
+	var id: int = _job[1]
+	if not node.call(&"hold_available", id):
+		_drop_job()
+		return
+	if not _at_job:
+		return
+	_job_time += delta
+	net_task = "working: %s" % node.call(&"hold_prompt", id)
+	if _job_time >= float(node.call(&"hold_time", id)):
+		_job_time = 0.0
+		node.call(&"hold_done", id)
+
+
+## Takes the most urgent unclaimed job, nearest first; false if there's none it can reach.
+func _pick_job() -> bool:
+	var jobs := game.damage_jobs()
+	jobs.sort_custom(func(a: Array, b: Array) -> bool:
+		if a[3] != b[3]:
+			return a[3] < b[3]
+		return position.distance_squared_to(a[2]) < position.distance_squared_to(b[2]))
+	for j: Array in jobs:
+		var key := _job_key(j[0], j[1])
+		if game.job_claims.has(key):
+			continue
+		if not _go(game.nav.g.attach_point(j[2])):
+			continue
+		game.job_claims[key] = bot_id
+		_job = j
+		_at_job = false
+		_job_time = 0.0
+		_dc_idle = false
+		net_task = "to %s" % j[0].call(&"hold_prompt", j[1])
+		return true
+	return false
 
 
 func _go(goal: int) -> bool:
@@ -171,6 +269,8 @@ func _physics_process(delta: float) -> void:
 		net_climbing = walker.climbing()
 		if walker.done():
 			_arrived()
+	elif damage_control:
+		_dc_step(delta)
 	elif target_station != null and crewing() == null:
 		_stand_by(delta)
 	net_position = position
@@ -178,6 +278,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _arrived() -> void:
+	if damage_control:
+		_at_job = not _job.is_empty()
+		return
 	if _stepping_aside:
 		_stepping_aside = false
 		return

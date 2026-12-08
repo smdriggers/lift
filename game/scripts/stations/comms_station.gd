@@ -6,8 +6,9 @@ extends Station
 ## host carries it out: the bot walks there (CrewBot). Sending a bot to a post another bot
 ## holds swaps them; "the keel" stands a bot by amidships.
 
-## Pseudo-post: stand by on the keel amidships.
+## Pseudo-posts: stand by on the keel amidships; damage control (patch, extinguish, repair).
 const POST_KEEL := "@keel"
+const POST_REPAIR := "@repair"
 
 var _sel_bot: int = 0
 var _sel_post: int = 0
@@ -62,6 +63,7 @@ func posts() -> PackedStringArray:
 	for n: String in names:
 		if n != name:
 			out.append(n)
+	out.append(POST_REPAIR)
 	out.append(POST_KEEL)
 	return out
 
@@ -77,6 +79,8 @@ static func _post_rank(n: String) -> int:
 func post_label(post: String) -> String:
 	if post == POST_KEEL:
 		return "stand by on the keel"
+	if post == POST_REPAIR:
+		return "damage control"
 	var st := game().ship.stations.get(post) as Station
 	return st.display_name if st != null else post
 
@@ -150,7 +154,10 @@ func _apply(v: Variant) -> void:
 	if b == null:
 		return
 	if post == POST_KEEL:
-		b.stand_by_on_keel()
+		b.order_keel()
+		return
+	if post == POST_REPAIR:
+		b.start_damage_control()
 		return
 	var st := g.ship.stations.get(post) as Station
 	if st == null:

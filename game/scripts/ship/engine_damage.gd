@@ -164,6 +164,17 @@ func status_text() -> String:
 	return "  ".join(parts)
 
 
+## Host: engines to fight fires on or repair, as AI damage-control jobs: [i, where the worker
+## stands (the aisle beside the engines)].
+func bot_jobs() -> Array:
+	var out := []
+	for i: int in net_health.size():
+		if hold_available(i):
+			var c := game.ship.gondola_centre(i)
+			out.append([i, Vector3(c.x, c.y - ShipGreybox.GONDOLA_HALF.y, c.z + 2.0)])
+	return out
+
+
 # --- Hold-E job (see Player._update_hold) ---
 
 func hold_available(i: int) -> bool:

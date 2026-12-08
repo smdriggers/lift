@@ -32,6 +32,7 @@ extends Node
 ##   --autotest-turret                    shoot out the top turret, check it won't fire, repair it at the mount
 ##   --autotest-walk                      crew bots walk, hop and climb from the keel to five stations and crew them
 ##   --autotest-comms                     order crew from the comms panel: a move to a free post, then a swap
+##   --autotest-dc                        the riggers patch keel, ladder and dorsal holes, put out a fire, mend engine and rudder
 ##   --autotest-nav                       crew nav graph: every station reachable, floor under every walked edge
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
 ##   --quit-after=S
@@ -128,6 +129,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_walk()
 	if _args.has("autotest-comms"):
 		_autotest_comms()
+	if _args.has("autotest-dc"):
+		_autotest_dc()
 	if _args.has("autotest-nav"):
 		_autotest_nav()
 	if _args.has("autotest-gondola"):
@@ -643,6 +646,47 @@ func _autotest_comms() -> void:
 	print("COMMS_TEST %s entered=%s roster shown=%s chin->nose=%s engine<->dorsal swapped=%s eta=%.0fs" % [
 		"PASS" if ok else "FAIL", entered, panel_ok, moved, swapped, eta])
 	print(comms.panel_text())
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_dc() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var gd := game.gas_damage
+	var z := ShipDims.gas_cell_z(9) - 2.0
+	var r := ShipDims.hull_radius(z)
+	var zk := ShipDims.gas_cell_z(5)
+	var rk := ShipDims.hull_radius(zk)
+	# Holes worked from a ring ladder, the dorsal catwalk and the keel.
+	for hit: Vector3 in [Vector3(r * 0.95, ShipDims.AXIS_Y + 3.0, z), Vector3(-0.5, ShipDims.AXIS_Y + r * 0.97, z),
+			Vector3(rk * 0.3, ShipDims.AXIS_Y - rk * 0.95, zk)]:
+		game.register_ship_hit(ShipFrame.ship_to_world_point(sc.display_pose, hit))
+	game.engine_damage.sim.ignite(1)
+	for k: int in 3:
+		game.control_surfaces.register_hit(ControlSurfaceSim.RUDDER)
+	await get_tree().physics_frame
+	var kinds := [gd.kind_of(0), gd.kind_of(1), gd.kind_of(2)]
+	var riggers := 0
+	for b: CrewBot in game.bots():
+		if b.damage_control:
+			riggers += 1
+	Engine.time_scale = 4.0
+	var t0 := Time.get_ticks_msec()
+	var done := false
+	while not done and Time.get_ticks_msec() - t0 < 75000:
+		await get_tree().create_timer(1.0).timeout
+		done = gd.open_count() == 0 and not game.engine_damage.is_burning(1) and game.engine_damage.health_fraction(1) > 0.999 \
+			and game.control_surfaces.health_fraction(ControlSurfaceSim.RUDDER) > 0.999
+	var sim_s := (Time.get_ticks_msec() - t0) * 4.0 / 1000.0
+	Engine.time_scale = 1.0
+	var tasks := PackedStringArray()
+	for b: CrewBot in game.bots():
+		if b.damage_control:
+			tasks.append("%s: %s" % [b.crew_name, b.net_task])
+	var ok: bool = done and riggers == 2 and kinds == [GasDamage.Kind.FACE, GasDamage.Kind.DORSAL, GasDamage.Kind.KEEL]
+	print("DC_TEST %s riggers=%d hole kinds=%s all fixed=%s in %.0f s (sim)  holes open=%d  engine 2 burning=%s %.2f  rudder %.2f  claims left=%d\n  %s" % [
+		"PASS" if ok else "FAIL", riggers, kinds, done, sim_s, gd.open_count(), game.engine_damage.is_burning(1),
+		game.engine_damage.health_fraction(1), game.control_surfaces.health_fraction(ControlSurfaceSim.RUDDER), game.job_claims.size(), "\n  ".join(tasks)])
 	get_tree().quit(0 if ok else 1)
 
 

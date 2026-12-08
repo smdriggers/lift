@@ -16,6 +16,8 @@ var enemies: Node3D
 var crew: Node3D
 var crew_spawner: MultiplayerSpawner
 var _next_bot_id: int = 1
+## Host: damage-control jobs taken by a bot, "node instance id:job id" -> bot id.
+var job_claims: Dictionary = {}
 var spawner: MultiplayerSpawner
 var enemy_spawner: MultiplayerSpawner
 var projectiles: ProjectileManager
@@ -249,7 +251,7 @@ func _spawn_bot(data: Variant) -> Node:
 
 
 ## Host: the solo crew (DESIGN.md §4.2), at their posts as the sortie starts. An empty post
-## name is a rigger, who waits on the keel amidships for damage-control work.
+## name is a rigger, on damage control (CrewBot) from the start.
 func _spawn_default_crew() -> void:
 	var posts := CrewData.new().default_posts
 	for i: int in posts.size():
@@ -261,7 +263,25 @@ func _spawn_default_crew() -> void:
 		if post != "":
 			b.send_to_station(post)
 		else:
-			b.stand_by_on_keel()
+			b.start_damage_control()
+
+
+## Host: every damage-control job aboard, most urgent first: [node, id, stand point (ship
+## space), priority]. Nodes are hold-E jobs (Player._update_hold), worked the same way by bots.
+## Fires, then gas leaks, engine repairs, control cables, unmanned gun mounts.
+func damage_jobs() -> Array:
+	var out := []
+	for j: Array in engine_damage.bot_jobs():
+		out.append([engine_damage, j[0], j[1], 0 if engine_damage.is_burning(j[0]) else 2])
+	for j: Array in gas_damage.bot_jobs():
+		out.append([gas_damage, j[0], j[1], 1])
+	for j: Array in control_surfaces.bot_jobs():
+		out.append([control_surfaces, j[0], j[1], 3])
+	for st: Station in ship.stations.values():
+		var t := st as TurretStation
+		if t != null and t.occupant == 0 and t.hold_available(0):
+			out.append([t, 0, (ship.global_transform.affine_inverse() * t.stand_transform()).origin, 4])
+	return out
 
 
 func bot_for_occupant(occupant: int) -> CrewBot:

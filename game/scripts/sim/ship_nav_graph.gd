@@ -108,5 +108,34 @@ func split_edge(a: int, b: int, pos: Vector3) -> int:
 	return id
 
 
+## A point on the graph for an arbitrary spot (where a job is worked from: part-way up a ladder,
+## beside the catwalk): the nearest point on any edge, split in if it isn't within `snap` m of
+## an end. -1 if the graph has no edges.
+func attach_point(pos: Vector3, snap: float = 0.3) -> int:
+	var best_d := INF
+	var best_a := -1
+	var best_b := -1
+	var best_p := Vector3.ZERO
+	for a: int in _astar.get_point_ids():
+		var pa := _astar.get_point_position(a)
+		for b: int in _astar.get_point_connections(a):
+			if b < a:
+				continue
+			var p := Geometry3D.get_closest_point_to_segment(pos, pa, _astar.get_point_position(b))
+			var d := p.distance_squared_to(pos)
+			if d < best_d:
+				best_d = d
+				best_a = a
+				best_b = b
+				best_p = p
+	if best_a < 0:
+		return nearest(pos)
+	if best_p.distance_to(position(best_a)) <= snap:
+		return best_a
+	if best_p.distance_to(position(best_b)) <= snap:
+		return best_b
+	return split_edge(best_a, best_b, best_p)
+
+
 func _key(a: int, b: int) -> String:
 	return "%d:%d" % [mini(a, b), maxi(a, b)]

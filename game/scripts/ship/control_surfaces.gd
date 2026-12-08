@@ -164,6 +164,16 @@ func status_text() -> String:
 	return "  ".join(parts)
 
 
+## Host: damaged control cables as AI damage-control jobs: [i, where the worker stands].
+func bot_jobs() -> Array:
+	var out := []
+	for i: int in 2:
+		if hold_available(i):
+			var z := repair_point(i).z
+			out.append([i, Vector3(0.0, ShipDims.keel_floor_y(z), z)])
+	return out
+
+
 # --- Hold-E job (see Player._update_hold) ---
 
 func hold_available(i: int) -> bool:

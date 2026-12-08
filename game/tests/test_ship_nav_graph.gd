@@ -57,3 +57,16 @@ func test_jump_edges() -> void:
 	check(g.edge_kind(a, m) == ShipNavGraph.Edge.JUMP, "split keeps the kind")
 	g.connect_points(a, b)
 	check(g.edge_kind(a, b) == ShipNavGraph.Edge.WALK, "reconnecting as a walk clears it")
+
+
+func test_attach_point_splits_the_nearest_edge() -> void:
+	var g := _ladder_graph()
+	var n0 := g.point_count()
+	# Beside the ladder, 12 m up: lands on the ladder edge, which stays a climb.
+	var mid := g.attach_point(Vector3(0.4, 12, 10.3))
+	check(g.point_count() == n0 + 1, "one point added")
+	check(g.position(mid).is_equal_approx(Vector3(0, 12, 10)), "on the ladder (%s)" % g.position(mid))
+	check(g.is_climb(1, mid), "still a ladder")
+	# Close to an existing point: reuse it.
+	check(g.attach_point(Vector3(0.1, 0.0, 10.1)) == 1, "snaps to the keel point")
+	check(g.point_count() == n0 + 1, "nothing added")
