@@ -55,13 +55,16 @@ func test_holes_leak_until_patched() -> void:
 	var b := _sim()
 	var id := b.add_damage(10, Vector3(0, 5, 0))
 	check(b.open_hole_count() == 1, "one hole")
+	var expected := b.leak_rate(H) * 10.0 * b.data.lift_per_std_m3
+	var before := b.net_lift_kg()
 	_run(b, 10.0)
-	var lost := -b.net_lift_kg()
-	check(lost > 1.0, "hole leaks (lost %.2f kg)" % lost)
+	var lost := before - b.net_lift_kg()
+	check(expected > 0.1, "an open hole has a leak rate")
+	check_near(lost, expected, expected * 0.05, "hole leaks at its rate")
 	b.patch_hole(id)
 	check(b.open_hole_count() == 0, "patched")
 	_run(b, 10.0)
-	check_near(-b.net_lift_kg(), lost, 0.01, "patch stops the leak but lost gas stays lost")
+	check_near(before - b.net_lift_kg(), lost, 0.01, "patch stops the leak but lost gas stays lost")
 
 
 func test_nearby_hits_grow_one_hole() -> void:

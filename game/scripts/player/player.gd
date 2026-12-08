@@ -31,6 +31,12 @@ var body_mesh: MeshInstance3D
 var station: Station = null
 ## The station under the crosshair, if any (local player only).
 var focus: Station = null
+## The gas-cell hole under the crosshair, or -1 (local player only).
+var focus_hole: int = -1
+## Seconds E has been held on focus_hole.
+var patch_progress: float = 0.0
+## Debug: behave as if E were held (autotests).
+var debug_hold_interact: bool = false
 var _ladders: Array[Area3D] = []
 
 
@@ -147,6 +153,7 @@ func _physics_process(delta: float) -> void:
 		station.local_physics(delta)
 		return
 	_update_focus()
+	_update_patching(delta)
 
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if debug_autowalk:
@@ -178,6 +185,7 @@ func _physics_process(delta: float) -> void:
 
 func _update_focus() -> void:
 	focus = null
+	focus_hole = -1
 	var from := camera.global_position
 	var to := from - camera.global_transform.basis.z * INTERACT_RANGE
 	var query := PhysicsRayQueryParameters3D.create(from, to, Station.INTERACT_LAYER)
@@ -191,6 +199,21 @@ func _update_focus() -> void:
 		var s := collider.get_meta(&"station") as Station
 		if s != null and s.occupant == 0:
 			focus = s
+	elif collider != null and collider.has_meta(&"hole"):
+		focus_hole = int(collider.get_meta(&"hole"))
+
+
+## Hold E on a hole to patch it (DESIGN.md §6.4).
+func _update_patching(delta: float) -> void:
+	var holding := Input.is_action_pressed("interact") or debug_hold_interact
+	if focus_hole < 0 or not holding:
+		patch_progress = 0.0
+		return
+	patch_progress += delta
+	var g := get_tree().get_first_node_in_group("game") as Game
+	if g != null and patch_progress >= g.ship_controller.buoyancy_data.patch_time:
+		g.gas_damage.request_patch(focus_hole)
+		patch_progress = 0.0
 
 
 ## On a ladder: W climbs (or descends when looking down), S does the opposite. No gravity.

@@ -14,9 +14,9 @@ const RHO0 := 1.225
 
 var data: BuoyancyData
 ## Full volume of each cell, m³.
-var max_volume: PackedFloat32Array
-## Gas in each cell, standard m³.
-var gas: PackedFloat32Array
+var max_volume: PackedFloat64Array
+## Gas in each cell, standard m³. Float64: per-tick leaks are tiny next to a cell's contents.
+var gas: PackedFloat64Array
 ## Water left in each ballast bag, kg.
 var ballast: PackedFloat32Array
 ## 1 while a bag is draining.
@@ -32,7 +32,7 @@ var hole_area: PackedFloat32Array = PackedFloat32Array()
 var hole_position: PackedVector3Array = PackedVector3Array()
 var hole_patched: PackedByteArray = PackedByteArray()
 
-## True during a step in which some cell was at pressure height and auto-vented.
+## True while some cell is full at pressure height (its automatic valve is venting).
 var auto_venting: bool = false
 ## Totals for the debrief and tests, standard m³.
 var gas_vented: float = 0.0
@@ -41,8 +41,10 @@ var gas_leaked: float = 0.0
 
 func _init(p_volumes: PackedFloat32Array, p_data: BuoyancyData = null) -> void:
 	data = p_data if p_data != null else BuoyancyData.new()
-	max_volume = p_volumes.duplicate()
-	gas = PackedFloat32Array()
+	max_volume = PackedFloat64Array()
+	for v: float in p_volumes:
+		max_volume.append(v)
+	gas = PackedFloat64Array()
 	gas.resize(max_volume.size())
 	ballast = PackedFloat32Array()
 	ballast_released = PackedByteArray()
@@ -210,7 +212,7 @@ func step(dt: float, h: float, throttle: float = 0.0) -> void:
 	var rho_ratio := air_density(h) / RHO0
 	for i: int in cell_count():
 		var full_std := max_volume[i] * rho_ratio
-		if gas[i] > full_std:
-			gas_vented += gas[i] - full_std
+		if gas[i] >= full_std * (1.0 - 1e-9) and full_std > 0.0:
+			gas_vented += maxf(gas[i] - full_std, 0.0)
 			gas[i] = full_std
 			auto_venting = true

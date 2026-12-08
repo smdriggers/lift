@@ -109,7 +109,7 @@ func _physics_process(delta: float) -> void:
 			if hit != Vector3.INF:
 				game.fx.spark(hit)
 				if server:
-					game.register_ship_hit()
+					game.register_ship_hit(hit)
 				dead = true
 		if dead:
 			_rounds[i] = _rounds[_rounds.size() - 1]

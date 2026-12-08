@@ -16,6 +16,7 @@ var spawner: MultiplayerSpawner
 var enemy_spawner: MultiplayerSpawner
 var projectiles: ProjectileManager
 var fx: WorldFx
+var gas_damage: GasDamage
 var waves: WaveDirector
 var hud: Hud
 var environment: Environment
@@ -68,6 +69,10 @@ func _ready() -> void:
 	fx.name = "Fx"
 	add_child(fx)
 	fx.setup(world)
+	gas_damage = GasDamage.new()
+	gas_damage.name = "GasDamage"
+	gas_damage.game = self
+	add_child(gas_damage)
 	projectiles = ProjectileManager.new()
 	projectiles.name = "Projectiles"
 	add_child(projectiles)
@@ -213,8 +218,10 @@ func register_kill(_shooter: int) -> void:
 	net_kills += 1
 
 
-func register_ship_hit() -> void:
+## Host: an enemy round hit the hull at world position `hit_world`.
+func register_ship_hit(hit_world: Vector3) -> void:
 	net_ship_hits += 1
+	gas_damage.register_hit(ShipFrame.world_to_ship_point(ship_controller.display_pose, hit_world))
 
 
 # --- Debug / HUD ------------------------------------------------------------------

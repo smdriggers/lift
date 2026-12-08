@@ -31,7 +31,11 @@ extends Resource
 ## Leak through an open hole, standard m³/s per m² of hole (scaled by how full the cell is).
 @export var leak_rate_per_m2: float = 6.0
 ## Hole area added by one hit, m².
-@export var hole_area_per_hit: float = 0.04
+@export var hole_area_per_hit: float = 0.012
 ## A hit this close to an existing unpatched hole in the same cell enlarges that hole, m.
-@export var hole_merge_radius: float = 2.5
+@export var hole_merge_radius: float = 4.0
 @export var max_hole_area: float = 1.2
+
+@export_group("Repair")
+## Seconds of holding E to patch one hole.
+@export var patch_time: float = 2.5

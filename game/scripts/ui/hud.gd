@@ -65,6 +65,11 @@ func _process(delta: float) -> void:
 		lines.append("E  leave station")
 	elif p != null and p.focus != null:
 		lines.append("E  %s" % p.focus.prompt_text())
+	elif p != null and p.focus_hole >= 0:
+		var t := game.ship_controller.buoyancy_data.patch_time
+		var bar := int(clampf(p.patch_progress / t, 0.0, 1.0) * 20.0)
+		lines.append("Hold E  patch the hole in gas cell %d   [%s%s]" % [
+			game.gas_damage.cell_of(p.focus_hole) + 1, "#".repeat(bar), "-".repeat(20 - bar)])
 	else:
 		lines.append("WASD move  Shift sprint  Space jump  E use  Esc free mouse   Ladders: W climbs, look down + W descends")
 	lines.append("L  lead assist %s" % ("ON" if lead_assist else "OFF"))

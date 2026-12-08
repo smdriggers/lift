@@ -85,6 +85,8 @@ func debug_view(view: String) -> Transform3D:
 	match view:
 		"bridge":
 			return Transform3D(Basis.IDENTITY, Vector3(0.0, car_floor_y + 0.02, car_z + PARTITION_OFFSET - 1.0))
+		"keel_mid":
+			return Transform3D(Basis.IDENTITY, Vector3(0.0, ShipDims.keel_floor_y(7.5) + 0.05, 7.5))
 		"bridge_stbd":
 			var zf := car_z - CAR_HALF_LENGTH
 			return Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-0.6, car_floor_y + 0.02, zf + 2.75))

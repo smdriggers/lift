@@ -16,6 +16,9 @@ extends Node
 ##   --no-enemies                         no fighter waves
 ##   --autotest-gunnery=S                 check that the turret shot down at least one fighter
 ##   --autotest-buoyancy                  drop ballast and vent gas from the bridge stations
+##   --autotest-damage                    hole the gas cells, then patch them from the keel
+##                                        (as a client: patch the holes the host made)
+##   --debug-holes                        host: hole the gas cells after 1 s
 ##   --quit-after=S
 
 const INPUT_KEYS := {
@@ -103,6 +106,10 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_bridge()
 	if _args.has("autotest-buoyancy"):
 		_autotest_buoyancy()
+	if _args.has("debug-holes"):
+		_debug_holes_soon()
+	if _args.has("autotest-damage"):
+		_autotest_damage()
 	if _args.has("autotest-gunnery"):
 		_autotest_gunnery(_arg_float("autotest-gunnery", 60.0))
 	if _args.has("report-after"):
@@ -177,6 +184,7 @@ func _autotest_gunnery(seconds: float) -> void:
 	var ok := game.net_kills >= 1
 	print("GUNNERY_TEST %s kills=%d waves=%d hull_hits=%d rounds_in_flight=%d" % [
 		"PASS" if ok else "FAIL", game.net_kills, game.waves.net_wave, game.net_ship_hits, game.projectiles.count()])
+	print("  %s" % game.ship_controller.buoyancy_text())
 	get_tree().quit(0 if ok else 1)
 
 
@@ -232,6 +240,63 @@ func _autotest_buoyancy() -> void:
 	print("BUOYANCY_TEST %s lift %+.0f -> ballast %+.0f (climb %.2f m/s) -> vented %+.0f (expected -%.0f) ballast=%s" % [
 		"PASS" if ok else "FAIL", lift0, lift_dropped, climb, lift_vented, expected_vent, sc.net_ballast])
 	get_tree().quit(0 if ok else 1)
+
+
+## Three hits on the envelope's underside: two close together, one further aft (two holes).
+func _make_test_holes() -> void:
+	for z: float in [4.0, 5.0, 24.0]:
+		var p := Vector3(0.5, ShipDims.AXIS_Y - ShipDims.hull_radius(z) + 0.3, z)
+		game.register_ship_hit(ShipFrame.ship_to_world_point(game.ship_controller.display_pose, p))
+
+
+func _debug_holes_soon() -> void:
+	await get_tree().create_timer(1.0).timeout
+	_make_test_holes()
+
+
+func _autotest_damage() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var gd := game.gas_damage
+	var server := multiplayer.is_server()
+	if server:
+		_make_test_holes()
+		await get_tree().physics_frame
+	else:
+		for i: int in 100:
+			if gd.open_count() >= 2:
+				break
+			await get_tree().create_timer(0.1).timeout
+	var holes := gd.open_count()
+	# Measured as gas, not net lift: fuel burn lightens the ship at the same time.
+	# Clients don't run the buoyancy sim, so they read the replicated leak rate instead.
+	var lift_per := sc.buoyancy_data.lift_per_std_m3
+	var gas0 := sc.buoyancy.total_gas()
+	await get_tree().create_timer(10.0).timeout
+	var leaked := (gas0 - sc.buoyancy.total_gas()) * lift_per if server else sc.net_leak_kg_s * 10.0
+	var player := game.local_player()
+	for id: int in gd.net_points.size():
+		_stand_under(player, gd.net_points[id])
+		player.debug_hold_interact = true
+		await get_tree().create_timer(sc.buoyancy_data.patch_time + 1.0).timeout
+		player.debug_hold_interact = false
+	var gas1 := sc.buoyancy.total_gas()
+	await get_tree().create_timer(5.0).timeout
+	var drift := absf(sc.buoyancy.total_gas() - gas1) * lift_per if server else sc.net_leak_kg_s
+	var ok := holes == 2 and leaked > 1.0 and gd.open_count() == 0 and sc.net_open_holes == 0 and drift < 0.01
+	print("DAMAGE_TEST %s holes=%d leaked %.1f kg in 10 s, open after patching=%d, lift lost after %.3f kg" % [
+		"PASS" if ok else "FAIL", holes, leaked, gd.open_count(), drift])
+	get_tree().quit(0 if ok else 1)
+
+
+## Put the player on the keel just aft of a patch point, looking up at it.
+func _stand_under(player: Player, point: Vector3) -> void:
+	var feet := Vector3(point.x, ShipDims.keel_floor_y(point.z + 0.9) + 0.02, point.z + 0.9)
+	player.position = feet
+	player.velocity = Vector3.ZERO
+	player.rotation.y = 0.0
+	var eye := feet + Vector3(0.0, player.head.position.y, 0.0)
+	player.head.rotation.x = atan2(point.y - 0.15 - eye.y, eye.z - point.z)
 
 
 ## Prints where the local player ended up (used to check ladders and walking).
