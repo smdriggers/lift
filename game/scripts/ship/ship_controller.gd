@@ -66,6 +66,8 @@ var net_leak_kg_s: float = 0.0
 var net_auto_venting: bool = false
 var net_ballast: PackedFloat32Array = PackedFloat32Array()
 var net_open_holes: int = 0
+## Static trim, degrees, nose up positive.
+var net_trim_deg: float = 0.0
 # Fog floor.
 var net_fog_time_left: float = 60.0
 var net_in_fog: bool = false
@@ -85,7 +87,10 @@ func _ready() -> void:
 	engines = EngineSim.new(GONDOLA_SIDES.size())
 	if buoyancy_data == null:
 		buoyancy_data = BuoyancyData.new()
-	buoyancy = BuoyancySim.new(ShipDims.gas_cell_volumes(), buoyancy_data)
+	var cell_z := PackedFloat32Array()
+	for i: int in ShipDims.GAS_CELL_COUNT:
+		cell_z.append(ShipDims.gas_cell_z(i))
+	buoyancy = BuoyancySim.new(ShipDims.gas_cell_volumes(), buoyancy_data, cell_z)
 	buoyancy.weigh_off(start_altitude)
 	if fog_data == null:
 		fog_data = FogFloorData.new()
@@ -96,7 +101,7 @@ func _ready() -> void:
 	display_pose = motion.get_transform()
 	var cfg := SceneReplicationConfig.new()
 	for prop: String in ["net_position", "net_rotation", "net_velocity", "net_throttle", "net_rudder", "net_elevator", "net_autopilot", "net_engine_acks", "net_engine_throttles",
-			"net_lift_kg", "net_mass_kg", "net_pressure_height", "net_gas_fraction", "net_leak_kg_s", "net_auto_venting", "net_ballast", "net_open_holes",
+			"net_lift_kg", "net_mass_kg", "net_pressure_height", "net_gas_fraction", "net_leak_kg_s", "net_auto_venting", "net_ballast", "net_open_holes", "net_trim_deg",
 			"net_fog_time_left", "net_in_fog", "net_ship_lost", "net_fog_clearance"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
@@ -150,6 +155,7 @@ func _physics_process(delta: float) -> void:
 	buoyancy.vent_open = gas_valves.value if gas_valves != null else 0.0
 	buoyancy.step(delta, motion.position.y, _mean_abs_throttle())
 	motion.vertical_force = buoyancy.net_force()
+	motion.trim_pitch = deg_to_rad(buoyancy.trim_deg())
 	motion.mass = buoyancy.total_mass()
 
 	motion.step(delta)
@@ -234,6 +240,7 @@ func _publish_buoyancy() -> void:
 	if net_ballast != buoyancy.ballast:
 		net_ballast = buoyancy.ballast.duplicate()
 	net_open_holes = buoyancy.open_hole_count()
+	net_trim_deg = buoyancy.trim_deg()
 
 
 ## Host: start draining ballast bag `bag`.
@@ -249,6 +256,8 @@ func buoyancy_text() -> String:
 		ballast += b
 	var t := "alt %d m   climb %+.1f m/s   static lift %+d kg   gas %d%%   ballast %d kg   pressure height %d m" % [
 		int(altitude()), climb_rate(), int(net_lift_kg), int(net_gas_fraction * 100.0), int(ballast), int(net_pressure_height)]
+	if absf(net_trim_deg) >= 0.5:
+		t += "   trim %.1f° %s" % [absf(net_trim_deg), "nose up" if net_trim_deg > 0.0 else "nose down"]
 	if net_auto_venting:
 		t += "   AUTO-VENTING"
 	if net_open_holes > 0:

@@ -20,6 +20,15 @@ extends Resource
 @export var ballast_bag_mass: float = 900.0
 ## How fast a released bag drains, kg/s.
 @export var ballast_drain_rate: float = 300.0
+## Where each ballast bag hangs along the keel, ship-space z (forward = negative). Four forward,
+## four aft, so choosing which bag to drop also trims the ship.
+@export var ballast_bag_z: PackedFloat32Array = PackedFloat32Array([-82.0, -72.0, -52.0, -42.0, 42.0, 52.0, 72.0, 82.0])
+
+@export_group("Trim")
+## Fore-and-aft imbalance needed for one degree of trim, kg·m. The ship is weighed off level;
+## lift lost or weight dropped at one end then tilts it (DESIGN.md §6.3).
+@export var trim_stiffness: float = 60000.0
+@export var max_trim_deg: float = 12.0
 
 @export_group("Consumption")
 ## Fuel burned per second with every engine at full throttle, kg/s.

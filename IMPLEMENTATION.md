@@ -362,12 +362,12 @@ Branch `m2-buoyancy-damage`. Still grey-box; every number is a starting tunable 
 - In 2 minutes of autogun combat the ship takes about 30 holes leaking about 10 kg/s and sinks at about 2 m/s unless someone patches or drops ballast.
 
 **M2 shortcuts to revisit**
-- **All patch points are on the keel line**, a stopgap. Every hole is moved to the underside of its cell above the keel walkway, and holes beyond the keel's ends are clamped to those ends. The target design (DESIGN.md §5.3 and §6.4) keeps each hole where it was hit and adds side and dorsal catwalks to reach it. When that's built:
+- ~~**All patch points are on the keel line**~~ (fixed in M3: ring ladders and the dorsal catwalk, §12). Was a stopgap. Every hole is moved to the underside of its cell above the keel walkway, and holes beyond the keel's ends are clamped to those ends. The target design (DESIGN.md §5.3 and §6.4) keeps each hole where it was hit and adds side and dorsal catwalks to reach it. When that's built:
   - `GasDamage.patch_point_for()` picks the nearest catwalk point to the hit.
   - `BuoyancySim` already stores the true hit position per hole.
-- Ballast and gas have no trim effect: dropping a bag forward doesn't pitch the ship.
+- ~~Ballast and gas have no trim effect~~: done in M3 (§12, trim).
 - The bridge has no dedicated trim or lift gauge beyond the four dials on the gas-valve panel.
-- Holes don't affect other systems yet: no damage to engines, turrets or control surfaces (DESIGN.md §8).
+- ~~Holes don't affect other systems yet~~: engines, turrets and control surfaces take damage since M3 (§12).
 - The fog floor is a flat plane at y = 0 with a density ramp: no volumetric fog, no ambience change.
 
 ### M2 commands
@@ -424,10 +424,15 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
   - A round that hits a fin costs its surface 5 health. Authority (the share of the wheel's input that reaches `ShipMotion`) falls from 100% to 30% as health drops, then to nothing when the surface is shot away.
   - Repair from inside the hull: hold E at the rudder or elevator cable quadrant, at the aft end of the keel on the port side. 3 s per step, +25 health.
   - The HUD status lists both surfaces.
+- **Trim** (`BuoyancySim.trim_moment`, `trim_deg`; `ShipMotion.trim_pitch`), DESIGN.md §6.3 [Proposed]:
+  - Each gas cell's lift and each ballast bag's weight acts at its place along the ship. Other masses count as centred. The moment is measured from the weigh-off, so the ship starts level.
+  - 60,000 kg·m makes one degree of trim, capped at 12°. Trim adds to the elevator's target pitch, so with forward speed it also climbs or dives.
+  - The ballast bags hang at z −82, −72, −52, −42 (forward) and 42, 52, 72, 82 (aft). The ballast station labels each one fwd or aft.
+  - The gas-valve panel has a TRIM gauge (needle up = level, ±10° full scale), and the HUD shows trim from 0.5°.
 - **Ladders:** pushing towards the rungs only climbs, so you can't drift off a ladder that has nothing behind it. At the top you step off. Ladders up from the keel sit beside the walkway (x = 0.75), and the keel's side wall is cut to 0.8 m there.
 
 **Verified**
-- 61 unit tests pass.
+- 66 unit tests pass.
 - Controls: 22 rounds down through the top fin shot the rudder away (the autopilot's 0.6 rudder became 0), leaving the elevator untouched. Repaired at the cable quadrant, the full 0.6 came back.
 - In a 2-minute fight from the tail turret the fins took no damage: they're thin and mostly seen edge-on. Tunable through `ControlSurfaceData.damage_per_hit`.
 - Holes: a flank hit and a top hit were patched from ring ladder 9 and from the dorsal catwalk. This test is host-only: clients can't create holes, and the client's patch path is covered by the damage test.
@@ -447,10 +452,11 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 - The girder and walkway kit, and keel bays with their contents (tanks, berths, ballast bags) along the full length.
 - The bomb bay room. Its layout is **[Open]**, waiting on the user's sketches.
 - Side catwalks: later, timing not set (DESIGN.md §5.3).
-- Gondola walls, glass and rails are grey-box. Players can fall off the open aft end of a gondola roof, and the fall kills them.
+- Gondola walls, glass and rails are grey-box.
 - Known quirk, not caused by M3: walking forward along the keel into the turret-pit hatch from aft drops you onto its ladder, where you hang near the top until you step off.
 
 ### M3 commands
+- Trim: `$GODOT --headless --path game -- --solo --no-enemies --autotest-trim`. Dropping the four forward bags trims the ship 3.7° nose up.
 - Control surfaces: `$GODOT --headless --path game -- --solo --no-enemies --autotest-controls`.
 - Holes on cell faces and tops: `$GODOT --headless --path game -- --solo --no-enemies --autotest-holes`.
 - Views: `dorsal` (on the dorsal catwalk amidships) and `dorsal_gun_ladder`. `top_ladder` is now the foot of ring ladder 9.

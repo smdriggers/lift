@@ -25,6 +25,7 @@ extends Node
 ##   --autotest-crew                      shoot the chin-turret gunner; check death and keel respawn
 ##   --no-standins                        uncrewed engine gondolas hold their throttle
 ##   --autotest-engine                    shoot gondola 2, set its engine alight, put it out and repair it
+##   --autotest-trim                      drop the forward ballast bags; check the ship trims nose up
 ##   --autotest-controls                  shoot away the rudder, check the helm stops working, repair it in the keel
 ##   --autotest-holes                     hole a cell's flank and top; patch from a ring ladder and the dorsal catwalk
 ##   --autotest-jam                       jam the chin gun on its first shot, check it won't fire, clear it
@@ -124,6 +125,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_gondola()
 	if _args.has("autotest-turret"):
 		_autotest_turret()
+	if _args.has("autotest-trim"):
+		_autotest_trim()
 	if _args.has("autotest-controls"):
 		_autotest_controls()
 	if _args.has("autotest-holes"):
@@ -331,6 +334,22 @@ func _autotest_turret() -> void:
 	var ok := disabled and wont_fire and focused and repaired
 	print("TURRET_TEST %s disabled after %d rounds=%s won't fire=%s repair focused=%s repaired=%s (health %.0f)" % [
 		"PASS" if ok else "FAIL", hits, disabled, wont_fire, focused, repaired, gun.health])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_trim() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var level := sc.net_trim_deg
+	for bag: int in sc.buoyancy_data.ballast_bag_count:
+		if sc.buoyancy_data.ballast_bag_z[bag] < 0.0:
+			sc.release_ballast(bag)
+	await get_tree().create_timer(30.0).timeout
+	var trim := sc.net_trim_deg
+	var pitch := rad_to_deg(sc.motion.pitch - sc.motion.elevator * deg_to_rad(sc.motion.data.max_pitch_deg))
+	var ok := absf(level) < 0.05 and trim > 1.0 and absf(pitch - trim) < 0.5
+	print("TRIM_TEST %s level at start %.2f°, forward ballast dropped: trim %.2f° nose up, ship pitch from trim %.2f°" % [
+		"PASS" if ok else "FAIL", level, trim, pitch])
 	get_tree().quit(0 if ok else 1)
 
 

@@ -78,3 +78,15 @@ func test_negative_lift_sinks() -> void:
 	_run(m, 60.0)
 	check(m.vertical_speed < -2.0, "sinking (%.2f m/s)" % m.vertical_speed)
 	check(m.get_velocity().y < -2.0, "velocity includes the sink, so rounds inherit it")
+
+
+func test_trim_tilts_the_ship() -> void:
+	var m := ShipMotion.new()
+	m.trim_pitch = deg_to_rad(-3.0)
+	for i: int in 3600:
+		m.step(1.0 / 60.0)
+	check_near(rad_to_deg(m.pitch), -3.0, 0.05, "settles at the trim angle")
+	m.elevator = 0.5
+	for i: int in 3600:
+		m.step(1.0 / 60.0)
+	check_near(rad_to_deg(m.pitch), -3.0 + 0.5 * m.data.max_pitch_deg, 0.05, "the elevator works on top of trim")

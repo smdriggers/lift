@@ -3,7 +3,8 @@ extends Station
 
 ## Bridge gas-valve control (DESIGN.md §6.3): opens the cell valves to dump lift. Venting is
 ## quick and permanent for the sortie. W opens, S closes; the lever stays where it's left.
-## The panel carries the buoyancy gauges: altimeter, variometer, static lift and gas.
+## The panel carries the buoyancy gauges: altimeter, variometer, static lift and gas, and a
+## trim gauge below them (needle up = level).
 
 const LEVER_RATE := 1.5
 const LEVER_SWING := deg_to_rad(70.0)
@@ -11,6 +12,7 @@ const LEVER_SWING := deg_to_rad(70.0)
 const ALT_MAX := 2000.0
 const CLIMB_MAX := 6.0
 const LIFT_RANGE := 3000.0
+const TRIM_RANGE_DEG := 10.0
 
 ## 0 (shut) .. 1 (fully open).
 var value: float = 0.0
@@ -20,6 +22,7 @@ var _altimeter: Gauge
 var _variometer: Gauge
 var _lift: Gauge
 var _gas: Gauge
+var _trim: Gauge
 
 
 static func make() -> GasValveStation:
@@ -56,6 +59,7 @@ func _build() -> void:
 	_variometer = _gauge("CLIMB", Vector3(-0.11, 1.52, -0.08))
 	_lift = _gauge("LIFT", Vector3(0.11, 1.52, -0.08))
 	_gas = _gauge("GAS", Vector3(0.32, 1.52, -0.08))
+	_trim = _gauge("TRIM", Vector3(0.32, 1.28, -0.08))
 	_lever = Node3D.new()
 	_lever.position = Vector3(0.0, 1.0, -0.06)
 	add_child(_lever)
@@ -101,6 +105,7 @@ func _process(_delta: float) -> void:
 	_variometer.set_fraction(0.5 + 0.5 * sc.climb_rate() / CLIMB_MAX)
 	_lift.set_fraction(0.5 + 0.5 * sc.net_lift_kg / LIFT_RANGE)
 	_gas.set_fraction(sc.net_gas_fraction)
+	_trim.set_fraction(0.5 + 0.5 * sc.net_trim_deg / TRIM_RANGE_DEG)
 
 
 func local_entered() -> void:

@@ -151,6 +151,7 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
 - **Fuel burn** slowly lightens the ship over a sortie.
 - **Pressure height:** above a set altitude the cells vent automatically. This creates a soft ceiling and makes climbing cost gas.
 - The bridge shows an altimeter, a variometer (rate of climb) and a trim/lift gauge so the state can be read at a glance.
+- **Trim:** the ship is weighed off level. Lift lost from cells at one end, or ballast dropped from one end, tilts it. Four ballast bags hang forward and four aft, so which bag you drop matters. The elevator works on top of the trim and can correct it, at the cost of some of its range.
 
 ### 6.4 Gas cell damage [Decided]
 - Gas cells take damage as holes. Patching works like boarding up holes in Sea of Thieves.

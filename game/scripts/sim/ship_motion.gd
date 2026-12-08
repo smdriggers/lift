@@ -25,6 +25,8 @@ var vertical_force: float = 0.0
 var mass: float = 52000.0
 ## Buoyant climb rate, m/s (world up).
 var vertical_speed: float = 0.0
+## Static trim from BuoyancySim, radians, nose up positive. Added to what the elevator asks for.
+var trim_pitch: float = 0.0
 
 
 func _init(p_data: ShipData = null) -> void:
@@ -43,7 +45,7 @@ func step(dt: float) -> void:
 	var direction := -1.0 if speed < 0.0 else 1.0
 	yaw -= clampf(rudder, -1.0, 1.0) * deg_to_rad(data.max_yaw_rate_deg) * steerage * direction * dt
 
-	var target_pitch := clampf(elevator, -1.0, 1.0) * deg_to_rad(data.max_pitch_deg)
+	var target_pitch := clampf(elevator, -1.0, 1.0) * deg_to_rad(data.max_pitch_deg) + trim_pitch
 	pitch += (target_pitch - pitch) * (1.0 - exp(-data.pitch_response * dt))
 
 	var drag := data.vertical_drag * vertical_speed * absf(vertical_speed)

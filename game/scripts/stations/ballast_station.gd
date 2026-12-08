@@ -123,6 +123,8 @@ func hud_text() -> String:
 	var bags := g.ship_controller.net_ballast
 	var parts := PackedStringArray()
 	for i: int in bags.size():
-		var t := "%d:%3d%%" % [i + 1, int(bags[i] / g.ship_controller.buoyancy_data.ballast_bag_mass * 100.0)]
+		var data := g.ship_controller.buoyancy_data
+		var where := "fwd" if i < data.ballast_bag_z.size() and data.ballast_bag_z[i] < 0.0 else "aft"
+		var t := "%d %s:%3d%%" % [i + 1, where, int(bags[i] / data.ballast_bag_mass * 100.0)]
 		parts.append("[%s]" % t if i == _selected else " %s " % t)
 	return "Ballast  %s   [A/D choose, W release]\n%s" % ["".join(parts), g.ship_controller.buoyancy_text()]

@@ -22,6 +22,10 @@ var ballast: PackedFloat32Array
 ## 1 while a bag is draining.
 var ballast_released: PackedByteArray
 var fuel_mass: float
+## Ship-space z of each gas cell's centre, for trim. Zeros = no trim from the gas.
+var cell_z: PackedFloat32Array = PackedFloat32Array()
+## Trim moment at weigh-off: the ship starts level.
+var trim_baseline: float = 0.0
 var ordnance_mass: float
 ## Bridge gas valve, 0 (shut) .. 1 (fully open).
 var vent_open: float = 0.0
@@ -39,7 +43,9 @@ var gas_vented: float = 0.0
 var gas_leaked: float = 0.0
 
 
-func _init(p_volumes: PackedFloat32Array, p_data: BuoyancyData = null) -> void:
+func _init(p_volumes: PackedFloat32Array, p_data: BuoyancyData = null, p_cell_z: PackedFloat32Array = PackedFloat32Array()) -> void:
+	cell_z = p_cell_z.duplicate()
+	cell_z.resize(p_volumes.size())
 	data = p_data if p_data != null else BuoyancyData.new()
 	max_volume = PackedFloat64Array()
 	for v: float in p_volumes:
@@ -130,7 +136,27 @@ func weigh_off(h: float) -> bool:
 	var fraction := minf(needed / capacity_std, 1.0) if capacity_std > 0.0 else 0.0
 	for i: int in cell_count():
 		gas[i] = max_volume[i] * air_density(h) / RHO0 * fraction
+	trim_baseline = 0.0
+	trim_baseline = trim_moment()
 	return needed <= capacity_std + 0.001
+
+
+## Nose-up pitching moment from where lift and weight sit along the ship, relative to the
+## weigh-off, kg·m. Lift forward and weight aft push the nose up. Fuel, crew, ammo and
+## structure are treated as centred; ballast bags and gas cells are placed.
+func trim_moment() -> float:
+	var m := 0.0
+	for i: int in cell_count():
+		m -= gas[i] * data.lift_per_std_m3 * cell_z[i]
+	for b: int in ballast.size():
+		var z: float = data.ballast_bag_z[b] if b < data.ballast_bag_z.size() else 0.0
+		m += ballast[b] * z
+	return m - trim_baseline
+
+
+## Trim angle, degrees, nose up positive.
+func trim_deg() -> float:
+	return clampf(trim_moment() / data.trim_stiffness, -data.max_trim_deg, data.max_trim_deg)
 
 
 func release_ballast(bag: int) -> void:

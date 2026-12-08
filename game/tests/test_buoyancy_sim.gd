@@ -95,3 +95,41 @@ func test_fuel_burn_lightens_the_ship() -> void:
 	var b := _sim()
 	_run(b, 60.0, H, 1.0)
 	check_near(b.net_lift_kg(), b.data.fuel_burn_at_full * 60.0, 0.1, "a minute at full burns fuel")
+
+
+func _trim_sim() -> BuoyancySim:
+	var vols := PackedFloat32Array([3000.0, 3000.0, 3000.0, 3000.0])
+	var zs := PackedFloat32Array([-60.0, -20.0, 20.0, 60.0])
+	var b := BuoyancySim.new(vols, null, zs)
+	b.weigh_off(500.0)
+	return b
+
+
+func test_weighed_off_level() -> void:
+	check_near(_trim_sim().trim_deg(), 0.0, 1e-4, "level after weigh-off")
+
+
+func test_losing_gas_forward_trims_nose_down() -> void:
+	var b := _trim_sim()
+	b.gas[0] *= 0.5
+	check(b.trim_deg() < -0.5, "nose down (%.2f°)" % b.trim_deg())
+	b = _trim_sim()
+	b.gas[3] *= 0.5
+	check(b.trim_deg() > 0.5, "losing gas aft: nose up (%.2f°)" % b.trim_deg())
+
+
+func test_dropping_ballast_forward_trims_nose_up() -> void:
+	var b := _trim_sim()
+	b.ballast[0] = 0.0
+	var fwd := b.trim_deg()
+	check(fwd > 0.0, "forward bag dropped: nose up (%.2f°)" % fwd)
+	b.ballast[b.ballast.size() - 1] = 0.0
+	check_near(b.trim_deg(), 0.0, 0.05, "then the matching aft bag levels it again")
+
+
+func test_trim_is_capped() -> void:
+	var b := _trim_sim()
+	b.data.trim_stiffness = 1000.0
+	b.gas[0] = 0.0
+	b.gas[1] = 0.0
+	check_near(absf(b.trim_deg()), b.data.max_trim_deg, 1e-4, "capped")
