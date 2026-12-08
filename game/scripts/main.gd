@@ -8,6 +8,7 @@ extends Node
 ##   --view=bridge|nav|ladder|keel_aft    start the local player at a debug viewpoint
 ##   --pitch=DEG                          initial look pitch
 ##   --camera=outside                     fixed camera outside the hull
+##   --camera=bay                         fixed camera under the bomb bay, looking up at its doors
 ##   --autotest-shot=PATH [--shot-delay=S]  save a screenshot, then quit
 ##   --autotest-net=S [--autowalk]        client check: players replicated and ship moving
 ##   --autotest-host=S                    host check: a remote player joined and moved
@@ -37,6 +38,8 @@ extends Node
 ##   --autotest-helm                      from a keel speaking tube: send riggers to the helm and elevator, order a turn and a climb
 ##   --autotest-nav                       crew nav graph: every station reachable, floor under every walked edge
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
+##   --debug-bay-doors                    host: open the bomb-bay doors after 0.5 s
+##   --autotest-bombs                     at the bomb release: no drop with doors shut, open them, a single and a stick, impacts, lighter ship
 ##   --quit-after=S
 
 const INPUT_KEYS := {
@@ -117,6 +120,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 
 	if str(_args.get("camera", "")) == "outside":
 		game.use_outside_camera()
+	elif str(_args.get("camera", "")) == "bay":
+		game.use_outside_camera(Vector3(-9.0, -9.0, BombBay.BAY_Z + 7.0), Vector3(0.0, 0.0, BombBay.BAY_Z))
 	if _args.has("autotest-shot"):
 		_autotest_shot(str(_args["autotest-shot"]), _arg_float("shot-delay", 3.0))
 	if _args.has("autotest-net"):
@@ -145,6 +150,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_turret()
 	if _args.has("autotest-trim"):
 		_autotest_trim()
+	if _args.has("autotest-bombs"):
+		_autotest_bombs()
 	if _args.has("autotest-controls"):
 		_autotest_controls()
 	if _args.has("autotest-holes"):
@@ -159,6 +166,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_fog()
 	if _args.has("debug-engine-fire") and multiplayer.is_server():
 		get_tree().create_timer(1.0).timeout.connect(func() -> void: game.engine_damage.sim.ignite(0))
+	if _args.has("debug-bay-doors") and multiplayer.is_server():
+		get_tree().create_timer(0.5).timeout.connect(func() -> void: (game.ship.stations["BombRelease"] as BombReleaseStation).set_doors(true))
 	if _args.has("debug-holes"):
 		_debug_holes_soon()
 	if _args.has("autotest-damage"):
@@ -359,6 +368,46 @@ func _autotest_turret() -> void:
 	var ok := disabled and wont_fire and focused and repaired
 	print("TURRET_TEST %s disabled after %d rounds=%s won't fire=%s repair focused=%s repaired=%s (health %.0f)" % [
 		"PASS" if ok else "FAIL", hits, disabled, wont_fire, focused, repaired, gun.health])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_bombs() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var st := game.ship.stations["BombRelease"] as BombReleaseStation
+	var bay := game.ship.bomb_bay
+	var bomb := st.sim.data.bomb_mass
+	st.request_enter()
+	await get_tree().create_timer(0.3).timeout
+	var entered := st.occupant == multiplayer.get_unique_id()
+	# Ordnance on the host's books (total mass also falls as fuel burns).
+	var mass0 := sc.buoyancy.ordnance_mass
+	st.submit(1)
+	await get_tree().create_timer(0.5).timeout
+	var held := st.loaded_count() == 24 and bay.falling_count() == 0
+	st.submit(-1)
+	await get_tree().create_timer(st.sim.data.door_time + 0.3).timeout
+	var opened := st.door_position() >= 0.999
+	st.submit(1)
+	await get_tree().create_timer(0.3).timeout
+	var single := st.loaded_count() == 23 and bay.falling_count() == 1
+	var mass1 := sc.buoyancy.ordnance_mass
+	st.submit(st.sim.data.stick_size)
+	await get_tree().create_timer(st.sim.data.stick_interval * st.sim.data.stick_size + 0.5).timeout
+	var stick := st.loaded_count() == 23 - st.sim.data.stick_size
+	var mass2 := sc.buoyancy.ordnance_mass
+	var dropped := 1 + st.sim.data.stick_size
+	var t := 0.0
+	while bay.impacts < dropped and t < 40.0:
+		await get_tree().create_timer(0.5).timeout
+		t += 0.5
+	st.submit(-1)
+	await get_tree().create_timer(st.sim.data.door_time + 0.3).timeout
+	var shut := st.door_position() <= 0.001
+	var lighter := absf(mass0 - mass1 - bomb) < 1.0 and absf(mass0 - mass2 - bomb * dropped) < 1.0
+	var ok := entered and held and opened and single and stick and lighter and bay.impacts == dropped and bay.falling_count() == 0 and shut
+	print("BOMBS_TEST %s entered=%s held shut=%s opened=%s single=%s stick=%s bombs aboard %.0f -> %.0f -> %.0f kg (lighter=%s) impacts %d/%d after %.1f s, doors shut again=%s" % [
+		"PASS" if ok else "FAIL", entered, held, opened, single, stick, mass0, mass1, mass2, lighter, bay.impacts, dropped, t, shut])
 	get_tree().quit(0 if ok else 1)
 
 

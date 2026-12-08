@@ -152,9 +152,9 @@ Keep simulation logic in plain classes (`RefCounted` / static functions in `scri
 - **Spawning:** a `WaveDirector` driven by mission data resources.
 
 ### 4.8 Bomb bay [Proposed]
-- Each bomb is a rigid body once it's dropped (few are in the air at once, and they don't need swept hits).
-- Racks hold bombs. Release removes their mass from `BuoyancySim` straight away.
-- The bomb-bay doors are an animated part of the hull with collision updated to match.
+- ~~Each bomb is a rigid body once it's dropped (few are in the air at once, and they don't need swept hits).~~ **Built differently (M5):** a dropped bomb is a light record in WORLD space, like a round (gravity plus quadratic drag), flown by every peer from the host's release RPC. It hits island tops or the fog floor with a swept test. A rigid body would need the physics world to move with the ship-fixed frame.
+- Racks hold bombs (`BombBaySim`, Node-free). Release removes their mass from `BuoyancySim` straight away.
+- The bomb-bay doors are an animated part of the hull. ~~With collision updated to match.~~ They have no collision: the catwalk is railed across the bay, so nobody can reach them.
 
 ### 4.9 Damage
 - Hits are resolved against `Hitbox` areas tagged with a component id: a gas cell, an engine, a turret, a control surface or a crew member.
@@ -223,7 +223,7 @@ Taken from `zeppelin-blender-brief.md`:
 | **M2** | Buoyancy & damage | `BuoyancySim` + `ShipMotion` fully wired. Venting, ballast and gauges. Gas cell holes and patching. Fog floor countdown and ship loss. **Done (2026-12-08), see §11.** |
 | **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. Ring ladders and the dorsal catwalk to the dorsal gun. Later, timing not set: side catwalks (DESIGN.md §5.3). **In progress, see §12.** |
 | **M4** | AI crew | ~~Navmesh~~ Waypoint nav graph, crew orders over comms, AI at the engines, AI gunners, patching and resupply tasks. Solo play is viable. **In progress, see §13.** |
-| **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. |
+| **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. **In progress, see §14:** bay, racks, doors and release done; bombsight and ground targets to come. |
 | **M6** | Campaign shell | Mission data, briefing, debrief, upgrades, save and load, crew roster. |
 | **M7** | Art pass | Final modelling and materials for the control car, engine gondolas and keel. Lighting, rain shader, audio. |
 | **M8** | Airship combat | Heavy guns and enemy airships (design first). |
@@ -456,7 +456,7 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 
 **Still to do for M3**
 - The girder and walkway kit (the art pass). Keel bay contents are grey-box: more bay types (food and ammo lockers, water tanks, the speaking tube) can follow the same pattern.
-- The bomb bay room. Its layout is **[Open]**, waiting on the user's sketches.
+- ~~The bomb bay room. Its layout is **[Open]**, waiting on the user's sketches.~~ Built in M5 (§14).
 - Side catwalks: later, timing not set (DESIGN.md §5.3).
 - Gondola walls, glass and rails are grey-box.
 - ~~Known quirk: walking forward along the keel into the turret-pit hatch drops you onto its ladder.~~ Fixed in M4: the hatches sit beside the walkway (§13).
@@ -493,7 +493,7 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 - **AI gunners:** see §4.6. A bot at a shot-out mount repairs it itself at a player's pace; a player can lend a hand on a bot-crewed mount.
 - **Comms panel** (`CommsStation`) at the radio desk in nav/comms: W/S picks a crew member, A/D a post (every station, "damage control", or "stand by on the keel"), Space sends. The HUD draws the roster with each bot's task. Sending a bot to a post another bot holds swaps the two.
 - **Damage control** (`Game.damage_jobs`, `CrewBot._dc_step`): every hold-E job system lists its jobs and where a worker stands (`bot_jobs()`). A bot on damage control takes the most urgent unclaimed job (fires, then gas leaks, engine repair, control cables, empty gun mounts; nearest first), walks there and works it for the same hold time a player would. Claims stop two bots taking one job. With nothing to do it stands by on the keel.
-- **Speaking tubes** (`CommsStation.make_tube`): the same order panel at six more points: the bridge (port side by the partition, replacing the decorative horn), four along the keel on the port side (z −47, −5, 32, 62) and one on the dorsal catwalk (z −5). Each is a brass horn on a pipe hung from the girders, over the walkway. Comms points aren't posts, so bots can't be sent to them.
+- **Speaking tubes** (`CommsStation.make_tube`): the same order panel at six more points: the bridge (port side by the partition, replacing the decorative horn), four along the keel on the port side (z −47, −1.5, 32, 62; the amidships one moved from −5 when the bomb bay went in) and one on the dorsal catwalk (z −5). Each is a brass horn on a pipe hung from the girders, over the walkway. Comms points aren't posts, so bots can't be sent to them.
 - **Bridge standing orders and the AI helmsman** (`HelmsmanSim`, `WheelStation.order`): the panel has two more rows under the crew, a course for the helm (A/D in 10° steps) and an altitude for the elevator (50 m steps). Each wheel keeps its standing order, replicated. An AI at the helm steers for the course and an AI at the elevator wheel holds the altitude, turning the wheel no faster than a player can. An AI that takes a wheel with no order holds what the ship is doing. A player or bot at the helm switches the autopilot off as before.
 - **Bot deaths** (DESIGN.md §4.5 [Decided]): bots have 100 health and enemy rounds hit them like players (crew outside the hull). A killed bot drops its post and job, lies for 8 s, then is removed for good. The HUD status counts AI crew and lists the lost. There's no replacement yet: the roster is M6.
 
@@ -522,3 +522,35 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 - Bot death: `--solo --no-enemies --autotest-botdeath`.
 - Speaking tube and helmsman: `--solo --no-enemies --autotest-helm`. From the amidships keel tube the riggers were sent to the helm and elevator (manned 18 s later), then a 60° turn and an 80 m climb were ordered; the ship settled on both by itself. See a tube with `--view=keel_mid --station=Tube_Keel_2`.
 - `--no-crew` starts with no AI aboard (every station free). `--station=Comms` takes the comms panel.
+
+## 14. M5 status (2026-12-08, in progress)
+
+**Built**
+- **Bomb bay** (`BombBay`, DESIGN.md §7.5): amidships in the keel, centred at z −5, just forward of the spawn point.
+  - The keel catwalk runs straight through. Over the bay it loses its floor covers and side walls (and the keel frames, except at the bay's ends) and is railed at the plank's edges.
+  - Four racks, two a side one behind the other, stand on the hull bottom right behind the railings, inside the keel's triangle. They're solid, and the catwalk between them is 0.69 m clear, so crew squeeze through. Each holds six WW2-style bombs (rounded nose, box fins, yellow band), two columns of three, nose forward. The stack is staggered: the outer column sits 0.2 m (half a row) higher, so the bombs nest.
+  - One pair of clamshell doors (4.2 × 3.1 m, two of the envelope's panels across) fills a hole cut in the envelope. They're hinged at their outer edges and swing down 95° in 3 s. The frame's bottom longitudinal over the opening is left out.
+- **Rack state** (`BombBaySim`, `BombData`): 24 slots, a door position, and a queue for sticks. Bombs leave bottom row first, alternating port and starboard, 0.35 s apart in a stick. Nothing releases unless the doors are fully open; closing them cancels the rest of a stick.
+- **Bomb release panel** (`BombReleaseStation`, the station "BombRelease"): on the catwalk just forward of the doors.
+  - S works the door lever; A/D choose Single, Stick of 6 or Salvo; W releases.
+  - A lamp per bomb shows what's aboard.
+  - The host owns the sim and replicates the loaded slots and the lever.
+  - It isn't a comms post: there's no AI bomb aimer yet.
+- **Weight:** the ship is weighed off with a full load (24 × 113 kg = 2.7 t, `BuoyancySim.ordnance_mass`, placed at the bay for trim). Each bomb's weight leaves the moment it drops.
+- **Falling bombs:** the host broadcasts each drop (slot, world position, ship velocity). Every peer flies the bomb, nose following its velocity, until it strikes an island top (`TestWorld.island_tops`) or the fog floor, where it bursts (`WorldFx.bomb_burst`).
+- The amidships keel speaking tube moved from z −5 to −1.5, out of the bay.
+
+**Verified**
+- 87 unit tests pass (8 new for the racks and doors, 1 for dropping ordnance).
+- Bombs: shut doors held a release. The doors opened in 3 s. A single and then a stick of six dropped, and ordnance aboard went 2712 → 2599 → 1921 kg. All 7 bombs burst in the fog floor about 10 s after release, from 600 m. The doors then shut.
+- Every M1 to M4 autotest and the LAN test still pass.
+
+**Still to do for M5**
+- Bombsight station and bomb aimer (DESIGN.md §7.5 [Proposed]); ground targets; an AI bomb aimer.
+- Reloading the racks from the magazine; the magazine itself.
+- Falling bombs only hit island tops and the fog floor, not island sides or buildings, and do no damage yet.
+
+### M5 commands
+- Bombs: `$GODOT --headless --path game -- --solo --no-enemies --autotest-bombs`.
+- Views: `--view=bomb_bay` (forward end of the catwalk, looking aft) and `--view=bomb_bay_port` (facing the port racks). `--camera=bay` is a fixed camera under the bay. `--debug-bay-doors` opens the doors after 0.5 s. Take the panel with `--station=BombRelease`.
+

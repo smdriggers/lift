@@ -216,10 +216,17 @@ One invented design:
   - Tall racks stand each side of the keel, port and starboard, on the hull bottom and rising beside the keel. Each holds its bombs stacked on a hold/release mechanism.
   - ~~Each rack has its own bomb-bay doors.~~ **[Decided]** One big pair of clamshell doors in the hull underside spans both racks and the keel catwalk. Hinged at their outer edges, they swing down and open, so with the doors open the catwalk crosses directly over open sky.
 - **[Decided]** Four racks: two on each side of the keel catwalk. Each holds six bombs, so the ship carries 24.
-- **[Decided]** Each side's two racks stand one behind the other along the bay. Each rack holds its six bombs in two columns of three, hanging horizontally with the nose forward.
+- **[Decided]** Each side's two racks stand one behind the other along the bay. Each rack holds its six bombs in two columns of three, hanging horizontally with the nose forward. **[Decided]** The stack is staggered: the outer column sits half a row higher than the inner one, so the bombs nest.
 - **[Decided]** The standard bomb is WW2-style, as in the sketch's inset photo: a cylindrical general-purpose bomb with a rounded nose, a box-fin tail and painted bands, hung horizontally on the rack.
 - **[Decided]** The pear-shaped 1916 Zeppelin bomb (`refs/zeppelin-bomb-1916.webp`: cast body, ring tail, carrying shackle) comes later as an advanced bomb type.
 - Dropping bombs lightens the ship (6.2).
+- **[Proposed]** Bay and controls, as built (IMPLEMENTATION.md §14):
+  - The bay sits amidships in the keel, just forward of the spawn point (doors about 4.2 m long by 3.1 m wide). The catwalk is railed on both sides where it crosses the bay.
+  - **[Decided]** The racks crowd the catwalk: they stand right behind its railings, so crew squeeze through between the bombs (about 0.7 m clear).
+  - The bomb release panel stands on the catwalk at the bay's forward end. It works the door lever and releases a single bomb, a stick of six, or a salvo of everything left.
+  - Bombs only leave with the doors fully open; closing them stops a stick. Bombs go bottom row first, alternating port and starboard.
+  - The standard bomb is 250 lb (113 kg), so a full load is about 2.7 t. Each bomb's weight leaves the ship the moment it drops.
+  - No AI bomb aimer yet: bots can't be posted to the release panel.
 - **[Proposed]**
   - A bombsight station in the bomb-bay floor: the bomb aimer guides the ship over the target by calling corrections to the bridge.
   - Bombs are loaded onto the racks from the magazine before or during a sortie.
@@ -274,7 +281,7 @@ Damage is located: a hit damages the part it struck.
 ## 11. Open questions
 - Number of human players per ship (4 proposed).
 - What follows a ship loss (restart the mission, or campaign consequences).
-- Detailed magazine and bomb bay layout (sketches to come).
+- ~~Detailed magazine and bomb bay layout (sketches to come).~~ Bomb bay decided (7.5). The magazine (ammo stores) is still to come.
 - Upgrade tree contents.
 - Enemy roster beyond fighters.
 - Airship vs. airship design (heavy guns, enemy crews).

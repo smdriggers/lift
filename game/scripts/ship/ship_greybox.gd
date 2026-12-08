@@ -69,6 +69,10 @@ var _ladder_count: int = 0
 var _hatches: Array[Vector2] = [] # (z_fwd, z_aft) openings in the keel floor
 var _side_doors: Array[Vector3] = [] # (z_fwd, z_aft, side) openings in the keel's side walls
 var _shafts: Array[Vector3] = [] # (z_fwd, z_aft, side) keel side walls cut low for a ladder
+## The bomb bay's door opening along the keel (z_fwd, z_aft): no keel floor covers or side walls,
+## the catwalk railed instead.
+var _bay: Vector2 = Vector2(BombBay.BAY_Z - BombBay.DOOR_HALF_Z, BombBay.BAY_Z + BombBay.DOOR_HALF_Z)
+var bomb_bay: BombBay
 ## Ring ladders from the keel to the dorsal catwalk: (z, side) — side is the keel side (x sign).
 var ring_ladders: Array[Vector2] = []
 ## Where the short ladder from the dorsal catwalk up to the dorsal gun stands.
@@ -107,6 +111,7 @@ func _ready() -> void:
 	_build_hull_turrets()
 	_build_dorsal()
 	_build_speaking_tubes()
+	_build_bomb_bay()
 	_b.finish()
 
 
@@ -196,6 +201,13 @@ func debug_view(view: String) -> Transform3D:
 		"ladder_base":
 			# In the car just forward of the hatch, facing aft toward the ladder.
 			return Transform3D(Basis(Vector3.UP, PI), Vector3(HATCH_X, car_floor_y + 0.02, hatch_z0 - 0.5))
+		"bomb_bay":
+			# On the catwalk at the forward end of the bomb bay, looking aft down the bay.
+			var zb := BombBay.BAY_Z - BombBay.DOOR_HALF_Z + 0.3
+			return Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, ShipDims.keel_floor_y(zb) + 0.05, zb))
+		"bomb_bay_port":
+			# Mid-bay on the catwalk, facing the port racks.
+			return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.0, ShipDims.keel_floor_y(BombBay.BAY_Z) + 0.05, BombBay.BAY_Z + 0.4))
 		"keel_aft":
 			return Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.05, -4.0))
 	return Transform3D(Basis.IDENTITY, spawn_point(0))
@@ -238,12 +250,23 @@ func _build_envelope() -> void:
 	var n_long := 96
 	var n_around := 48
 	var half := ShipDims.LENGTH * 0.5 - GUN_PORT_INSET
-	for i: int in n_long:
-		var z0 := -half + 2.0 * half * float(i) / n_long
-		var z1 := -half + 2.0 * half * float(i + 1) / n_long
+	var zl: Array[float] = [_bay.x, _bay.y]
+	for i: int in n_long + 1:
+		var z := -half + 2.0 * half * float(i) / n_long
+		if absf(z - _bay.x) > 0.3 and absf(z - _bay.y) > 0.3:
+			zl.append(z)
+	zl.sort()
+	for i: int in zl.size() - 1:
+		var z0 := zl[i]
+		var z1 := zl[i + 1]
+		var in_bay := z0 >= _bay.x - 0.001 and z1 <= _bay.y + 0.001
 		for j: int in n_around:
 			var a0 := TAU * float(j) / n_around
 			var a1 := TAU * float(j + 1) / n_around
+			# The bomb-bay doors fill the hull underside here.
+			var am := (a0 + a1) * 0.5
+			if in_bay and sin(am) < 0.0 and absf(ShipDims.hull_radius(z0) * cos(am)) < BombBay.DOOR_HALF_X:
+				continue
 			_hull_vertex(st, z0, a0)
 			_hull_vertex(st, z1, a0)
 			_hull_vertex(st, z1, a1)
@@ -282,6 +305,9 @@ func _build_frame_and_gas_cells() -> void:
 			_b.strut(pts[k], pts[(k + 1) % RING_SIDES], 0.22, &"girder")
 		if not prev.is_empty():
 			for k: int in range(0, RING_SIDES, 2):
+				# None across the bomb-bay door opening.
+				if prev[k].z < _bay.x and pts[k].z > _bay.y and pts[k].y < ShipDims.AXIS_Y and absf(pts[k].x) < BombBay.DOOR_HALF_X:
+					continue
 				_b.strut(prev[k], pts[k], 0.16, &"girder")
 		prev = pts
 		if i < ShipDims.GAS_CELL_COUNT:
@@ -316,6 +342,8 @@ func _build_keel() -> void:
 	for hz: Vector2 in _hatches:
 		zs.append(hz.x)
 		zs.append(hz.y)
+	zs.append(_bay.x)
+	zs.append(_bay.y)
 	for d: Vector3 in _side_doors + _shafts:
 		if d.x > ext.x and d.x < ext.y:
 			zs.append(d.x)
@@ -328,6 +356,8 @@ func _build_keel() -> void:
 	for i: int in zs.size() - 1:
 		var za := zs[i]
 		var zb := zs[i + 1]
+		if zb - za < 0.01:
+			continue
 		var a := Vector3(0.0, ShipDims.keel_floor_y(za), za)
 		var b := Vector3(0.0, ShipDims.keel_floor_y(zb), zb)
 		var c := (a + b) * 0.5
@@ -339,7 +369,19 @@ func _build_keel() -> void:
 			if is_equal_approx(za, hz.x) and is_equal_approx(zb, hz.y):
 				is_hatch = true
 		_b.box(c + rot * Vector3(0.0, -0.025, 0.0), Vector3(PLANK_HALF_WIDTH * 2.0, 0.05, seg), &"plank", true, rot)
+		var bay := za >= _bay.x - 0.001 and zb <= _bay.y + 0.001
+		if bay:
+			_bay_catwalk(c, rot, seg)
 		for side: float in [-1.0, 1.0]:
+			if bay:
+				# Over the bomb bay the keel is open girderwork: no floor cover, no wall, and frames
+				# only at the bay's ends (the racks stand inside the keel's triangle).
+				if is_equal_approx(za, _bay.x):
+					_b.strut(c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, -h), c + rot * Vector3(0.0, KEEL_HEIGHT, -h), 0.1, &"girder")
+				if is_equal_approx(zb, _bay.y):
+					_b.strut(c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, h), c + rot * Vector3(0.0, KEEL_HEIGHT, h), 0.1, &"girder")
+				_b.strut(c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, -h), c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, h), 0.12, &"girder")
+				continue
 			# Over a hatch, the cover on its side starts beyond the opening.
 			var inner := HATCH_X + HATCH_HALF_WIDTH if is_hatch and side == signf(HATCH_X) else PLANK_HALF_WIDTH
 			var cover_w := KEEL_HALF_WIDTH - inner
@@ -616,6 +658,8 @@ func keel_side_clear(z0: float, z1: float, side: float) -> bool:
 	var ext := ShipDims.keel_extent()
 	if z0 < ext.x + 1.0 or z1 > ext.y - 1.0:
 		return false
+	if z1 > _bay.x - 1.0 and z0 < _bay.y + 1.0:
+		return false
 	for hz: Vector2 in _hatches:
 		if z1 > hz.x - 0.6 and z0 < hz.y + 0.6:
 			return false
@@ -806,7 +850,7 @@ func _floor_piece(x0: float, x1: float, z0: float, z1: float, y: float) -> void:
 
 ## Speaking tubes along the keel and on the dorsal catwalk: crew orders from anywhere along the
 ## ship. Each horn hangs on the port side; its user stands on the walkway facing it.
-const KEEL_TUBE_Z := [-47.0, -5.0, 32.0, 62.0]
+const KEEL_TUBE_Z := [-47.0, -1.5, 32.0, 62.0]
 const DORSAL_TUBE_Z := -5.0
 
 
@@ -911,3 +955,25 @@ func _build_dorsal() -> void:
 		var y := ShipDims.dorsal_floor_y(end_z)
 		_b.box(Vector3(0.0, y + 0.5, end_z), Vector3(2.0 * hw, 1.0, 0.05), &"", true)
 		_b.strut(Vector3(-hw, y + 1.0, end_z), Vector3(hw, y + 1.0, end_z), 0.05, &"gunmetal")
+
+
+# --- Bomb bay (DESIGN.md §7.5) --------------------------------------------------------
+
+## Railings both sides of the catwalk where it crosses the bomb bay, right at the plank's
+## edges. The racks stand just outside them, so crew squeeze through between the bombs.
+func _bay_catwalk(c: Vector3, rot: Basis, seg: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		var x := side * (PLANK_HALF_WIDTH + 0.02)
+		_b.box(c + rot * Vector3(x, 0.55, 0.0), Vector3(0.05, 1.1, seg), &"", true, rot)
+		for y: float in [0.55, 1.05]:
+			_b.strut(c + rot * Vector3(x, y, -seg * 0.5), c + rot * Vector3(x, y, seg * 0.5), 0.04, &"brass")
+		_b.strut(c + rot * Vector3(x, 0.0, -seg * 0.5), c + rot * Vector3(x, 1.05, -seg * 0.5), 0.05, &"girder")
+
+
+func _build_bomb_bay() -> void:
+	bomb_bay = BombBay.new()
+	add_child(bomb_bay)
+	var panel := BombReleaseStation.make()
+	panel.bay = bomb_bay
+	bomb_bay.station = panel
+	_add_station(panel, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.5, ShipDims.keel_floor_y(BombBay.PANEL_Z), BombBay.PANEL_Z)))

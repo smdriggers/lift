@@ -109,7 +109,8 @@ func posts() -> PackedStringArray:
 		return out
 	var names: Array = []
 	for n: String in g.ship.stations:
-		if not (g.ship.stations[n] is CommsStation):
+		# No AI bomb aimer yet: the release panel isn't a post.
+		if not (g.ship.stations[n] is CommsStation or g.ship.stations[n] is BombReleaseStation):
 			names.append(n)
 	names.sort_custom(func(a: String, b: String) -> bool: return _post_rank(a) < _post_rank(b) or (_post_rank(a) == _post_rank(b) and a < b))
 	for n: String in names:

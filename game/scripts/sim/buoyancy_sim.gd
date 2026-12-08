@@ -27,6 +27,8 @@ var cell_z: PackedFloat32Array = PackedFloat32Array()
 ## Trim moment at weigh-off: the ship starts level.
 var trim_baseline: float = 0.0
 var ordnance_mass: float
+## Ship-space z of the bomb bay, for trim.
+var ordnance_z: float = 0.0
 ## Bridge gas valve, 0 (shut) .. 1 (fully open).
 var vent_open: float = 0.0
 
@@ -151,12 +153,18 @@ func trim_moment() -> float:
 	for b: int in ballast.size():
 		var z: float = data.ballast_bag_z[b] if b < data.ballast_bag_z.size() else 0.0
 		m += ballast[b] * z
+	m += ordnance_mass * ordnance_z
 	return m - trim_baseline
 
 
 ## Trim angle, degrees, nose up positive.
 func trim_deg() -> float:
 	return clampf(trim_moment() / data.trim_stiffness, -data.max_trim_deg, data.max_trim_deg)
+
+
+## A bomb has left the racks: its weight is gone at once (IMPLEMENTATION.md §4.8).
+func drop_ordnance(kg: float) -> void:
+	ordnance_mass = maxf(ordnance_mass - kg, 0.0)
 
 
 func release_ballast(bag: int) -> void:

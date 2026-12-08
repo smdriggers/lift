@@ -133,3 +133,17 @@ func test_trim_is_capped() -> void:
 	b.gas[0] = 0.0
 	b.gas[1] = 0.0
 	check_near(absf(b.trim_deg()), b.data.max_trim_deg, 1e-4, "capped")
+
+
+func test_dropping_ordnance_lightens_and_trims() -> void:
+	var d := BuoyancyData.new()
+	var b := BuoyancySim.new(PackedFloat32Array([30000.0, 30000.0]), d, PackedFloat32Array([-20.0, 20.0]))
+	b.ordnance_mass = 2000.0
+	b.ordnance_z = -5.0
+	b.weigh_off(500.0)
+	var lift0 := b.net_lift_kg()
+	b.drop_ordnance(500.0)
+	check_near(b.net_lift_kg() - lift0, 500.0, 1e-3, "500 kg of bombs gone: 500 kg more lift")
+	check(b.trim_moment() > 0.0, "weight gone from forward of amidships: nose up")
+	b.drop_ordnance(5000.0)
+	check_near(b.ordnance_mass, 0.0, 1e-6, "never below empty")

@@ -83,6 +83,19 @@ func explosion(pos: Vector3) -> void:
 		emit(pos, v, randf_range(2.5, 4.5), 4.0, 14.0, Color(0.1, 0.09, 0.08, 0.7))
 
 
+## A bomb going off: a big fireball and a tall column of smoke. In the fog floor it's a
+## muffled glow and grey spray.
+func bomb_burst(pos: Vector3, in_fog: bool = false) -> void:
+	var fire := Color(6.0, 2.5, 0.6, 1.0) if not in_fog else Color(2.0, 1.2, 0.6, 0.8)
+	for i: int in 20:
+		var v := Vector3(randf_range(-1, 1), randf_range(-0.2, 1), randf_range(-1, 1)) * 30.0
+		emit(pos, v, randf_range(0.5, 1.1), 8.0, 25.0, fire)
+	var smoke_c := Color(0.1, 0.09, 0.08, 0.75) if not in_fog else Color(0.7, 0.7, 0.7, 0.5)
+	for i: int in 14:
+		var v := Vector3(randf_range(-1, 1), randf_range(0.5, 2.5), randf_range(-1, 1)) * 8.0
+		emit(pos, v, randf_range(4.0, 7.0), 10.0, 40.0, smoke_c)
+
+
 func _process(delta: float) -> void:
 	var i := _puffs.size() - 1
 	while i >= 0:

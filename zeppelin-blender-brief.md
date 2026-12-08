@@ -63,10 +63,10 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 
 ### 4. Magazine and bomb bay — amidships
 - A room in the keel corridor, inside the envelope (not a gondola). Its floor/belly opens to drop ordnance.
-- **Layout** (`refs/bomb-bay-sketch.png`): the keel catwalk runs through the middle. Two bomb racks stand each side of it, port and starboard, one behind the other, on the hull bottom: four racks in all. Each holds six bombs horizontally, two columns of three, on a hold/release mechanism, for 24 bombs in the ship. Under the whole bay is one big pair of clamshell doors in the hull underside, spanning both racks and the catwalk and hinged at their outer edges. With them open, the catwalk crosses directly over open sky.
+- **Layout** (`refs/bomb-bay-sketch.png`): the keel catwalk runs through the middle. Two bomb racks stand each side of it, port and starboard, one behind the other, on the hull bottom right behind the catwalk railings, so crew squeeze through between them: four racks in all. Each holds six bombs horizontally, two columns of three in a staggered stack (the outer column half a row higher, so the bombs nest), on a hold/release mechanism, for 24 bombs in the ship. Under the whole bay is one big pair of clamshell doors in the hull underside, spanning both racks and the catwalk and hinged at their outer edges. With them open, the catwalk crosses directly over open sky.
 - **Bombs:** the standard bomb is a WW2-style general-purpose bomb, as in the inset photo of `refs/bomb-bay-sketch.png`: a cylindrical body with a rounded nose, a box-fin tail, olive paint with yellow bands, and lugs for the rack.
 - **Advanced bomb (later):** after the 1916 Zeppelin high-explosive bomb (`refs/zeppelin-bomb-1916.webp`): a pear-shaped cast body, a ring tail and a carrying shackle.
-- Detailed layout is still to be designed. Block it out as a simple keel room with bomb-bay doors in the hull underside for now.
+- The grey-box in Godot (`BombBay`, IMPLEMENTATION.md §14) sets the sizes: the bay is centred 5 m forward of amidships, with doors 4.2 m along the ship by 3.1 m across. Racks are about 1.1 m long, with bomb columns 0.64 and 0.92 m out from the centreline. The catwalk railings are 0.37 m out. Inner-column rows sit 0.2, 0.6 and 1.0 m above the keel floor, and the outer column 0.2 m higher. The bomb is 1.2 m long and 0.28 m across. The catwalk is railed across the bay, and the release panel stands at the bay's forward end.
 
 ### 5. Turrets
 - **On the envelope:** a dorsal gun and observation point on top, plus guns at the nose and at the rear of the envelope. The dorsal gun is at the forward end of the dorsal catwalk, up a short ladder. The nose and tail guns are reached from the ends of the keel.
@@ -87,7 +87,7 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 5. Everything else.
 
 ## Not decided yet
-- The detailed magazine/bomb bay layout.
+- The magazine (ammo stores) layout.
 
 ## Reference images
 See the `refs` folder in this repo.

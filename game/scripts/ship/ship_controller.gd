@@ -20,6 +20,7 @@ const GONDOLA_SIDES := [-1, 1, -1, 1]
 @export var data: ShipData
 @export var buoyancy_data: BuoyancyData
 @export var fog_data: FogFloorData
+@export var bomb_data: BombData
 ## Altitude the ship starts (and is weighed off) at, m.
 @export var start_altitude: float = DEFAULT_START_ALTITUDE
 ## Ship-space points at the bottom of the ship, checked against the fog floor.
@@ -88,6 +89,11 @@ func _ready() -> void:
 	for i: int in ShipDims.GAS_CELL_COUNT:
 		cell_z.append(ShipDims.gas_cell_z(i))
 	buoyancy = BuoyancySim.new(ShipDims.gas_cell_volumes(), buoyancy_data, cell_z)
+	# The racks are full at weigh-off (DESIGN.md §7.5).
+	if bomb_data == null:
+		bomb_data = BombData.new()
+	buoyancy.ordnance_mass = bomb_data.load_mass()
+	buoyancy.ordnance_z = BombBay.BAY_Z
 	buoyancy.weigh_off(start_altitude)
 	if fog_data == null:
 		fog_data = FogFloorData.new()
@@ -242,6 +248,12 @@ func _publish_buoyancy() -> void:
 		net_ballast = buoyancy.ballast.duplicate()
 	net_open_holes = buoyancy.open_hole_count()
 	net_trim_deg = buoyancy.trim_deg()
+
+
+## Host: a bomb has dropped from the racks.
+func drop_ordnance(kg: float) -> void:
+	if is_multiplayer_authority():
+		buoyancy.drop_ordnance(kg)
 
 
 ## Host: start draining ballast bag `bag`.

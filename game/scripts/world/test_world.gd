@@ -18,6 +18,8 @@ const IN_FOG_DEPTH := 12.0
 var ship: ShipController
 var environment: Environment
 var _base_fog_density: float = -1.0
+## Island tops for bombs to strike: (x, top y, z, radius), world space.
+var island_tops: Array[Vector4] = []
 
 
 func _ready() -> void:
@@ -104,6 +106,7 @@ func _build_islands(rng: RandomNumberGenerator) -> void:
 		var spin := Basis(Vector3.UP, rng.randf() * TAU)
 		rocks.append(Transform3D(spin * Basis.from_scale(Vector3(r, h, r)), pos + Vector3(0.0, -h * 0.5 - 3.0, 0.0)))
 		caps.append(Transform3D(spin * Basis.from_scale(Vector3(r, 4.0, r)), pos + Vector3(0.0, -2.0, 0.0)))
+		island_tops.append(Vector4(pos.x, pos.y, pos.z, r))
 		for i: int in rng.randi_range(0, 5):
 			var a := rng.randf() * TAU
 			var d := rng.randf() * r * 0.6

@@ -354,13 +354,13 @@ func register_gondola_hit(i: int, _hit_world: Vector3) -> void:
 # --- Debug / HUD ------------------------------------------------------------------
 
 ## Debug: a fixed camera outside the hull, in ship space.
-func use_outside_camera() -> void:
+func use_outside_camera(from: Vector3 = Vector3(-95.0, -22.0, -150.0), at: Vector3 = Vector3(0.0, 6.0, -25.0)) -> void:
 	var cam := Camera3D.new()
 	cam.name = "OutsideCamera"
 	cam.far = 20000.0
 	add_child(cam)
-	cam.position = Vector3(-95.0, -22.0, -150.0)
-	cam.look_at(Vector3(0.0, 6.0, -25.0))
+	cam.position = from
+	cam.look_at(at)
 	cam.current = true
 
 
