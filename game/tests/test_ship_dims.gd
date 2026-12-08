@@ -1,0 +1,35 @@
+extends TestCase
+
+const JOG_SPEED := 2.0 # m/s, 6.6 ft/s from DESIGN.md §5.1
+
+
+func test_keel_floor_is_zero_amidships() -> void:
+	check_near(ShipDims.keel_floor_y(0.0), 0.0, 0.0001, "ship-space origin is on the keel floor")
+
+
+func test_hull_radius_profile() -> void:
+	check_near(ShipDims.hull_radius(0.0), ShipDims.RADIUS, 0.0001, "full radius amidships")
+	check_near(ShipDims.hull_radius(-ShipDims.LENGTH * 0.5), 0.0, 0.0001, "zero at the nose")
+	check_near(ShipDims.hull_radius(ShipDims.LENGTH * 0.5), 0.0, 0.0001, "zero at the tail")
+
+
+func test_keel_runs_most_of_the_ship() -> void:
+	var ext := ShipDims.keel_extent()
+	check(ext.x < -85.0, "keel reaches well forward (got %.1f)" % ext.x)
+	check(ext.y > 85.0, "keel reaches well aft (got %.1f)" % ext.y)
+	check_near(ext.x, -ext.y, 0.6, "keel is symmetric")
+	check(ext.x < ShipDims.CONTROL_CAR_Z - 10.0, "keel passes over the control car and chin turret")
+
+
+func test_keel_is_walkable() -> void:
+	var ext := ShipDims.keel_extent()
+	var z := ext.x
+	while z <= ext.y:
+		check(ShipDims.keel_slope(z) <= ShipDims.KEEL_MAX_SLOPE + 0.01, "slope at z=%.1f is walkable" % z)
+		z += 1.0
+
+
+func test_full_keel_jog_takes_about_a_minute_and_a_half() -> void:
+	var ext := ShipDims.keel_extent()
+	var seconds := (ext.y - ext.x) / JOG_SPEED
+	check(seconds > 80.0 and seconds < 110.0, "keel jog time %.0f s (design: ~103 s for the full hull)" % seconds)

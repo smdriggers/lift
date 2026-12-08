@@ -1,0 +1,58 @@
+class_name ShipMotion
+extends RefCounted
+
+## Integrates the ship's pose in WORLD space from its control inputs.
+## Pure logic: no Node dependencies (IMPLEMENTATION.md §3.2).
+## Conventions: forward = -Z, up = +Y. yaw 0 faces -Z; positive yaw turns to port (left).
+## Buoyancy is not modelled yet (M2); vertical motion comes from pitch only.
+
+var data: ShipData
+var position: Vector3 = Vector3.ZERO
+var yaw: float = 0.0
+var pitch: float = 0.0
+var speed: float = 0.0
+
+## -1 (full astern) .. 1 (full ahead).
+var throttle: float = 0.0
+## -1 (hard to port) .. 1 (hard to starboard).
+var rudder: float = 0.0
+## -1 (nose down) .. 1 (nose up).
+var elevator: float = 0.0
+
+
+func _init(p_data: ShipData = null) -> void:
+	data = p_data if p_data != null else ShipData.new()
+
+
+func step(dt: float) -> void:
+	var t := clampf(throttle, -1.0, 1.0)
+	var target_speed := t * data.max_speed
+	if t < 0.0:
+		target_speed *= data.reverse_speed_fraction
+	speed += (target_speed - speed) * (1.0 - exp(-data.speed_response * dt))
+
+	var speed_fraction := clampf(absf(speed) / data.max_speed, 0.0, 1.0)
+	var steerage := lerpf(data.min_steerage_fraction, 1.0, speed_fraction)
+	var direction := -1.0 if speed < 0.0 else 1.0
+	yaw -= clampf(rudder, -1.0, 1.0) * deg_to_rad(data.max_yaw_rate_deg) * steerage * direction * dt
+
+	var target_pitch := clampf(elevator, -1.0, 1.0) * deg_to_rad(data.max_pitch_deg)
+	pitch += (target_pitch - pitch) * (1.0 - exp(-data.pitch_response * dt))
+
+	position += get_velocity() * dt
+
+
+func get_basis() -> Basis:
+	return Basis.from_euler(Vector3(pitch, yaw, 0.0))
+
+
+func get_forward() -> Vector3:
+	return get_basis() * Vector3.FORWARD
+
+
+func get_velocity() -> Vector3:
+	return get_forward() * speed
+
+
+func get_transform() -> Transform3D:
+	return Transform3D(get_basis(), position)

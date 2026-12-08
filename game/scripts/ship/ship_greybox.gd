@@ -1,0 +1,448 @@
+class_name ShipGreybox
+extends Node3D
+
+## Grey-box blockout of the ship in ship space (M0 spike).
+## Ship space: origin amidships at keel-floor level, forward = -Z, up = +Y, meters.
+## Procedural so numbers are quick to tweak; replaced by the Blender kits later.
+##
+## Walkable in M0: the keel corridor (full length), the control car (bridge forward,
+## nav/comms aft) and the ladder shaft between them. Gondolas and turrets are visual only.
+
+const BAY_LENGTH := 2.5
+const KEEL_HALF_WIDTH := 1.5
+const KEEL_HEIGHT := 2.8
+const PLANK_HALF_WIDTH := 0.35
+const KEEL_LAMP_EVERY := 8
+
+const CAR_HALF_WIDTH := 1.6
+const CAR_HALF_LENGTH := 4.5
+const CAR_HEIGHT := 2.4
+const CAR_GAP := 1.5            # hull bottom to control-car roof
+const WALL := 0.1
+const PARTITION_OFFSET := -0.5  # relative to car centre; the bridge is forward of it
+const DOOR_HALF_WIDTH := 0.45
+const HATCH_HALF_WIDTH := 0.5
+const HATCH_Z0 := 3.3           # relative to car centre
+const HATCH_Z1 := 4.4
+
+const FRAME_RINGS := 21
+const RING_SIDES := 20
+const ENGINE_GONDOLAS := [Vector2(-1.0, -30.0), Vector2(1.0, -20.0), Vector2(-1.0, 35.0), Vector2(1.0, 45.0)]
+
+var car_z: float
+var car_floor_y: float
+var hatch_z0: float
+var hatch_z1: float
+
+var _b: GreyboxBuilder
+var _ladder_count: int = 0
+
+
+func _ready() -> void:
+	car_z = ShipDims.CONTROL_CAR_Z
+	hatch_z0 = car_z + HATCH_Z0
+	hatch_z1 = car_z + HATCH_Z1
+	car_floor_y = ShipDims.keel_floor_y(car_z) - ShipDims.KEEL_FLOOR_OFFSET - CAR_GAP - WALL - CAR_HEIGHT
+	_b = GreyboxBuilder.new(self)
+	_define_materials()
+	_build_envelope()
+	_build_frame_and_gas_cells()
+	_build_keel()
+	_build_control_car()
+	_build_chin_turret()
+	_build_engine_gondolas()
+	_b.finish()
+
+
+# --- Public -------------------------------------------------------------------
+
+## Player spawn on the central keel, amidships (DESIGN.md §4.5).
+func spawn_point(index: int) -> Vector3:
+	var z := (float(index % 4) - 1.5) * 1.2
+	return Vector3(0.0, ShipDims.keel_floor_y(z) + 0.05, z)
+
+
+## Named debug viewpoints (feet position + facing) for testing and screenshots.
+func debug_view(view: String) -> Transform3D:
+	match view:
+		"bridge":
+			return Transform3D(Basis.IDENTITY, Vector3(0.0, car_floor_y + 0.02, car_z + PARTITION_OFFSET - 1.0))
+		"nav":
+			return Transform3D(Basis.IDENTITY, Vector3(0.0, car_floor_y + 0.02, car_z + 2.6))
+		"ladder":
+			var z := hatch_z1 + 1.6
+			return Transform3D(Basis.IDENTITY, Vector3(0.0, ShipDims.keel_floor_y(z) + 0.05, z))
+		"ladder_base":
+			# In the car just forward of the hatch, facing aft toward the ladder.
+			return Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, car_floor_y + 0.02, hatch_z0 - 0.5))
+		"keel_aft":
+			return Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.05, -4.0))
+	return Transform3D(Basis.IDENTITY, spawn_point(0))
+
+
+# --- Materials ----------------------------------------------------------------
+
+func _define_materials() -> void:
+	_b.material(&"girder", GreyboxBuilder.make_material(Color(0.55, 0.57, 0.6), 0.6, 0.45))
+	_b.material(&"plank", GreyboxBuilder.make_material(Color(0.33, 0.34, 0.36), 0.7, 0.55))
+	_b.material(&"cover", GreyboxBuilder.make_material(Color(0.45, 0.42, 0.37), 0.0, 1.0))
+	_b.material(&"car_wall", GreyboxBuilder.make_material(Color(0.78, 0.74, 0.65), 0.0, 0.8))
+	_b.material(&"carpet", GreyboxBuilder.make_material(Color(0.38, 0.16, 0.13), 0.0, 1.0))
+	_b.material(&"brass", GreyboxBuilder.make_material(Color(0.78, 0.6, 0.3), 1.0, 0.35))
+	_b.material(&"wood", GreyboxBuilder.make_material(Color(0.45, 0.3, 0.18), 0.0, 0.7))
+	_b.material(&"leather", GreyboxBuilder.make_material(Color(0.55, 0.3, 0.17), 0.0, 0.6))
+	_b.material(&"curtain", GreyboxBuilder.make_material(Color(0.9, 0.88, 0.8), 0.0, 1.0))
+	_b.material(&"gunmetal", GreyboxBuilder.make_material(Color(0.18, 0.19, 0.2), 0.8, 0.4))
+	_b.material(&"gondola", GreyboxBuilder.make_material(Color(0.6, 0.62, 0.64), 0.5, 0.5))
+	_b.material(&"prop", GreyboxBuilder.make_material(Color(0.12, 0.12, 0.12), 0.2, 0.6))
+	_b.material(&"gascell", GreyboxBuilder.make_material(Color(0.74, 0.68, 0.56), 0.0, 1.0))
+	var envelope := GreyboxBuilder.make_material(Color(0.72, 0.73, 0.74), 0.3, 0.55)
+	envelope.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_b.material(&"envelope", envelope)
+	# M_Glass: the window-rain shader replaces this later (zeppelin-blender-brief.md §1).
+	var glass := StandardMaterial3D.new()
+	glass.resource_name = "M_Glass"
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(0.75, 0.85, 0.95, 0.12)
+	glass.roughness = 0.05
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_b.material(&"glass", glass)
+
+
+# --- Hull ---------------------------------------------------------------------
+
+func _build_envelope() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n_long := 96
+	var n_around := 48
+	var half := ShipDims.LENGTH * 0.5
+	for i: int in n_long:
+		var z0 := -half + ShipDims.LENGTH * float(i) / n_long
+		var z1 := -half + ShipDims.LENGTH * float(i + 1) / n_long
+		for j: int in n_around:
+			var a0 := TAU * float(j) / n_around
+			var a1 := TAU * float(j + 1) / n_around
+			_hull_vertex(st, z0, a0)
+			_hull_vertex(st, z1, a0)
+			_hull_vertex(st, z1, a1)
+			_hull_vertex(st, z0, a0)
+			_hull_vertex(st, z1, a1)
+			_hull_vertex(st, z0, a1)
+	_b.mesh(st.commit(), Transform3D.IDENTITY, &"envelope", "Envelope")
+
+
+func _hull_vertex(st: SurfaceTool, z: float, a: float) -> void:
+	var r := ShipDims.hull_radius(z)
+	var dr := (ShipDims.hull_radius(z + 0.1) - ShipDims.hull_radius(z - 0.1)) / 0.2
+	st.set_normal(Vector3(cos(a), sin(a), -dr).normalized())
+	st.add_vertex(Vector3(r * cos(a), ShipDims.AXIS_Y + r * sin(a), z))
+
+
+func _build_frame_and_gas_cells() -> void:
+	var z_start := -ShipDims.LENGTH * 0.5 + 8.0
+	var spacing := (ShipDims.LENGTH - 16.0) / float(FRAME_RINGS - 1)
+	var prev: Array[Vector3] = []
+	for i: int in FRAME_RINGS:
+		var z := z_start + spacing * i
+		var r := ShipDims.hull_radius(z) - 0.25
+		var pts: Array[Vector3] = []
+		for k: int in RING_SIDES:
+			# Half-step offset so the bottom of each ring is a flat segment under the keel.
+			var a := TAU * (float(k) + 0.5) / RING_SIDES
+			pts.append(Vector3(r * cos(a), ShipDims.AXIS_Y + r * sin(a), z))
+		for k: int in RING_SIDES:
+			_b.strut(pts[k], pts[(k + 1) % RING_SIDES], 0.22, &"girder")
+		if not prev.is_empty():
+			for k: int in range(0, RING_SIDES, 2):
+				_b.strut(prev[k], pts[k], 0.16, &"girder")
+		prev = pts
+		if i < FRAME_RINGS - 1:
+			var zm := z + spacing * 0.5
+			var cell_r := ShipDims.hull_radius(zm) - 1.8
+			if cell_r > 1.0:
+				var cyl := CylinderMesh.new()
+				cyl.top_radius = cell_r
+				cyl.bottom_radius = cell_r
+				cyl.height = spacing - 0.6
+				cyl.radial_segments = 24
+				cyl.rings = 1
+				var xf := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, ShipDims.AXIS_Y + 1.5, zm))
+				_b.mesh(cyl, xf, &"gascell", "GasCell_%02d" % i)
+
+
+# --- Keel corridor ------------------------------------------------------------
+
+func _build_keel() -> void:
+	var ext := ShipDims.keel_extent()
+	var zs: Array[float] = []
+	var z := ext.x
+	while z < ext.y - 0.5:
+		if z < hatch_z0 - 0.5 or z > hatch_z1 + 0.5:
+			zs.append(z)
+		z += BAY_LENGTH
+	zs.append(ext.y)
+	zs.append(hatch_z0)
+	zs.append(hatch_z1)
+	zs.sort()
+
+	var wall_len := Vector2(KEEL_HALF_WIDTH, KEEL_HEIGHT).length()
+	var wall_angle := atan2(KEEL_HEIGHT, KEEL_HALF_WIDTH)
+	for i: int in zs.size() - 1:
+		var za := zs[i]
+		var zb := zs[i + 1]
+		var a := Vector3(0.0, ShipDims.keel_floor_y(za), za)
+		var b := Vector3(0.0, ShipDims.keel_floor_y(zb), zb)
+		var c := (a + b) * 0.5
+		var rot := GreyboxBuilder.basis_along(b - a)
+		var seg := (b - a).length()
+		var h := seg * 0.5
+		var is_hatch := is_equal_approx(za, hatch_z0) and is_equal_approx(zb, hatch_z1)
+		var inner := HATCH_HALF_WIDTH if is_hatch else PLANK_HALF_WIDTH
+
+		if not is_hatch:
+			_b.box(c + rot * Vector3(0.0, -0.025, 0.0), Vector3(PLANK_HALF_WIDTH * 2.0, 0.05, seg), &"plank", true, rot)
+		var cover_w := KEEL_HALF_WIDTH - inner
+		for side: float in [-1.0, 1.0]:
+			_b.box(c + rot * Vector3(side * (inner + cover_w * 0.5), -0.03, 0.0), Vector3(cover_w, 0.06, seg), &"cover", true, rot)
+			# Sloped side wall of the triangular keel: collision only, girders drawn below.
+			var wall_rot := rot * Basis(Vector3.BACK, -side * wall_angle)
+			_b.box(c + rot * Vector3(side * KEEL_HALF_WIDTH * 0.5, KEEL_HEIGHT * 0.5, 0.0), Vector3(wall_len, 0.08, seg), &"", true, wall_rot)
+			var base_a := c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, -h)
+			var base_b := c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, h)
+			var apex_a := c + rot * Vector3(0.0, KEEL_HEIGHT, -h)
+			var apex_b := c + rot * Vector3(0.0, KEEL_HEIGHT, h)
+			_b.strut(base_a, base_b, 0.12, &"girder")
+			_b.strut(base_a, apex_a, 0.1, &"girder")
+			if i % 2 == 0:
+				_b.strut(base_a, apex_b, 0.07, &"girder")
+			else:
+				_b.strut(apex_a, base_b, 0.07, &"girder")
+		_b.strut(c + rot * Vector3(0.0, KEEL_HEIGHT, -h), c + rot * Vector3(0.0, KEEL_HEIGHT, h), 0.12, &"girder")
+
+		if i % KEEL_LAMP_EVERY == 0:
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color(1.0, 0.82, 0.55)
+			lamp.light_energy = 1.4
+			lamp.omni_range = 9.0
+			lamp.position = c + rot * Vector3(0.0, KEEL_HEIGHT - 0.5, 0.0)
+			add_child(lamp)
+
+	for end_z: float in [zs[0], zs[zs.size() - 1]]:
+		var y := ShipDims.keel_floor_y(end_z)
+		_b.box(Vector3(0.0, y + KEEL_HEIGHT * 0.5, end_z), Vector3(KEEL_HALF_WIDTH * 2.0, KEEL_HEIGHT, 0.1), &"girder")
+
+
+# --- Control car --------------------------------------------------------------
+
+func _build_control_car() -> void:
+	var f := car_floor_y
+	var w := CAR_HALF_WIDTH
+	var hgt := CAR_HEIGHT
+	var zf := car_z - CAR_HALF_LENGTH
+	var zr := car_z + CAR_HALF_LENGTH
+	var zp := car_z + PARTITION_OFFSET
+	var outer_w := 2.0 * (w + WALL)
+
+	# Floor: carpet runner on the bridge, riveted plates in nav/comms.
+	_b.box(Vector3(0.0, f - WALL * 0.5, (zf + zp) * 0.5), Vector3(outer_w, WALL, zp - zf), &"carpet")
+	_b.box(Vector3(0.0, f - WALL * 0.5, (zp + zr) * 0.5), Vector3(outer_w, WALL, zr - zp), &"plank")
+
+	# Side walls: solid below and above a band of windows.
+	for side: float in [-1.0, 1.0]:
+		var x := side * (w + WALL * 0.5)
+		var side_name := "Starboard" if side > 0.0 else "Port"
+		_b.box(Vector3(x, f + 0.5, car_z), Vector3(WALL, 1.0, zr - zf), &"car_wall")
+		_b.box(Vector3(x, f + 2.2, car_z), Vector3(WALL, 0.4, zr - zf), &"car_wall")
+		_glass_panel("Bridge_%s_glass" % side_name, Vector3(x, f + 1.5, (zf + zp) * 0.5), Vector3(WALL * 0.5, 1.0, zp - zf))
+		_glass_panel("NavComms_%s_glass" % side_name, Vector3(x, f + 1.5, (zp + zr) * 0.5), Vector3(WALL * 0.5, 1.0, zr - zp))
+		# Curtains, half drawn, in nav/comms.
+		_b.box(Vector3(x - side * 0.08, f + 1.55, zp + 0.5), Vector3(0.03, 0.95, 0.6), &"curtain", false)
+		_b.box(Vector3(x - side * 0.08, f + 1.55, zr - 1.6), Vector3(0.03, 0.95, 0.6), &"curtain", false)
+
+	# Glazed front.
+	_b.box(Vector3(0.0, f + 0.5, zf - WALL * 0.5), Vector3(outer_w, 1.0, WALL), &"car_wall")
+	_glass_panel("Bridge_Front_glass", Vector3(0.0, f + 1.5, zf - WALL * 0.5), Vector3(2.0 * w, 1.0, WALL * 0.5))
+	_b.box(Vector3(0.0, f + 2.2, zf - WALL * 0.5), Vector3(outer_w, 0.4, WALL), &"car_wall")
+	# Rear wall.
+	_b.box(Vector3(0.0, f + hgt * 0.5, zr + WALL * 0.5), Vector3(outer_w, hgt, WALL), &"car_wall")
+	# Partition between bridge and nav/comms, with a doorway.
+	var pw := w - DOOR_HALF_WIDTH
+	for side: float in [-1.0, 1.0]:
+		_b.box(Vector3(side * (DOOR_HALF_WIDTH + pw * 0.5), f + hgt * 0.5, zp), Vector3(pw, hgt, 0.08), &"car_wall")
+	_b.box(Vector3(0.0, f + 2.2, zp), Vector3(DOOR_HALF_WIDTH * 2.0, 0.4, 0.08), &"car_wall")
+
+	# Roof: glazed panels over the front of the bridge, hatch up to the keel at the rear.
+	var ry := f + hgt + WALL * 0.5
+	var glass_end := zf + 2.0
+	_glass_panel("Bridge_Roof_glass", Vector3(0.0, ry, (zf + glass_end) * 0.5), Vector3(2.0 * w, WALL * 0.5, glass_end - zf))
+	_b.box(Vector3(0.0, ry, (glass_end + hatch_z0) * 0.5), Vector3(outer_w, WALL, hatch_z0 - glass_end), &"car_wall")
+	var hw := HATCH_HALF_WIDTH
+	var side_w := w + WALL - hw
+	for side: float in [-1.0, 1.0]:
+		_b.box(Vector3(side * (hw + side_w * 0.5), ry, (hatch_z0 + hatch_z1) * 0.5), Vector3(side_w, WALL, hatch_z1 - hatch_z0), &"car_wall")
+	_b.box(Vector3(0.0, ry, (hatch_z1 + zr + WALL) * 0.5), Vector3(outer_w, WALL, zr + WALL - hatch_z1), &"car_wall")
+
+	# Shaft from the roof hatch up to the keel floor.
+	var keel_lo := minf(ShipDims.keel_floor_y(hatch_z0), ShipDims.keel_floor_y(hatch_z1))
+	var keel_hi := maxf(ShipDims.keel_floor_y(hatch_z0), ShipDims.keel_floor_y(hatch_z1))
+	var y_bot := f + hgt + WALL
+	var y_top := keel_lo - 0.06
+	var ym := (y_top + y_bot) * 0.5
+	var sh := y_top - y_bot
+	var hz := hatch_z1 - hatch_z0
+	for side: float in [-1.0, 1.0]:
+		_b.box(Vector3(side * (hw + 0.04), ym, (hatch_z0 + hatch_z1) * 0.5), Vector3(0.08, sh, hz + 0.16), &"car_wall")
+	_b.box(Vector3(0.0, ym, hatch_z0 - 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
+	_b.box(Vector3(0.0, ym, hatch_z1 + 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
+
+	# Ladder on the aft side of the shaft, from the car floor to above the keel floor.
+	var ladder_z := hatch_z1 - 0.08
+	var ladder_top := keel_hi + 1.0
+	for side: float in [-1.0, 1.0]:
+		_b.strut(Vector3(side * 0.22, f, ladder_z), Vector3(side * 0.22, ladder_top, ladder_z), 0.05, &"brass")
+	var rung_y := f + 0.3
+	while rung_y < ladder_top - 0.3:
+		_b.box(Vector3(0.0, rung_y, ladder_z), Vector3(0.44, 0.035, 0.035), &"brass", false)
+		rung_y += 0.3
+	_add_ladder(Vector3(0.0, (f + ladder_top) * 0.5, (hatch_z0 + hatch_z1) * 0.5), Vector3(0.8, ladder_top - f, hz - 0.2), Vector3.BACK)
+
+	_build_bridge_fixtures(f, zf, zp)
+	_build_navcomms_fixtures(f, zp, zr)
+
+	# Hangers from the car roof up to the hull.
+	var hull_y := ShipDims.keel_floor_y(car_z) - ShipDims.KEEL_FLOOR_OFFSET
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var top := Vector3(sx * w * 0.9, f + hgt + WALL, car_z + sz * (CAR_HALF_LENGTH - 0.6))
+			_b.strut(top, Vector3(sx * 2.4, hull_y + 0.3, top.z + sz * 1.5), 0.08, &"girder")
+
+	for lamp_z: float in [zf + 2.5, zp + 2.0]:
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Color(1.0, 0.86, 0.62)
+		lamp.light_energy = 0.9
+		lamp.omni_range = 5.0
+		lamp.position = Vector3(0.0, f + hgt - 0.3, lamp_z)
+		add_child(lamp)
+
+
+func _build_bridge_fixtures(f: float, zf: float, zp: float) -> void:
+	# Helm wheel (rudder) facing aft, front centre.
+	_b.box(Vector3(0.0, f + 0.5, zf + 0.9), Vector3(0.2, 1.0, 0.2), &"wood")
+	var helm := TorusMesh.new()
+	helm.inner_radius = 0.36
+	helm.outer_radius = 0.42
+	_b.mesh(helm, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, f + 1.15, zf + 0.75)), &"wood", "HelmWheel")
+	# Elevator wheel (altitude), port side, facing sideways.
+	_b.box(Vector3(-1.25, f + 0.5, zf + 2.4), Vector3(0.2, 1.0, 0.2), &"wood")
+	var elevator := TorusMesh.new()
+	elevator.inner_radius = 0.3
+	elevator.outer_radius = 0.36
+	_b.mesh(elevator, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-1.08, f + 1.1, zf + 2.4)), &"wood", "ElevatorWheel")
+	# Gas-venting control and ballast toggles, starboard side.
+	_b.box(Vector3(1.48, f + 1.2, zf + 2.2), Vector3(0.15, 0.6, 0.5), &"brass")
+	_b.strut(Vector3(1.38, f + 1.0, zf + 2.2), Vector3(1.2, f + 1.45, zf + 2.2), 0.05, &"gunmetal")
+	_b.box(Vector3(1.48, f + 1.2, zf + 3.0), Vector3(0.12, 0.4, 0.7), &"gunmetal")
+	# Engine telegraphs in the front corners.
+	for side: float in [-1.0, 1.0]:
+		_b.box(Vector3(side * 1.1, f + 0.55, zf + 0.45), Vector3(0.25, 1.1, 0.25), &"brass")
+		var dial := CylinderMesh.new()
+		dial.top_radius = 0.2
+		dial.bottom_radius = 0.2
+		dial.height = 0.06
+		_b.mesh(dial, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(side * 1.1, f + 1.25, zf + 0.5)), &"brass")
+	# Speaking-tube horn by the partition.
+	_b.strut(Vector3(-1.4, f + 2.3, zp - 0.2), Vector3(-1.4, f + 1.5, zp - 0.2), 0.06, &"brass")
+
+
+func _build_navcomms_fixtures(f: float, zp: float, zr: float) -> void:
+	# Fold-down chart table, starboard.
+	_b.box(Vector3(1.25, f + 0.9, zp + 1.4), Vector3(0.6, 0.05, 1.2), &"wood")
+	# Radio operator's desk and set, port.
+	_b.box(Vector3(-1.25, f + 0.75, zp + 1.5), Vector3(0.6, 0.05, 1.4), &"wood")
+	_b.box(Vector3(-1.4, f + 1.08, zp + 1.5), Vector3(0.35, 0.6, 0.7), &"gunmetal")
+	# Leather seats on tubular frames.
+	for seat_x: float in [-0.75, 0.75]:
+		_b.box(Vector3(seat_x, f + 0.45, zp + 1.5), Vector3(0.45, 0.08, 0.45), &"leather")
+		_b.box(Vector3(seat_x, f + 0.75, zp + 1.75), Vector3(0.45, 0.55, 0.08), &"leather", false)
+	# Canvas bunk slung overhead, port.
+	_b.box(Vector3(-1.15, f + 2.05, zr - 2.0), Vector3(0.7, 0.05, 1.9), &"curtain", false)
+	# Overhead tank, starboard.
+	var tank := CylinderMesh.new()
+	tank.top_radius = 0.18
+	tank.bottom_radius = 0.18
+	tank.height = 2.5
+	_b.mesh(tank, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(1.25, f + 2.15, zp + 2.2)), &"gondola")
+	# Carrier-pigeon crate.
+	_b.box(Vector3(1.2, f + 0.2, zr - 0.7), Vector3(0.5, 0.4, 0.6), &"wood")
+
+
+func _glass_panel(node_name: String, centre: Vector3, size: Vector3) -> void:
+	var m := BoxMesh.new()
+	m.size = size
+	_b.mesh(m, Transform3D(Basis.IDENTITY, centre), &"glass", node_name)
+	_b.box(centre, size, &"", true)
+
+
+func _add_ladder(centre: Vector3, size: Vector3, facing: Vector3) -> void:
+	var area := Area3D.new()
+	area.name = "Ladder_%d" % _ladder_count
+	_ladder_count += 1
+	area.collision_layer = 0
+	area.collision_mask = 2
+	area.monitorable = false
+	area.position = centre
+	area.set_meta(&"facing", facing)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	area.add_child(cs)
+	area.body_entered.connect(func(body: Node3D) -> void:
+		if body is Player:
+			(body as Player).ladder_entered(area)
+	)
+	area.body_exited.connect(func(body: Node3D) -> void:
+		if body is Player:
+			(body as Player).ladder_exited(area)
+	)
+	add_child(area)
+
+
+# --- Visual-only exterior parts (walkable from M3) ----------------------------
+
+func _build_chin_turret() -> void:
+	# Pokes out of the keel forward of and above the control car (DESIGN.md §5.2).
+	var z := car_z - CAR_HALF_LENGTH - 5.0
+	var hull_y := ShipDims.keel_floor_y(z) - ShipDims.KEEL_FLOOR_OFFSET
+	var dome := SphereMesh.new()
+	dome.radius = 0.9
+	dome.height = 1.8
+	_b.mesh(dome, Transform3D(Basis.IDENTITY, Vector3(0.0, hull_y - 0.15, z)), &"gondola", "ChinTurret")
+	_b.strut(Vector3(0.0, hull_y - 0.45, z - 0.6), Vector3(0.0, hull_y - 0.75, z - 2.8), 0.16, &"gunmetal")
+
+
+func _build_engine_gondolas() -> void:
+	var idx := 0
+	for g: Vector2 in ENGINE_GONDOLAS:
+		var side := g.x
+		var z := g.y
+		var r := ShipDims.hull_radius(z)
+		var theta := deg_to_rad(52.0)
+		var attach := Vector3(side * r * cos(theta), ShipDims.AXIS_Y - r * sin(theta), z)
+		var centre := attach + Vector3(side * 2.0, -3.6, 0.0)
+		_b.box(centre, Vector3(2.8, 2.6, 8.5), &"gondola", false)
+		_b.strut(attach + Vector3(0.0, 0.0, -3.0), centre + Vector3(0.0, 1.3, -3.0), 0.15, &"girder")
+		_b.strut(attach + Vector3(0.0, 0.0, 3.0), centre + Vector3(0.0, 1.3, 3.0), 0.15, &"girder")
+		var prop := CylinderMesh.new()
+		prop.top_radius = 2.3
+		prop.bottom_radius = 2.3
+		prop.height = 0.04
+		prop.radial_segments = 24
+		_b.mesh(prop, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), centre + Vector3(0.0, 0.0, 4.6)), &"prop", "EngineGondola_%d_Prop" % idx)
+		# Aft gun mount.
+		_b.strut(centre + Vector3(0.0, 0.6, 4.3), centre + Vector3(0.0, 0.8, 6.0), 0.12, &"gunmetal")
+		# External catwalk out from the keel (visual only until M3).
+		var keel_edge := Vector3(side * KEEL_HALF_WIDTH, ShipDims.keel_floor_y(z), z)
+		_b.strut(keel_edge, centre + Vector3(-side * 1.4, 1.3, 0.0), 0.35, &"plank")
+		idx += 1

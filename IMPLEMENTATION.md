@@ -16,7 +16,7 @@ Status tags are the same as in `DESIGN.md`: **[Decided]**, **[Proposed]**, **[Op
 | Networking | Godot high-level multiplayer (`MultiplayerAPI`, ENet), networked from day one; Steam transport later via GodotSteam | Decided (Steam later: Proposed) |
 | Art tool | Blender, driven through Blender MCP with scripted / Geometry Nodes builds | Decided |
 | Asset format | glTF 2.0 (`.glb`) from Blender into Godot | Decided |
-| Tests | gdUnit4 for unit tests of pure logic | Proposed |
+| Tests | A small built-in runner (`game/tests/run_tests.gd`) for pure-logic tests; switch to gdUnit4 if it outgrows that | Proposed |
 | Version control | Git, GitHub `smdriggers/lift`, branch `main` | Decided |
 
 Pinned Godot version: **4.7.2-stable** **[Decided]**. Local install: `C:/Users/smdri/Downloads/Godot_v4.7.2-stable_win64.exe/`. Use `Godot_v4.7.2-stable_win64_console.exe` for headless and CLI runs. Upgrade only by explicit decision.
@@ -56,7 +56,7 @@ lift/
     │   ├── net/
     │   ├── ai/
     │   └── autoload/
-    └── tests/              # gdUnit4 tests
+    └── tests/              # Unit tests: test_*.gd, run by run_tests.gd
 ```
 
 **Large files:** `.blend` files and big textures should go in Git LFS once they appear. Set up `.gitattributes` for LFS before committing the first `.blend`.
@@ -80,7 +80,7 @@ lift/
 **Fallback** if the spike fails: the ship is an `AnimatableBody3D` moved in `_physics_process`, players are `CharacterBody3D` using platform velocity, and the world uses periodic origin shifting.
 
 ### 3.2 Simulation split
-Keep simulation logic in plain classes (`RefCounted` / static functions in `scripts/sim/`) with no scene-tree dependencies. Nodes are thin adapters around them. This makes the systems testable with gdUnit4 and keeps them deterministic for networking.
+Keep simulation logic in plain classes (`RefCounted` / static functions in `scripts/sim/`) with no scene-tree dependencies. Nodes are thin adapters around them. This makes the systems unit-testable and keeps them deterministic for networking.
 
 | Sim class | Responsibility |
 |---|---|
@@ -215,7 +215,7 @@ Taken from `zeppelin-blender-brief.md`:
 
 | # | Name | Goal / exit criteria |
 |---|---|---|
-| **M0** | Foundations | Godot project in `game/`, version pinned. Ship-fixed frame spike: walk around a grey-box keel and control car while the ship flies and turns through a test sky. Two peers on LAN walking together. gdUnit4 running. |
+| **M0** | Foundations | Godot project in `game/`, version pinned. Ship-fixed frame spike: walk around a grey-box keel and control car while the ship flies and turns through a test sky. Two peers on LAN walking together. Unit tests running. **Done (2026-12-07), see §9.** |
 | **M1** | Anti-aircraft slice | Control car blockout with helm and telegraphs; one turret with physics ballistics (lead + drop, ship velocity inherited); fighters doing strafe runs; plane damage and kills; tracers; a basic HUD. **Is shooting planes fun?** |
 | **M2** | Buoyancy & damage | `BuoyancySim` + `ShipMotion` fully wired. Venting, ballast and gauges. Gas cell holes and patching. Fog floor countdown and ship loss. |
 | **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. |
@@ -241,3 +241,48 @@ Get each milestone playable before starting the next. Work out the remaining M0 
 - **Signals over polling:** use signals for events across systems. Use the `Events` autoload only for events that really are global.
 - **Units:** meters, kilograms, seconds and radians internally. Convert to feet or knots only in UI if needed.
 - **Commits:** small and focused. The message says *why*.
+
+---
+
+## 9. M0 status (2026-12-07)
+
+Branch `m0-foundations`. Everything here is a grey-box spike.
+
+**Built**
+- Godot 4.7.2 project in `game/`, with Jolt physics, Forward+ and typed-GDScript warnings set as errors.
+- `ShipMotion` (`scripts/sim/`): throttle, rudder and elevator drive the ship's world pose. There's no buoyancy yet; that's M2.
+- `ShipFrame`: conversions between ship space and world space, including the muzzle velocity that projectiles inherit from the ship.
+- `ShipController`: the host simulates and replicates the ship's pose, and clients smooth it. In M0 the host flies the ship with debug keys or an autopilot; there's no helm station yet.
+- `TestWorld`: seeded islands, clouds, the sun and the fog floor. Each frame they're placed with the inverse of the ship's pose, which is the ship-fixed frame from §3.1.
+- `ShipGreybox`, built procedurally:
+  - **Hull:** envelope, frame rings and gas cells.
+  - **Keel corridor:** the full length, following the hull curve.
+  - **Control car:** the bridge forward and nav/comms aft, with glass as separate `*_glass` meshes.
+  - **Shaft and ladder:** from the car up to the keel.
+  - **Visual only:** the chin turret and the four engine gondolas (two per side).
+- `Player`: walking, sprinting, jumping and ladders. It runs in ship space and its movement is authoritative on the owning peer.
+- `Net` autoload: solo (an offline peer that acts as host), host and join. Players are spawned by `MultiplayerSpawner`.
+
+**Verified**
+- 16 unit tests pass.
+- Two headless peers over loopback: the client sees both players and the moving ship, and the host sees the client walk.
+- Scripted ladder climb (car to keel) and descent (keel to car) both work.
+- Screenshots from outside, the bridge, nav/comms, the keel and the hatch all look correct.
+
+**M0 shortcuts to revisit**
+- Player movement is owner-authoritative, with no host reconciliation yet (§6).
+- There's no gravity tilt with ship pitch (§3.1 [Open]). Interior gravity is always ship-down.
+- Players don't collide with each other.
+- The fabric cover beside the keel plank is walkable.
+- The world isn't rebased to keep coordinates small; the ship's world position grows without bound. That's fine at test-sky scale but needs rebasing before long sorties.
+- Hand-off of ship controls goes through debug keys, not stations. Stations arrive in M1.
+
+### Commands
+Run these from the repo root. `$GODOT` is `C:/Users/smdri/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe`.
+- Unit tests: `$GODOT --headless --path game -s res://tests/run_tests.gd`
+- Play (menu): `$GODOT --path game`
+- Solo at a viewpoint: `$GODOT --path game -- --solo --view=bridge` (the views are `bridge`, `nav`, `ladder`, `ladder_base` and `keel_aft`)
+- LAN test:
+  - Host: `$GODOT --headless --path game -- --host --bind=127.0.0.1 --autotest-host=10`
+  - Client: `$GODOT --headless --path game -- --join=127.0.0.1 --autotest-net=7 --autowalk`
+- Screenshot: `... -- --solo --view=bridge --autotest-shot=C:/path/shot.png`
