@@ -41,7 +41,7 @@ Full layout: `IMPLEMENTATION.md` §2.
 - Typed GDScript throughout.
 - Naming: `snake_case` for files, functions and variables; `PascalCase` for classes and nodes.
 - Gameplay numbers go in `Resource` data files, never hardcoded.
-- Simulation logic (`game/scripts/sim/`) stays free of Node dependencies and has gdUnit4 tests.
+- Simulation logic (`game/scripts/sim/`) stays free of Node dependencies and has unit tests in `game/tests/` (`test_*.gd`, extending `TestCase`).
 - Units are SI internally: meters, kilograms, seconds, radians.
 - Build everything networked. Solo play is a host with no peers. Never add a separate single-player path.
 
@@ -55,6 +55,13 @@ Full layout: `IMPLEMENTATION.md` §2.
 - Export glTF to `game/assets/models/`. Blender axes are forward = +Y, up = +Z.
 - In bpy scripts, look up shader nodes by type, not name. Put material colors on the shader node inputs.
 - Don't use `generate_3d`, `generate_image` or `generate_video` unless the user asks. They cost money or credits.
+
+## Running things
+Godot is the `_console.exe` in the install folder above. Run these from the repo root. Full list: `IMPLEMENTATION.md` §9.
+- Tests: `<godot> --headless --path game -s res://tests/run_tests.gd`. They must pass before committing.
+- After adding or renaming a `class_name`, rescan first: `<godot> --headless --path game --import`.
+- Check visually with `-- --solo --view=<bridge|nav|ladder|keel_aft> --autotest-shot=<scratchpad png>`, then view the PNG.
+- Check networking with a headless `--host --bind=127.0.0.1 --autotest-host=10` plus `--join=127.0.0.1 --autotest-net=7 --autowalk`.
 
 ## Workflow
 - Remote: `origin` = https://github.com/smdriggers/lift.git, branch `main`.
