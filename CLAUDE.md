@@ -27,6 +27,7 @@ Docs mark items **[Decided]**, **[Proposed]** or **[Open]**.
 - **Combat:** the first milestone is anti-aircraft, using **physics ballistics**: simulated projectiles, leading, bullet drop, and ship velocity inherited by the bullets. Airship vs. airship comes later.
 - **Multiplayer:** solo play has AI crew and the player is effectively captain. In co-op, players and AI mix and there's no designated captain.
 - **Engine telegraphs:** an engine only follows the bridge's orders if someone is crewing its gondola.
+- **AI crew (M4):** a waypoint nav graph (not a navmesh), host-simulated bots holding stations as occupant `-bot_id`, orders from the comms panel in nav/comms. The stand-ins are gone.
 - **Death:** bots die permanently. Players respawn on the central keel, amidships.
 - **Architecture:** the **ship-fixed reference frame**, to be validated in M0. The ship interior stays at the origin and the world moves around it (`IMPLEMENTATION.md` §3.1).
 
@@ -63,8 +64,9 @@ Godot is the `_console.exe` in the install folder above. Run these from the repo
 - After adding or renaming a `class_name`, rescan first: `<godot> --headless --path game --import`.
 - Check visually with `-- --solo --view=<bridge|bridge_stbd|nav|ladder|keel_aft|keel_mid|turret|gondola_N|gondola_walk_N|top_ladder|nose_ladder|tail_ladder|dorsal|dorsal_gun_ladder|quarters|ballast_fwd> --autotest-shot=<scratchpad png>`, then view the PNG.
 - Check gunnery with `--solo --station=ChinTurret --autogun --autotest-gunnery=90` and the bridge with `--solo --autotest-bridge`.
-- Check buoyancy, damage and the fog floor with `--solo --no-enemies --autotest-buoyancy`, `--solo --no-enemies --autotest-damage` and `--solo --start-altitude=40 --fog-countdown=10 --autotest-fog`.
+- Check buoyancy, damage and the fog floor with `--solo --no-enemies --autotest-buoyancy`, `--solo --no-enemies --no-crew --autotest-damage` and `--solo --start-altitude=40 --fog-countdown=10 --autotest-fog`.
 - Check crew and gondolas with `--solo --no-enemies --autotest-crew` and `--solo --no-enemies --autotest-gondola`, engine damage with `--solo --no-enemies --autotest-engine`, turrets with `--solo --no-enemies --autotest-jam` and `--autotest-turret`, holes on cell faces and tops with `--solo --no-enemies --autotest-holes`, control surfaces with `--solo --no-enemies --autotest-controls`, and trim with `--solo --no-enemies --autotest-trim`.
+- Check AI crew with `--solo --no-enemies --autotest-nav`, `--autotest-comms`, `--autotest-dc`, `--autotest-botdeath`, and `--solo --no-enemies --no-crew --autotest-walk`. `--autotest-damage` also needs `--no-crew` (the riggers would patch its holes). `--no-crew` starts with no AI aboard.
 - Check networking with a headless `--host --bind=127.0.0.1 --autotest-host=10` plus `--join=127.0.0.1 --autotest-net=7 --autowalk`.
 
 ## Workflow

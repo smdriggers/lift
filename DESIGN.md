@@ -71,7 +71,11 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 ### 4.4 AI crew [Decided]
 - Orders are issued through the ship's **internal comm system**.
 - An AI crew member goes to the station you assign and keeps doing that station's job until you move them.
-- **[Decided, interim]** Until AI crew exist (M4), an engine gondola nobody is crewing is worked by a **stand-in** that answers telegraph orders by itself. A gondola a player is crewing answers only when that player moves the reply handle. Once AI crew arrive, the stand-ins go and uncrewed gondolas hold their throttle, as decided in 6.1.
+- **[Decided]** ~~Until AI crew exist (M4), an engine gondola nobody is crewing is worked by a stand-in.~~ Since M4 the stand-ins are gone: a gondola crewed by AI answers telegraph orders after a short delay, a gondola a player is crewing answers only when that player moves the reply handle, and an uncrewed gondola holds its throttle (6.1).
+- **[Proposed]** The main comms panel is at the radio operator's desk in the nav/comms room. It lists the AI crew with what each is doing; you pick a crew member and a post. Posts are any station, "damage control" or "stand by on the keel". Sending someone to a post another AI holds swaps the two.
+- **[Proposed]** A player can take over any station an AI is crewing. The AI steps aside, stands by and takes the station back when the player leaves.
+- **[Proposed]** AI on damage control take the most urgent job first: fires, then gas-cell holes, engine repairs, control cables, then unmanned gun mounts. They work each job as long as a player would.
+- **[Proposed]** Solo play starts with eight AI crew at their posts: an engineer in each of the four gondolas, gunners at the chin turret and the dorsal gun, and two riggers on damage control.
 - **[Proposed]** Orders can be given from the bridge's main comms panel and from any speaking-tube point on the ship. Each order is a station assignment ("Jensen → Engine Gondola 2 Port"). A few task orders cover the cases a station doesn't: "patch gas cells in section X", "resupply turret Y".
 - **[Proposed]** AI crew walk the ship like players do, so a reassignment takes real travel time.
 - **[Proposed]** At turrets, AI gunners have a skill level that sets how well they lead targets. They are noticeably worse than a good human gunner.
@@ -79,7 +83,7 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 ### 4.5 Crew members and death
 - **[Proposed]** A named crew roster that carries across the campaign.
 - **[Proposed]** Crew can be wounded. A wounded crew member leaves their station and has to be treated or rest.
-- **[Decided]** AI crew (bots) can die. A dead bot is gone for good and has to be replaced from the roster.
+- **[Decided]** AI crew (bots) can die. A dead bot is gone for good and has to be replaced from the roster. (M4: killed bots are listed as lost; replacement comes with the roster in M6.)
 - **[Decided]** Players don't die permanently. A downed or killed player respawns on the central keel, amidships. The respawn delay is a tunable. **[Proposed]**
 
 ---

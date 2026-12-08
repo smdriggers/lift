@@ -137,12 +137,13 @@ Keep simulation logic in plain classes (`RefCounted` / static functions in `scri
 - The gondola's `EngineStation` shows the order, and its occupant acknowledges it with the reply handle and sets each engine's throttle and clutch.
 - **An unmanned gondola holds its last throttle setting** and doesn't respond to new orders. This rule is from the design, so the sim has to enforce it.
 
-### 4.6 AI crew [Proposed]
-- A `NavigationRegion3D` baked over the walkable surfaces in ship space. Ladders are `NavigationLink3D`s. The ship never moves in ship space, so the navmesh is baked once.
-- An AI crew member is a `CharacterBody3D` with a small state machine: `Idle → MovingToStation → Operating`, plus `MovingToTask → Performing` for patching and resupply runs.
-- **Orders:** `CrewOrders.assign(crew_id, station_id | task)`, sent over the network, with authority on the host.
-- **AI gunner:** solves the intercept (lead plus drop) analytically, then adds error scaled by skill.
-- **AI at the engines:** follows telegraph orders after a short reaction delay.
+### 4.6 AI crew [Proposed, built in M4: see §13]
+- ~~A `NavigationRegion3D` baked over the walkable surfaces in ship space. Ladders are `NavigationLink3D`s.~~ **Deviation (M4):** a **waypoint graph** (`ShipNavGraph`, AStar3D, Node-free and unit-tested) instead of a navmesh. The walkable ship is narrow planks, long vertical ladders and hatches, which a graph describes exactly; a navmesh would fight the 0.7 m plank and the ladders. `ShipNavBuilder` builds it once from the same numbers `ShipGreybox` builds with, and `--autotest-nav` checks it against the real colliders (floor under every walked edge, no wall across one).
+- Edges are WALK, CLIMB (ladders) or JUMP (the keel hatches, which take the whole walkway, so players hop them too).
+- An AI crew member (`CrewBot`) is a host-simulated kinematic `Node3D` moved along the graph by `CrewWalker` (Node-free), not a `CharacterBody3D`. Its pose replicates; clients smooth it.
+- **Orders:** the comms panel (`CommsStation`) submits `{bot, post}` to the host, which carries it out. Bots take stations as occupant `-bot_id` (players use their positive peer id).
+- **AI gunner:** the turret's own gun loop runs on the host with AI inputs: the analytic lead (`Ballistics.lead_direction`) plus a random aim error re-rolled every 2 s (`CrewData.gunner_*`).
+- **AI at the engines:** a bot-crewed gondola answers the telegraph after `EngineSim.ack_delay`, as the M3 stand-ins did.
 
 ### 4.7 Enemy aircraft [Proposed]
 - An enemy plane is a `Node3D` in world space, moved by a simple arcade flight model (speed, turn rate, climb rate), not a full aerodynamic sim.
@@ -221,7 +222,7 @@ Taken from `zeppelin-blender-brief.md`:
 | **M1** | Anti-aircraft slice | Control car blockout with helm and telegraphs; one turret with physics ballistics (lead + drop, ship velocity inherited); fighters doing strafe runs; plane damage and kills; tracers; a basic HUD. **Is shooting planes fun?** **Done (2026-12-08), see §10.** |
 | **M2** | Buoyancy & damage | `BuoyancySim` + `ShipMotion` fully wired. Venting, ballast and gauges. Gas cell holes and patching. Fog floor countdown and ship loss. **Done (2026-12-08), see §11.** |
 | **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. Ring ladders and the dorsal catwalk to the dorsal gun. Later, timing not set: side catwalks (DESIGN.md §5.3). **In progress, see §12.** |
-| **M4** | AI crew | Navmesh, crew orders over comms, AI at the engines, AI gunners, patching and resupply tasks. Solo play is viable. |
+| **M4** | AI crew | ~~Navmesh~~ Waypoint nav graph, crew orders over comms, AI at the engines, AI gunners, patching and resupply tasks. Solo play is viable. **In progress, see §13.** |
 | **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. |
 | **M6** | Campaign shell | Mission data, briefing, debrief, upgrades, save and load, crew roster. |
 | **M7** | Art pass | Final modelling and materials for the control car, engine gondolas and keel. Lighting, rain shader, audio. |
@@ -394,8 +395,8 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
   - The `EngineStation` has a telegraph repeater showing the bridge's order, a reply handle (W/S) and a tachometer.
 - **Telegraph loop with crew** (`EngineSim` crew modes):
   - A gondola a player is crewing answers only when they move its reply handle.
-  - A gondola nobody is crewing uses a **stand-in** that answers by itself after the delay. This is a placeholder until AI crew in M4 (DESIGN.md §4, [Decided, interim]).
-  - With `--no-standins`, an uncrewed gondola holds its last throttle, which is the full design rule.
+  - ~~A gondola nobody is crewing uses a **stand-in** that answers by itself after the delay.~~ Replaced in M4: AI crew answer after the delay, and an uncrewed gondola holds its throttle (§13).
+  - ~~With `--no-standins`, an uncrewed gondola holds its last throttle.~~ The flag is gone; that is now always the rule.
 - **All 8 guns are crewable** (`TurretStation`):
   - **Chin:** M1.
   - **Four gondola window guns:** inside each gondola.
@@ -468,10 +469,51 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 - Jams: `$GODOT --headless --path game -- --solo --no-enemies --autotest-jam`. Turret damage and repair: `--autotest-turret`. Both also work as a client joining a host.
 - Engine damage loop: `$GODOT --headless --path game -- --solo --no-enemies --autotest-engine`. `--debug-engine-fire` sets engine 1 alight after 1 s (pair it with `--view=gondola_0`).
 - Crew death: `$GODOT --headless --path game -- --solo --no-enemies --autotest-crew`. It also works as a client joining a host.
-- Gondola loop: `$GODOT --headless --path game -- --solo --no-enemies --autotest-gondola`. Add `--no-standins` to play with the full "uncrewed gondolas hold" rule.
+- Gondola loop: `$GODOT --headless --path game -- --solo --no-enemies --autotest-gondola`. Since M4 the "stand-in" at gondola 3 is the AI engineer.
 - Stations: `--station=` takes `Engine_0..3`, `GondolaGun_0..3`, `TopTurret`, `NoseTurret` or `TailTurret`.
 - Views:
   - `gondola_N`: inside gondola N.
   - `gondola_walk_N`: on the keel at the catwalk door.
   - `top_ladder`, `nose_ladder`, `tail_ladder`: at the foot of each turret ladder.
 - Check a climb with `--view=top_ladder --autowalk --report-after=22`.
+
+---
+
+## 13. M4 status (2026-12-08, in progress)
+
+Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESIGN.md §4.2 and §4.4.
+
+**Built**
+- **Nav graph** (`ShipNavGraph`, `ShipNavBuilder`; see §4.6 for the deviation from a navmesh): 324 points covering the keel, the control car (through the roof hatch and the partition door), the turret pit, the four gondola catwalks and aisles, the nose and tail ladders and platforms, all 17 ring ladders, the dorsal catwalk and the dorsal-gun ladder. Every station's stand point hangs off it. `attach_point` splits an edge to stop part-way, for example halfway up a ring ladder to patch a cell face.
+- **Crew bots** (`CrewBot`, `CrewWalker`, `CrewData`): host-simulated, run at 4.5 m/s on errands (a player sprints at 6), climb at 1.6 m/s like players, and hop the keel hatches. Named, in khaki overalls and a peaked cap. Spawned through a `MultiplayerSpawner` like the fighters.
+- **Default solo crew** (`CrewData.default_posts`) [Proposed], at their posts when the host starts: four engineers (one per gondola), two gunners (chin and dorsal), and two riggers on damage control. `--no-crew` starts with none.
+- **Stand-ins removed** (DESIGN.md §4.4): a gondola with a bot answers after the delay, with a player only when they move the reply handle, and with nobody it holds its throttle.
+- **Taking over from a bot:** E on a bot-crewed station takes it ("Take over ..."). The bot steps aside to the nearest nav point, stands by, and retakes the post when you leave: it keeps its job until moved.
+- **AI gunners:** see §4.6. A bot at a shot-out mount repairs it itself at a player's pace; a player can lend a hand on a bot-crewed mount.
+- **Comms panel** (`CommsStation`) at the radio desk in nav/comms: W/S picks a crew member, A/D a post (every station, "damage control", or "stand by on the keel"), Space sends. The HUD draws the roster with each bot's task. Sending a bot to a post another bot holds swaps the two.
+- **Damage control** (`Game.damage_jobs`, `CrewBot._dc_step`): every hold-E job system lists its jobs and where a worker stands (`bot_jobs()`). A bot on damage control takes the most urgent unclaimed job (fires, then gas leaks, engine repair, control cables, empty gun mounts; nearest first), walks there and works it for the same hold time a player would. Claims stop two bots taking one job. With nothing to do it stands by on the keel.
+- **Bot deaths** (DESIGN.md §4.5 [Decided]): bots have 100 health and enemy rounds hit them like players (crew outside the hull). A killed bot drops its post and job, lies for 8 s, then is removed for good. The HUD status counts AI crew and lists the lost. There's no replacement yet: the roster is M6.
+
+**Verified**
+- 75 unit tests pass (nav graph, walker).
+- Nav: all 19 stations reachable from the keel spawn; floor under every walked edge; no walls across any. The longest trip (tail to nose turret) is 113 m.
+- Walk: five bots sent from amidships reached and crewed the nose turret, the dorsal gun, gondola 4's engine, the helm and the tail turret (slowest trip 32 s).
+- Comms: the chin gunner went to the free nose turret; the gondola 2 engineer sent to the dorsal gun swapped with its gunner.
+- Damage control: the two riggers patched a keel, a ladder-face and a dorsal hole, put out an engine fire, then repaired the engine and the rudder, in 57 s of game time.
+- Bot death: 14 rounds killed the chin gunner, which freed the turret, was listed lost and was removed. The crew went from 8 to 7.
+- In a 90 s fight the two bot gunners alone shot down 2 fighters. The two riggers can't keep up with heavy damage (32 of 47 holes still open after 90 s), so solo play wants the player's help or more riggers.
+- Network: a joining client sees all 8 bots, 6 at their posts. All M1 to M3 autotests pass. `--autotest-damage` and `--autotest-walk` now need `--no-crew`, since the riggers patch the test's holes and the default crew holds the walk test's posts.
+
+**Still to do for M4**
+- Resupply tasks (DESIGN.md §4.4 [Proposed]): there's no ammo supply to fetch yet.
+- Speaking tubes as order points along the ship (DESIGN.md §4.4 [Proposed]).
+- A bot at the helm or elevator has no behaviour (the autopilot flies until a player takes the helm).
+- A bot killed on a ladder stays where it died; no falling.
+
+### M4 commands
+- Nav graph check: `$GODOT --headless --path game -- --solo --no-enemies --autotest-nav`.
+- Bots walking to stations: `--solo --no-enemies --no-crew --autotest-walk`.
+- Comms orders: `--solo --no-enemies --autotest-comms`. See the panel with `--solo --view=nav --station=Comms`.
+- Damage control: `--solo --no-enemies --autotest-dc`.
+- Bot death: `--solo --no-enemies --autotest-botdeath`.
+- `--no-crew` starts with no AI aboard (every station free). `--station=Comms` takes the comms panel.
