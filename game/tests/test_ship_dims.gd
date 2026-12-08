@@ -45,3 +45,22 @@ func test_gas_cells_cover_the_frame() -> void:
 	for v: float in ShipDims.gas_cell_volumes():
 		total += v
 	check_near(total, ShipDims.GAS_VOLUME, 1.0, "volumes sum to the ship's capacity")
+
+
+func test_hole_patch_points_by_height() -> void:
+	var ladders: Array[Vector2] = [Vector2(ShipDims.frame_z(9), 1.0), Vector2(ShipDims.frame_z(10), 1.0)]
+	var z := ShipDims.gas_cell_z(9) - 2.0
+	var r := ShipDims.hull_radius(z)
+	var low: Array = GasDamage.patch_for(Vector3(0.5, ShipDims.AXIS_Y - r * 0.95, z), ladders)
+	check(low[1] == GasDamage.Kind.KEEL, "a low hit is patched from the keel")
+	var flank: Array = GasDamage.patch_for(Vector3(r * 0.95, ShipDims.AXIS_Y + 1.0, z), ladders)
+	check(flank[1] == GasDamage.Kind.FACE, "a flank hit is patched from a ladder")
+	var fp: Vector3 = flank[0]
+	check_near(fp.z, ShipDims.frame_z(9) + ShipDims.CELL_GAP * 0.5, 0.001, "on the face by the nearer ring")
+	check_near(fp.y, ShipDims.AXIS_Y + 1.0, 0.001, "at the hit's height")
+	var high: Array = GasDamage.patch_for(Vector3(-0.5, ShipDims.AXIS_Y + r * 0.95, z), ladders)
+	check(high[1] == GasDamage.Kind.DORSAL, "a high hit is patched from the dorsal catwalk")
+	check((high[0] as Vector3).x < 0.0, "on the side it was hit")
+	var none: Array[Vector2] = []
+	var no_ladder: Array = GasDamage.patch_for(Vector3(r * 0.95, ShipDims.AXIS_Y, z), none)
+	check(no_ladder[1] == GasDamage.Kind.KEEL, "no ladder at either ring: back to the keel")

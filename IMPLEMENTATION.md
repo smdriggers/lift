@@ -390,7 +390,7 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
   - A killed crew member drops their station, sees a countdown, and respawns at full health on the keel amidships after 8 s (DESIGN.md §4.4 [Decided]).
 - **Engine gondolas** are walkable rooms:
   - Reached through a door in the keel's side wall and down a railed external catwalk.
-  - Inside: the engine block, the **`EngineStation`** forward, and a ladder through a roof hatch to an aft-facing gun on the roof.
+  - Inside: the **`EngineStation`** forward; the gun at an open window in the outboard wall (forward half, `GunData.window_gun()`: ±75° of yaw, so it only covers its own side); two engine blocks aft of the door either side of a 1 m centre aisle. Both blocks share one engine health in `EngineDamageSim`, and either one takes the hold-E jobs.
   - The `EngineStation` has a telegraph repeater showing the bridge's order, a reply handle (W/S) and a tachometer.
 - **Telegraph loop with crew** (`EngineSim` crew modes):
   - A gondola a player is crewing answers only when they move its reply handle.
@@ -398,8 +398,8 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
   - With `--no-standins`, an uncrewed gondola holds its last throttle, which is the full design rule.
 - **All 8 guns are crewable** (`TurretStation`):
   - **Chin:** M1.
-  - **Four gondola roof guns:** reached from inside each gondola.
-  - **Top:** a 24 m ladder from the keel, up frame ring 9 between two gas cells, to a railed platform on the hull's back.
+  - **Four gondola window guns:** inside each gondola.
+  - **Dorsal gun (`TopTurret`):** a railed platform on the hull's back at the forward end of the dorsal catwalk, up a short ladder from the catwalk.
   - **Nose and tail:** short ladders from the ends of the keel to platforms inside the hull tips. The envelope stops 2 m short of each tip, leaving round **gun ports**.
 - **Hold-E jobs:** one interaction for every repair. A collider carries meta `hold` (a node with `hold_available`, `hold_time`, `hold_prompt` and `hold_done`) and `hold_id`. The player holds E on it until the time runs out, and the HUD shows the prompt and a progress bar. Gas-cell patching now uses it.
 - **Engine damage** (`EngineDamageSim`, `EngineDamageData`, `EngineDamage`), from DESIGN.md §8 [Proposed]:
@@ -414,10 +414,17 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
   - A jammed gun won't fire. The gunner holds R for 1.5 s to work the charging handle; letting go starts over.
   - The jam is part of the turret's replicated state, so the next gunner inherits it.
 - **Turret damage:** enemy rounds within 0.35 m of a gun's receiver damage its mount (10 per hit). At zero the gun is disabled and won't fire. To repair it, leave the gun, look at it and hold E: 3 s per step, +34 health. A damaged, empty mount offers the repair instead of the station.
+- **Ring ladders and the dorsal catwalk** (DESIGN.md §5.3 [Decided]):
+  - A ladder at every frame ring inside the keel's length (17 of the 21 rings), from the keel up between two gas cells to the dorsal catwalk, about 21 m amidships. A ring is skipped where it would clash with a floor hatch. A ladder moves to the port side where a starboard gondola door is in the way.
+  - The dorsal catwalk runs the keel's length inside the envelope, 2.2 m under the top of the hull, 2.2 m wide and railed. Each ring ladder comes up through a hole in it.
+  - The gas cells are drawn smaller to make room: a 1.6 m gap at each ring, and their tops just under the catwalk. Gas volumes are unchanged.
+- **Hole patch points** (DESIGN.md §6.4 [Decided], `GasDamage.patch_for`): hits more than 0.55 of the hull radius below the axis are patched from the keel as before. Hits above that band go on top of the cell, beside the dorsal catwalk. Hits between go on the cell's end face beside the nearer ring ladder, at about the height of the hit. If neither ring has a ladder, the hole falls back to the keel. In a 2-minute fight: 27 keel, 23 ladder and 6 dorsal holes.
 - **Ladders:** pushing towards the rungs only climbs, so you can't drift off a ladder that has nothing behind it. At the top you step off. Ladders up from the keel sit beside the walkway (x = 0.75), and the keel's side wall is cut to 0.8 m there.
 
 **Verified**
-- 57 unit tests pass.
+- 58 unit tests pass.
+- Holes: a flank hit and a top hit were patched from ring ladder 9 and from the dorsal catwalk. This test is host-only: clients can't create holes, and the client's patch path is covered by the damage test.
+- Climbs: ring ladder 9 from the keel onto the dorsal catwalk, and the dorsal-gun ladder onto its platform. All four gondola walks still reach the gondolas.
 - Engine: 12 rounds fired up into gondola 2 took it to 52% health (71% power) without touching the others. Set alight, it burned; the player put it out and repaired it to 100% from the engine block.
 - Combat runs (2 minutes, solo, one gunner) ended with engines at 100/80/100/88% in one, and 48/92/OUT/96% in another, where an unattended fire burned engine 3 out. Nobody fights fires in solo play until the M4 AI crew, so this is harsh for now.
 - Jam: the chin gun jammed on its first shot, wouldn't fire, and fired again after 1.5 s of holding R. Passes solo and as a network client.
@@ -437,6 +444,8 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 - Known quirk, not caused by M3: walking forward along the keel into the turret-pit hatch from aft drops you onto its ladder, where you hang near the top until you step off.
 
 ### M3 commands
+- Holes on cell faces and tops: `$GODOT --headless --path game -- --solo --no-enemies --autotest-holes`.
+- Views: `dorsal` (on the dorsal catwalk amidships) and `dorsal_gun_ladder`. `top_ladder` is now the foot of ring ladder 9.
 - Jams: `$GODOT --headless --path game -- --solo --no-enemies --autotest-jam`. Turret damage and repair: `--autotest-turret`. Both also work as a client joining a host.
 - Engine damage loop: `$GODOT --headless --path game -- --solo --no-enemies --autotest-engine`. `--debug-engine-fire` sets engine 1 alight after 1 s (pair it with `--view=gondola_0`).
 - Crew death: `$GODOT --headless --path game -- --solo --no-enemies --autotest-crew`. It also works as a client joining a host.

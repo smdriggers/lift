@@ -3,13 +3,20 @@ extends Node3D
 
 ## Gas-cell holes and patching (DESIGN.md §6.4). Lives in ship space.
 ## The host turns envelope hits into BuoyancySim holes and replicates where each hole can be
-## patched from. A hole is patched from the keel walkway, on the underside of its cell
-## (cells hang 2.8 m above the plank), by holding E on it.
+## patched from, by holding E on it:
+## - hits low on the hull: the underside of the cell, from the keel walkway;
+## - hits on the flanks: the cell's end face beside the nearest ring ladder, at about the
+##   height of the hit, from the ladder;
+## - hits high on the hull: the top of the cell, beside the dorsal catwalk.
 
 ## Patch points sit this far above the keel floor (just under the cell fabric).
 const PATCH_HEIGHT := 2.75
 const OPEN_COLOR := Color(0.08, 0.06, 0.05)
 const PATCHED_COLOR := Color(0.55, 0.45, 0.3)
+## Where a hole is patched from.
+enum Kind { KEEL, FACE, DORSAL }
+## Hits above / below this fraction of the hull radius from the axis go to the top / bottom.
+const BAND := 0.55
 
 var game: Game
 
@@ -17,6 +24,7 @@ var game: Game
 var net_points: PackedVector3Array = PackedVector3Array()
 var net_open: PackedByteArray = PackedByteArray()
 var net_area: PackedFloat32Array = PackedFloat32Array()
+var net_kind: PackedByteArray = PackedByteArray()
 
 var _visuals: Array[MeshInstance3D] = []
 var _areas: Array[Area3D] = []
@@ -31,7 +39,7 @@ func _ready() -> void:
 	_open_mat.emission = Color(0.35, 0.05, 0.02)
 	_patched_mat = GreyboxBuilder.make_material(PATCHED_COLOR, 0.0, 0.9)
 	var cfg := SceneReplicationConfig.new()
-	for prop: String in ["net_points", "net_open", "net_area"]:
+	for prop: String in ["net_points", "net_open", "net_area", "net_kind"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -41,7 +49,46 @@ func _ready() -> void:
 	add_child(sync)
 
 
-## Where a hit at ship-space `pos` can be patched from: under its cell, above the keel.
+## Where a hit at ship-space `pos` is patched from: (point, Kind). `ring_ladders` are the
+## ship's ring ladders as (z, side).
+static func patch_for(pos: Vector3, ring_ladders: Array[Vector2]) -> Array:
+	var r := ShipDims.hull_radius(pos.z)
+	var rel := pos.y - ShipDims.AXIS_Y
+	var cell := ShipDims.gas_cell_index(pos.z)
+	if rel > BAND * r and cell >= 0:
+		return [dorsal_point_for(pos, cell), Kind.DORSAL]
+	if rel >= -BAND * r and cell >= 0:
+		# The nearer of the cell's two rings that has a ladder.
+		var best := Vector2(INF, 0.0)
+		for rl: Vector2 in ring_ladders:
+			if (absf(rl.x - ShipDims.frame_z(cell)) < 0.01 or absf(rl.x - ShipDims.frame_z(cell + 1)) < 0.01) \
+					and absf(rl.x - pos.z) < absf(best.x - pos.z):
+				best = rl
+		if best.x != INF:
+			return [face_point_for(pos, cell, best), Kind.FACE]
+	return [patch_point_for(pos), Kind.KEEL]
+
+
+## A hole on the end face of `cell` beside ring ladder `rl` (z, side), at about the hit's height.
+static func face_point_for(pos: Vector3, cell: int, rl: Vector2) -> Vector3:
+	var fore_ring := absf(rl.x - ShipDims.frame_z(cell)) < 0.01
+	var z := rl.x + (ShipDims.CELL_GAP * 0.5 if fore_ring else -ShipDims.CELL_GAP * 0.5)
+	var y := clampf(pos.y, ShipDims.keel_floor_y(rl.x) + ShipDims.CELL_ABOVE_KEEL + 0.8, ShipDims.dorsal_floor_y(rl.x) - 0.8)
+	var x := rl.y * 0.75 + clampf(pos.x * 0.05, -0.6, 0.6)
+	return Vector3(x, y, z)
+
+
+## A hole on top of `cell`, just off the side of the dorsal catwalk.
+static func dorsal_point_for(pos: Vector3, cell: int) -> Vector3:
+	var ext := ShipDims.keel_extent()
+	var z0 := maxf(ShipDims.frame_z(cell) + ShipDims.CELL_GAP * 0.5 + 0.5, ext.x + 1.0)
+	var z1 := minf(ShipDims.frame_z(cell + 1) - ShipDims.CELL_GAP * 0.5 - 0.5, ext.y - 1.0)
+	var z := clampf(pos.z, z0, maxf(z0, z1))
+	var side := -1.0 if pos.x < 0.0 else 1.0
+	return Vector3(side * (ShipDims.DORSAL_HALF_WIDTH + 0.35), ShipDims.dorsal_floor_y(z) - 0.12, z)
+
+
+## Where a hit at ship-space `pos` can be patched from the keel: under its cell, above the walkway.
 static func patch_point_for(pos: Vector3) -> Vector3:
 	var ext := ShipDims.keel_extent()
 	var z := clampf(pos.z, ext.x + 1.0, ext.y - 1.0)
@@ -64,8 +111,12 @@ func register_hit(pos: Vector3) -> int:
 	var points := net_points.duplicate()
 	var open := net_open.duplicate()
 	var area := net_area.duplicate()
+	var kind := net_kind.duplicate()
 	if id >= points.size():
-		points.append(patch_point_for(pos))
+		var ladders: Array[Vector2] = game.ship.ring_ladders if game.ship != null else ([] as Array[Vector2])
+		var patch := patch_for(pos, ladders)
+		points.append(patch[0])
+		kind.append(patch[1])
 		open.append(1)
 		area.append(b.hole_area[id])
 	else:
@@ -73,6 +124,7 @@ func register_hit(pos: Vector3) -> int:
 	net_points = points
 	net_open = open
 	net_area = area
+	net_kind = kind
 	return id
 
 
@@ -120,6 +172,10 @@ func hold_time(_id: int) -> float:
 	return game.ship_controller.buoyancy_data.patch_time
 
 
+func kind_of(id: int) -> int:
+	return net_kind[id] if id >= 0 and id < net_kind.size() else Kind.KEEL
+
+
 func hold_prompt(id: int) -> String:
 	return "patch the hole in gas cell %d" % (cell_of(id) + 1)
 
@@ -153,9 +209,13 @@ func _add_visual(id: int) -> void:
 	disc.bottom_radius = 0.5
 	disc.height = 0.02
 	disc.radial_segments = 10
+	var kind := kind_of(id)
 	var mi := MeshInstance3D.new()
 	mi.mesh = disc
 	mi.position = net_points[id]
+	if kind == Kind.FACE:
+		# Stood up on the cell's end face: its axis along the ship.
+		mi.basis = Basis(Vector3.RIGHT, PI * 0.5)
 	mi.name = "Hole_%d" % id
 	add_child(mi)
 	_visuals.append(mi)
@@ -165,10 +225,20 @@ func _add_visual(id: int) -> void:
 	area.monitoring = false
 	area.set_meta(&"hold", self)
 	area.set_meta(&"hold_id", id)
-	area.position = net_points[id] + Vector3(0.0, -0.15, 0.0)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.8, 0.35, 0.8)
+	match kind:
+		Kind.FACE:
+			# Towards the ladder gap from the face.
+			var ring_dir := -1.0 if fmod(net_points[id].z - ShipDims.frame_z(0) + 100.0 * ShipDims.frame_spacing(), ShipDims.frame_spacing()) < ShipDims.frame_spacing() * 0.5 else 1.0
+			area.position = net_points[id] + Vector3(0.0, 0.0, ring_dir * 0.15)
+			box.size = Vector3(0.8, 0.8, 0.35)
+		Kind.DORSAL:
+			area.position = net_points[id] + Vector3(0.0, 0.15, 0.0)
+			box.size = Vector3(0.8, 0.35, 0.8)
+		_:
+			area.position = net_points[id] + Vector3(0.0, -0.15, 0.0)
+			box.size = Vector3(0.8, 0.35, 0.8)
 	cs.shape = box
 	area.add_child(cs)
 	add_child(area)

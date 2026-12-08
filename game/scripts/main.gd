@@ -25,6 +25,7 @@ extends Node
 ##   --autotest-crew                      shoot the chin-turret gunner; check death and keel respawn
 ##   --no-standins                        uncrewed engine gondolas hold their throttle
 ##   --autotest-engine                    shoot gondola 2, set its engine alight, put it out and repair it
+##   --autotest-holes                     hole a cell's flank and top; patch from a ring ladder and the dorsal catwalk
 ##   --autotest-jam                       jam the chin gun on its first shot, check it won't fire, clear it
 ##   --autotest-turret                    shoot out the top turret, check it won't fire, repair it at the mount
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
@@ -122,6 +123,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_gondola()
 	if _args.has("autotest-turret"):
 		_autotest_turret()
+	if _args.has("autotest-holes"):
+		_autotest_holes()
 	if _args.has("autotest-jam"):
 		_autotest_jam()
 	if _args.has("autotest-engine"):
@@ -214,7 +217,11 @@ func _autotest_gunnery(seconds: float) -> void:
 	for st: Station in game.ship.stations.values():
 		if st is TurretStation:
 			guns.append("%s %d%%" % [st.name, int((st as TurretStation).health)])
-	print("  %s\n  engines %s\n  guns %s" % [game.ship_controller.buoyancy_text(), game.engine_damage.status_text(), "  ".join(guns)])
+	var kinds := [0, 0, 0]
+	for k: int in game.gas_damage.net_kind:
+		kinds[k] += 1
+	print("  %s\n  engines %s\n  guns %s\n  holes by patch point: keel %d  ladders %d  dorsal %d" % [
+		game.ship_controller.buoyancy_text(), game.engine_damage.status_text(), "  ".join(guns), kinds[0], kinds[1], kinds[2]])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -320,6 +327,48 @@ func _autotest_turret() -> void:
 	var ok := disabled and wont_fire and focused and repaired
 	print("TURRET_TEST %s disabled after %d rounds=%s won't fire=%s repair focused=%s repaired=%s (health %.0f)" % [
 		"PASS" if ok else "FAIL", hits, disabled, wont_fire, focused, repaired, gun.health])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_holes() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var gd := game.gas_damage
+	var sc := game.ship_controller
+	var p := game.local_player()
+	var z := ShipDims.gas_cell_z(9) - 2.0
+	var r := ShipDims.hull_radius(z)
+	# One hit on the starboard flank, one on top.
+	for hit: Vector3 in [Vector3(r * 0.95, ShipDims.AXIS_Y + 3.0, z), Vector3(-0.5, ShipDims.AXIS_Y + r * 0.97, z)]:
+		game.register_ship_hit(ShipFrame.ship_to_world_point(sc.display_pose, hit))
+	await get_tree().physics_frame
+	var kinds_ok := gd.net_kind.size() == 2 and gd.kind_of(0) == GasDamage.Kind.FACE and gd.kind_of(1) == GasDamage.Kind.DORSAL
+	var results := PackedStringArray()
+	for id: int in gd.net_points.size():
+		var point := gd.net_points[id]
+		var feet: Vector3
+		if gd.kind_of(id) == GasDamage.Kind.FACE:
+			# On the ring ladder, eyes level with the hole.
+			var ring := ShipDims.frame_z(9)
+			for rl: Vector2 in game.ship.ring_ladders:
+				if absf(rl.x - ring) < 0.01:
+					feet = Vector3(rl.y * ShipGreybox.SHAFT_X, point.y - p.head.position.y, ring)
+		else:
+			# On the dorsal catwalk beside the hole.
+			feet = Vector3(signf(point.x) * 0.5, ShipDims.dorsal_floor_y(point.z) + 0.05, point.z + 0.6)
+		p.position = feet
+		p.velocity = Vector3.ZERO
+		for k: int in 3:
+			var d := point - (p.position + Vector3(0.0, p.head.position.y, 0.0))
+			p.rotation.y = atan2(-d.x, -d.z)
+			p.head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+			await get_tree().physics_frame
+		var focused := p.focus_hold == gd and p.focus_hold_id == id
+		p.debug_hold_interact = true
+		await get_tree().create_timer(sc.buoyancy_data.patch_time + 0.8).timeout
+		p.debug_hold_interact = false
+		results.append("%s focused=%s patched=%s" % [["keel", "ladder", "dorsal"][gd.kind_of(id)], focused, gd.net_open[id] == 0])
+	var ok := kinds_ok and gd.open_count() == 0 and sc.net_open_holes == 0
+	print("HOLES_TEST %s kinds ok=%s  %s" % ["PASS" if ok else "FAIL", kinds_ok, "  ".join(results)])
 	get_tree().quit(0 if ok else 1)
 
 
