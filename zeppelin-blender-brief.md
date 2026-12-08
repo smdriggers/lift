@@ -46,6 +46,7 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 - A walkway one perforated-metal plank wide, with girders on both sides and gas cell fabric pressing in. There are no proper railings.
 - Repeating bays. Build one bay as a module.
 - **Crew quarters:** open bays beside the walkway inside the keel frame, with no walls: metal-frame cots, folding tables, and hammocks slung parallel to the walkway along its side. Tanks hang from the girders in the bays nearby. See `refs/keel-crew-quarters.jpg`.
+- **Floor hatches:** the shafts down to the control car and the chin turret open beside the walkway on the starboard side, never across it, with the ladder rails standing up out of the hatch.
 - **Ring ladders:** a ladder at every frame ring runs from the keel, in the gap between two gas cells, up to the dorsal catwalk. See `refs/hull-ring-ladders.jpg`.
 - **Dorsal catwalk:** a walkway along the top of the ship inside the envelope, above the cells, leading forward to the observation point and dorsal gun.
 

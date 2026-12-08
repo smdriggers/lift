@@ -52,38 +52,16 @@ func _chain_keel(ext: Vector2) -> void:
 	zs.append(ext.y - 0.3)
 	zs.append_array(_keel_req)
 	zs.sort()
-	var hatches: Array[Vector2] = [Vector2(ship.hatch_z0, ship.hatch_z1), Vector2(ship.turret_z + 0.5, ship.turret_z + 1.5)]
 	var prev := -1
-	var prev_z := 0.0
 	for zz: float in zs:
 		var key := snappedf(zz, 0.01)
 		if _keel_ids.has(key):
 			continue
-		var in_hatch := false
-		for h: Vector2 in hatches:
-			if zz > h.x - 0.1 and zz < h.y + 0.1:
-				in_hatch = true
-		if in_hatch:
-			continue
 		var id := g.add_point(_keel(zz))
 		_keel_ids[key] = id
 		if prev >= 0:
-			var hatch := Vector2.ZERO
-			for h: Vector2 in hatches:
-				if prev_z < h.x and zz > h.y:
-					hatch = h
-			if hatch != Vector2.ZERO:
-				# The hatch takes the whole walkway (the sloped walls leave no room on the covers
-				# beside it), so hop it from its edges, as players do.
-				var a := g.add_point(_keel(hatch.x - 0.1))
-				var b := g.add_point(_keel(hatch.y + 0.1))
-				g.connect_points(prev, a)
-				g.connect_kind(a, b, ShipNavGraph.Edge.JUMP)
-				g.connect_points(b, id)
-			else:
-				g.connect_points(prev, id)
+			g.connect_points(prev, id)
 		prev = id
-		prev_z = zz
 
 
 func _req(z: float) -> float:
@@ -109,7 +87,8 @@ func _control_car() -> Array:
 	var keel_top := maxf(ShipDims.keel_floor_y(ship.hatch_z0), ShipDims.keel_floor_y(ship.hatch_z1))
 	var kz := _req(ship.hatch_z1 + 0.45)
 	# Climbing up faces aft and steps out aft of the hatch; the bottom is the car floor.
-	var l := _ladder(Vector3(0.0, f, zm), Vector3(0.0, keel_top, zm), _keel(kz))
+	var hx := ShipGreybox.HATCH_X
+	var l := _ladder(Vector3(hx, f, zm), Vector3(hx, keel_top, zm), _keel(kz) + Vector3(hx, 0.0, 0.0))
 	var nav_mid := g.add_point(Vector3(0.0, f, zp + 1.2))
 	var door := g.add_point(Vector3(0.0, f, zp))
 	var bridge_aft := g.add_point(Vector3(0.0, f, zp - 0.8))
@@ -130,7 +109,8 @@ func _turret_pit() -> Array:
 	var keel_top := maxf(ShipDims.keel_floor_y(hz0), ShipDims.keel_floor_y(hz1))
 	var kz := _req(hz1 + 0.45)
 	var zm := (hz0 + hz1) * 0.5
-	var l := _ladder(Vector3(0.0, y, zm), Vector3(0.0, keel_top, zm), _keel(kz))
+	var hx := ShipGreybox.HATCH_X
+	var l := _ladder(Vector3(hx, y, zm), Vector3(hx, keel_top, zm), _keel(kz) + Vector3(hx, 0.0, 0.0))
 	var mid := g.add_point(Vector3(0.0, y, ship.turret_z + 0.2))
 	g.connect_points(l[0], mid)
 	return [[kz, l[1]]]

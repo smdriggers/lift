@@ -93,7 +93,7 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 ### 5.1 Scale and frame [Decided]
 - Based on the layout of the USS Shenandoah: **680 ft (207 m) long and 79 ft (24 m) in diameter**, at full scale.
 - A rigid frame of triangular lattice girders holds about 20 gas cells in netting.
-- **Keel corridor:** a one-plank-wide gangway along the bottom of the hull, the full length of the ship. It's the main route through the ship. Along it are fuel tanks, oil, water ballast bags, food lockers, berths, crew quarters and speaking tubes.
+- **Keel corridor:** a one-plank-wide gangway along the bottom of the hull, the full length of the ship. It's the main route through the ship. **[Decided]** Floor hatches down to the control car and the chin turret open beside the gangway, never across it, so the keel can be walked end to end. Along it are fuel tanks, oil, water ballast bags, food lockers, berths, crew quarters and speaking tubes.
 - Walking the whole keel at a jog (6.6 ft/s) takes about 103 seconds. That's intentional.
 - **[Proposed]** Sprinting is 6 m/s, so the keel takes about half a minute at a run.
 

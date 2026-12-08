@@ -139,7 +139,7 @@ Keep simulation logic in plain classes (`RefCounted` / static functions in `scri
 
 ### 4.6 AI crew [Proposed, built in M4: see §13]
 - ~~A `NavigationRegion3D` baked over the walkable surfaces in ship space. Ladders are `NavigationLink3D`s.~~ **Deviation (M4):** a **waypoint graph** (`ShipNavGraph`, AStar3D, Node-free and unit-tested) instead of a navmesh. The walkable ship is narrow planks, long vertical ladders and hatches, which a graph describes exactly; a navmesh would fight the 0.7 m plank and the ladders. `ShipNavBuilder` builds it once from the same numbers `ShipGreybox` builds with, and `--autotest-nav` checks it against the real colliders (floor under every walked edge, no wall across one).
-- Edges are WALK, CLIMB (ladders) or JUMP (the keel hatches, which take the whole walkway, so players hop them too).
+- Edges are WALK, CLIMB (ladders) or JUMP (a short gap to hop). Nothing uses JUMP since the keel hatches moved beside the walkway (§13).
 - An AI crew member (`CrewBot`) is a host-simulated kinematic `Node3D` moved along the graph by `CrewWalker` (Node-free), not a `CharacterBody3D`. Its pose replicates; clients smooth it.
 - **Orders:** the comms panel (`CommsStation`) submits `{bot, post}` to the host, which carries it out. Bots take stations as occupant `-bot_id` (players use their positive peer id).
 - **AI gunner:** the turret's own gun loop runs on the host with AI inputs: the analytic lead (`Ballistics.lead_direction`) plus a random aim error re-rolled every 2 s (`CrewData.gunner_*`).
@@ -459,7 +459,7 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 - The bomb bay room. Its layout is **[Open]**, waiting on the user's sketches.
 - Side catwalks: later, timing not set (DESIGN.md §5.3).
 - Gondola walls, glass and rails are grey-box.
-- Known quirk, not caused by M3: walking forward along the keel into the turret-pit hatch from aft drops you onto its ladder, where you hang near the top until you step off.
+- ~~Known quirk: walking forward along the keel into the turret-pit hatch drops you onto its ladder.~~ Fixed in M4: the hatches sit beside the walkway (§13).
 
 ### M3 commands
 - Trim: `$GODOT --headless --path game -- --solo --no-enemies --autotest-trim`. Dropping the four forward bags trims the ship 3.7° nose up.
@@ -484,8 +484,9 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESIGN.md §4.2 and §4.4.
 
 **Built**
-- **Nav graph** (`ShipNavGraph`, `ShipNavBuilder`; see §4.6 for the deviation from a navmesh): 324 points covering the keel, the control car (through the roof hatch and the partition door), the turret pit, the four gondola catwalks and aisles, the nose and tail ladders and platforms, all 17 ring ladders, the dorsal catwalk and the dorsal-gun ladder. Every station's stand point hangs off it. `attach_point` splits an edge to stop part-way, for example halfway up a ring ladder to patch a cell face.
-- **Crew bots** (`CrewBot`, `CrewWalker`, `CrewData`): host-simulated, run at 4.5 m/s on errands (a player sprints at 6), climb at 1.6 m/s like players, and hop the keel hatches. Named, in khaki overalls and a peaked cap. Spawned through a `MultiplayerSpawner` like the fighters.
+- **Keel hatches moved beside the walkway** (user decision, 2026-12-08): the control-car and chin-turret hatches were centred on the keel and took the whole walkway, so the keel couldn't be walked without jumping them. Both now sit on the starboard side at x = 0.75, like the ring ladders, and the centre plank runs past them unbroken. The car's roof hatch, shaft and ladder moved with them (the pigeon crate went to port), and so did the turret pit's. The keel's sloped wall is cut low over each hatch and for 1 m aft of it, where a climber steps off, since there's no headroom that far out otherwise. Each hatch ladder's grab zone is a 0.35 m slot beside its rungs, so you take it already under the opening.
+- **Nav graph** (`ShipNavGraph`, `ShipNavBuilder`; see §4.6 for the deviation from a navmesh): 321 points covering the keel, the control car (through the roof hatch and the partition door), the turret pit, the four gondola catwalks and aisles, the nose and tail ladders and platforms, all 17 ring ladders, the dorsal catwalk and the dorsal-gun ladder. Every station's stand point hangs off it. `attach_point` splits an edge to stop part-way, for example halfway up a ring ladder to patch a cell face.
+- **Crew bots** (`CrewBot`, `CrewWalker`, `CrewData`): host-simulated, run at 4.5 m/s on errands (a player sprints at 6), climb at 1.6 m/s like players. Named, in khaki overalls and a peaked cap. Spawned through a `MultiplayerSpawner` like the fighters.
 - **Default solo crew** (`CrewData.default_posts`) [Proposed], at their posts when the host starts: four engineers (one per gondola), two gunners (chin and dorsal), and two riggers on damage control. `--no-crew` starts with none.
 - **Stand-ins removed** (DESIGN.md §4.4): a gondola with a bot answers after the delay, with a player only when they move the reply handle, and with nobody it holds its throttle.
 - **Taking over from a bot:** E on a bot-crewed station takes it ("Take over ..."). The bot steps aside to the nearest nav point, stands by, and retakes the post when you leave: it keeps its job until moved.
@@ -512,6 +513,7 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 
 ### M4 commands
 - Nav graph check: `$GODOT --headless --path game -- --solo --no-enemies --autotest-nav`.
+- Hatch ladders: `--solo --no-enemies --no-crew --view=ladder_base --autowalk --report-after=8` climbs from the car onto the keel; `--view=turret_ladder` does the same from the chin-turret tub.
 - Bots walking to stations: `--solo --no-enemies --no-crew --autotest-walk`.
 - Comms orders: `--solo --no-enemies --autotest-comms`. See the panel with `--solo --view=nav --station=Comms`.
 - Damage control: `--solo --no-enemies --autotest-dc`.

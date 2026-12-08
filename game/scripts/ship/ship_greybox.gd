@@ -21,7 +21,12 @@ const CAR_GAP := 1.5            # hull bottom to control-car roof
 const WALL := 0.1
 const PARTITION_OFFSET := -0.5  # relative to car centre; the bridge is forward of it
 const DOOR_HALF_WIDTH := 0.45
-const HATCH_HALF_WIDTH := 0.5
+const HATCH_HALF_WIDTH := 0.4
+## The floor hatches (control car, chin turret) sit beside the walkway on the starboard side,
+## like the ring ladders, so the centre plank runs past them unbroken.
+const HATCH_X := 0.75
+## Depth of a hatch ladder's grab zone, measured from its rungs.
+const LADDER_GRAB_DEPTH := 0.35
 const HATCH_Z0 := 3.3           # relative to car centre
 const HATCH_Z1 := 4.4
 
@@ -83,6 +88,10 @@ func _ready() -> void:
 	var ext := ShipDims.keel_extent()
 	for zc: float in [ext.x + 0.4, ext.y - 0.4]:
 		_shafts.append(Vector3(zc - 0.5, zc + 0.5, SHAFT_SIDE))
+	# The keel's sloped wall is cut low over each hatch and the landing aft of it (where a
+	# climber steps off), or there'd be no headroom that far out from the centreline.
+	for hz: Vector2 in _hatches:
+		_shafts.append(Vector3(hz.x - 0.2, hz.y + 1.0, signf(HATCH_X)))
 	_plan_ring_ladders(ext)
 	for rl: Vector2 in ring_ladders:
 		_shafts.append(Vector3(rl.x - 0.5, rl.x + 0.5, rl.y))
@@ -180,9 +189,12 @@ func debug_view(view: String) -> Transform3D:
 			return Transform3D(Basis.IDENTITY, Vector3(0.0, ShipDims.keel_floor_y(z) + 0.05, z))
 		"turret":
 			return Transform3D(Basis.IDENTITY, Vector3(0.0, turret_floor_y + 0.02, turret_z + 0.45))
+		"turret_ladder":
+			# In the turret tub, forward of its ladder, facing aft toward the rungs.
+			return Transform3D(Basis(Vector3.UP, PI), Vector3(HATCH_X, turret_floor_y + 0.02, turret_z + 0.55))
 		"ladder_base":
 			# In the car just forward of the hatch, facing aft toward the ladder.
-			return Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, car_floor_y + 0.02, hatch_z0 - 0.5))
+			return Transform3D(Basis(Vector3.UP, PI), Vector3(HATCH_X, car_floor_y + 0.02, hatch_z0 - 0.5))
 		"keel_aft":
 			return Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.05, -4.0))
 	return Transform3D(Basis.IDENTITY, spawn_point(0))
@@ -325,12 +337,11 @@ func _build_keel() -> void:
 		for hz: Vector2 in _hatches:
 			if is_equal_approx(za, hz.x) and is_equal_approx(zb, hz.y):
 				is_hatch = true
-		var inner := HATCH_HALF_WIDTH if is_hatch else PLANK_HALF_WIDTH
-
-		if not is_hatch:
-			_b.box(c + rot * Vector3(0.0, -0.025, 0.0), Vector3(PLANK_HALF_WIDTH * 2.0, 0.05, seg), &"plank", true, rot)
-		var cover_w := KEEL_HALF_WIDTH - inner
+		_b.box(c + rot * Vector3(0.0, -0.025, 0.0), Vector3(PLANK_HALF_WIDTH * 2.0, 0.05, seg), &"plank", true, rot)
 		for side: float in [-1.0, 1.0]:
+			# Over a hatch, the cover on its side starts beyond the opening.
+			var inner := HATCH_X + HATCH_HALF_WIDTH if is_hatch and side == signf(HATCH_X) else PLANK_HALF_WIDTH
+			var cover_w := KEEL_HALF_WIDTH - inner
 			_b.box(c + rot * Vector3(side * (inner + cover_w * 0.5), -0.03, 0.0), Vector3(cover_w, 0.06, seg), &"cover", true, rot)
 			var base_a := c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, -h)
 			var base_b := c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, h)
@@ -411,9 +422,9 @@ func _build_control_car() -> void:
 	_glass_panel("Bridge_Roof_glass", Vector3(0.0, ry, (zf + glass_end) * 0.5), Vector3(2.0 * w, WALL * 0.5, glass_end - zf))
 	_b.box(Vector3(0.0, ry, (glass_end + hatch_z0) * 0.5), Vector3(outer_w, WALL, hatch_z0 - glass_end), &"car_wall")
 	var hw := HATCH_HALF_WIDTH
-	var side_w := w + WALL - hw
-	for side: float in [-1.0, 1.0]:
-		_b.box(Vector3(side * (hw + side_w * 0.5), ry, (hatch_z0 + hatch_z1) * 0.5), Vector3(side_w, WALL, hatch_z1 - hatch_z0), &"car_wall")
+	var hx := HATCH_X
+	for span: Vector2 in [Vector2(-(w + WALL), hx - hw), Vector2(hx + hw, w + WALL)]:
+		_b.box(Vector3((span.x + span.y) * 0.5, ry, (hatch_z0 + hatch_z1) * 0.5), Vector3(span.y - span.x, WALL, hatch_z1 - hatch_z0), &"car_wall")
 	_b.box(Vector3(0.0, ry, (hatch_z1 + zr + WALL) * 0.5), Vector3(outer_w, WALL, zr + WALL - hatch_z1), &"car_wall")
 
 	# Shaft from the roof hatch up to the keel floor.
@@ -425,20 +436,22 @@ func _build_control_car() -> void:
 	var sh := y_top - y_bot
 	var hz := hatch_z1 - hatch_z0
 	for side: float in [-1.0, 1.0]:
-		_b.box(Vector3(side * (hw + 0.04), ym, (hatch_z0 + hatch_z1) * 0.5), Vector3(0.08, sh, hz + 0.16), &"car_wall")
-	_b.box(Vector3(0.0, ym, hatch_z0 - 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
-	_b.box(Vector3(0.0, ym, hatch_z1 + 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
+		_b.box(Vector3(hx + side * (hw + 0.04), ym, (hatch_z0 + hatch_z1) * 0.5), Vector3(0.08, sh, hz + 0.16), &"car_wall")
+	_b.box(Vector3(hx, ym, hatch_z0 - 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
+	_b.box(Vector3(hx, ym, hatch_z1 + 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
 
 	# Ladder on the aft side of the shaft, from the car floor to above the keel floor.
 	var ladder_z := hatch_z1 - 0.08
 	var ladder_top := keel_hi + 1.0
 	for side: float in [-1.0, 1.0]:
-		_b.strut(Vector3(side * 0.22, f, ladder_z), Vector3(side * 0.22, ladder_top, ladder_z), 0.05, &"brass")
+		_b.strut(Vector3(hx + side * 0.22, f, ladder_z), Vector3(hx + side * 0.22, ladder_top, ladder_z), 0.05, &"brass")
 	var rung_y := f + 0.3
 	while rung_y < ladder_top - 0.3:
-		_b.box(Vector3(0.0, rung_y, ladder_z), Vector3(0.44, 0.035, 0.035), &"brass", false)
+		_b.box(Vector3(hx, rung_y, ladder_z), Vector3(0.44, 0.035, 0.035), &"brass", false)
 		rung_y += 0.3
-	_add_ladder(Vector3(0.0, (f + ladder_top) * 0.5, (hatch_z0 + hatch_z1) * 0.5), Vector3(0.8, ladder_top - f, hz - 0.2), Vector3.BACK)
+	# The grab zone is a slot beside the rungs, so you take the ladder already under the opening
+	# rather than under the roof's lip.
+	_add_ladder(Vector3(hx, (f + ladder_top) * 0.5, ladder_z - LADDER_GRAB_DEPTH * 0.5), Vector3(0.7, ladder_top - f, LADDER_GRAB_DEPTH), Vector3.BACK)
 
 	_build_bridge_fixtures(f, zf, zp)
 	_build_navcomms_fixtures(f, zp, zr)
@@ -499,7 +512,7 @@ func _build_navcomms_fixtures(f: float, zp: float, zr: float) -> void:
 	tank.height = 2.5
 	_b.mesh(tank, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(1.25, f + 2.15, zp + 2.2)), &"gondola")
 	# Carrier-pigeon crate.
-	_b.box(Vector3(1.2, f + 0.2, zr - 0.7), Vector3(0.5, 0.4, 0.6), &"wood")
+	_b.box(Vector3(-1.2, f + 0.2, zr - 0.7), Vector3(0.5, 0.4, 0.6), &"wood")
 
 
 func _glass_panel(node_name: String, centre: Vector3, size: Vector3) -> void:
@@ -568,22 +581,23 @@ func _build_turret_pit() -> void:
 
 	# Short shaft through the hull bottom, and the ladder from the tub floor to the keel.
 	var hw := HATCH_HALF_WIDTH
+	var hx := HATCH_X
 	var y_top := minf(ShipDims.keel_floor_y(hz0), ShipDims.keel_floor_y(hz1)) - 0.06
 	var ym := (y_top + hull_y) * 0.5
 	var sh := maxf(y_top - hull_y, 0.1)
 	for side: float in [-1.0, 1.0]:
-		_b.box(Vector3(side * (hw + 0.04), ym, (hz0 + hz1) * 0.5), Vector3(0.08, sh, hz1 - hz0 + 0.16), &"car_wall")
-	_b.box(Vector3(0.0, ym, hz0 - 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
-	_b.box(Vector3(0.0, ym, hz1 + 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
+		_b.box(Vector3(hx + side * (hw + 0.04), ym, (hz0 + hz1) * 0.5), Vector3(0.08, sh, hz1 - hz0 + 0.16), &"car_wall")
+	_b.box(Vector3(hx, ym, hz0 - 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
+	_b.box(Vector3(hx, ym, hz1 + 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
 	var ladder_z := hz1 - 0.08
 	var ladder_top := maxf(ShipDims.keel_floor_y(hz0), ShipDims.keel_floor_y(hz1)) + 1.0
 	for side: float in [-1.0, 1.0]:
-		_b.strut(Vector3(side * 0.22, y, ladder_z), Vector3(side * 0.22, ladder_top, ladder_z), 0.05, &"brass")
+		_b.strut(Vector3(hx + side * 0.22, y, ladder_z), Vector3(hx + side * 0.22, ladder_top, ladder_z), 0.05, &"brass")
 	var rung_y := y + 0.3
 	while rung_y < ladder_top - 0.3:
-		_b.box(Vector3(0.0, rung_y, ladder_z), Vector3(0.44, 0.035, 0.035), &"brass", false)
+		_b.box(Vector3(hx, rung_y, ladder_z), Vector3(0.44, 0.035, 0.035), &"brass", false)
 		rung_y += 0.3
-	_add_ladder(Vector3(0.0, (y + ladder_top) * 0.5, (hz0 + hz1) * 0.5), Vector3(0.8, ladder_top - y, hz1 - hz0 - 0.2), Vector3.BACK)
+	_add_ladder(Vector3(hx, (y + ladder_top) * 0.5, ladder_z - LADDER_GRAB_DEPTH * 0.5), Vector3(0.7, ladder_top - y, LADDER_GRAB_DEPTH), Vector3.BACK)
 
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color(1.0, 0.86, 0.62)
