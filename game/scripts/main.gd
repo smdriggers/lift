@@ -25,6 +25,7 @@ extends Node
 ##   --autotest-crew                      shoot the chin-turret gunner; check death and keel respawn
 ##   --no-standins                        uncrewed engine gondolas hold their throttle
 ##   --autotest-engine                    shoot gondola 2, set its engine alight, put it out and repair it
+##   --autotest-jam                       jam the chin gun on its first shot, check it won't fire, clear it
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
 ##   --quit-after=S
 
@@ -118,6 +119,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_buoyancy()
 	if _args.has("autotest-gondola"):
 		_autotest_gondola()
+	if _args.has("autotest-jam"):
+		_autotest_jam()
 	if _args.has("autotest-engine"):
 		_autotest_engine()
 	if _args.has("autotest-crew"):
@@ -265,6 +268,35 @@ func _autotest_buoyancy() -> void:
 ## Walk from the keel down the catwalk into gondola 1, take its engine controls, have the
 ## bridge ring FLANK on the port telegraph, and check: the stand-in crewed port gondola (3) answers by itself, ours
 ## doesn't until we move the reply handle, then its throttle follows.
+func _autotest_jam() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var gun := game.ship.stations["ChinTurret"] as TurretStation
+	gun.request_enter()
+	await get_tree().create_timer(0.5).timeout
+	var entered := gun.occupant == game.local_player().peer_id
+	gun.gun.jam_chance_cold = 1.0
+	gun.gun.jam_chance_hot = 1.0
+	var ammo0 := gun.local_ammo()
+	gun.debug_trigger = true
+	await get_tree().create_timer(1.0).timeout
+	var one_shot := ammo0 - gun.local_ammo() == 1
+	var jammed_local := gun.local_jammed()
+	var jammed_host := gun.jammed
+	gun.gun.jam_chance_cold = 0.0
+	gun.gun.jam_chance_hot = 0.0
+	gun.debug_hold_reload = true
+	await get_tree().create_timer(gun.gun.jam_clear_time + 0.3).timeout
+	gun.debug_hold_reload = false
+	await get_tree().create_timer(0.7).timeout
+	var cleared := not gun.local_jammed() and not gun.jammed
+	var fired_again := ammo0 - gun.local_ammo() > 3
+	gun.debug_trigger = false
+	var ok := entered and one_shot and jammed_local and jammed_host and cleared and fired_again
+	print("JAM_TEST %s entered=%s jammed after one shot=%s (host sees it=%s) cleared=%s firing again=%s ammo %d->%d" % [
+		"PASS" if ok else "FAIL", entered, one_shot and jammed_local, jammed_host, cleared, fired_again, ammo0, gun.local_ammo()])
+	get_tree().quit(0 if ok else 1)
+
+
 func _autotest_engine() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var sc := game.ship_controller

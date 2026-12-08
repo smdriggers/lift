@@ -16,6 +16,11 @@ extends Resource
 @export var heat_per_shot: float = 0.012    # fraction of the overheat limit
 @export var cooling_per_second: float = 0.15
 @export var overheat_recover: float = 0.4   # can fire again once heat falls below this
+## Jams (DESIGN.md §8): chance per shot when cold, rising to jam_chance_hot at full heat.
+@export var jam_chance_cold: float = 0.0005
+@export var jam_chance_hot: float = 0.006
+## Seconds of holding R (working the charging handle) to clear a jam.
+@export var jam_clear_time: float = 1.5
 @export var slew_rate_deg: float = 110.0    # how fast the mount follows your aim
 @export var yaw_limit_deg: float = 160.0
 @export var pitch_min_deg: float = -70.0

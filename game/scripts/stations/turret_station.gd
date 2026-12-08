@@ -17,11 +17,16 @@ const NORMAL_FOV := 70.0
 var gun: GunData = GunData.new()
 var ammo: int = 100
 var heat: float = 0.0
+## Replicated: the gun is jammed (the next gunner inherits it).
+var jammed: bool = false
 ## Mount angles relative to the station's forward (-Z), radians.
 var aim_yaw: float = 0.0
 var aim_pitch: float = 0.0
-## Test hook: aim and fire automatically at the nearest fighter.
+## Test hook: aim and fire automatically at the nearest fighter (and clear jams).
 var debug_autogun: bool = false
+## Test hooks: hold the trigger / the charging handle.
+var debug_trigger: bool = false
+var debug_hold_reload: bool = false
 
 var _target_yaw: float = 0.0
 var _target_pitch: float = 0.0
@@ -35,6 +40,7 @@ var _aim_send: float = 0.0
 var _state_send: float = 0.0
 var _shake: float = 0.0
 var _rng := RandomNumberGenerator.new()
+var _jam: GunJamSim
 
 var _yaw_node: Node3D
 var _pitch_node: Node3D
@@ -55,6 +61,7 @@ func _init() -> void:
 	stand_offset = Vector3(0.0, 0.0, 0.95)
 	ammo = gun.ammo_per_box
 	_rng.randomize()
+	_jam = GunJamSim.new(gun)
 
 
 func _build() -> void:
@@ -121,13 +128,14 @@ func _cyl(top: float, bottom: float, h: float) -> CylinderMesh:
 
 
 func _synced_properties() -> PackedStringArray:
-	return PackedStringArray(["ammo", "heat"])
+	return PackedStringArray(["ammo", "heat", "jammed"])
 
 
 func _apply(v: Variant) -> void:
 	var d: Dictionary = v
 	ammo = int(d.get("ammo", ammo))
 	heat = float(d.get("heat", heat))
+	jammed = bool(d.get("jammed", jammed))
 
 
 func _process(_delta: float) -> void:
@@ -146,11 +154,17 @@ func local_entered() -> void:
 	_target_pitch = aim_pitch
 	_reload_left = 0.0
 	_overheated = _local_heat >= 1.0
+	_jam.jammed = jammed
+	_jam.clear_progress = 0.0
 
 
 func local_exited() -> void:
 	_camera.fov = NORMAL_FOV
-	submit({"ammo": _local_ammo, "heat": _local_heat})
+	_submit_state()
+
+
+func _submit_state() -> void:
+	submit({"ammo": _local_ammo, "heat": _local_heat, "jammed": _jam.jammed})
 
 
 func local_input(event: InputEvent) -> bool:
@@ -184,17 +198,24 @@ func local_physics(delta: float) -> void:
 	if _overheated and _local_heat <= gun.overheat_recover:
 		_overheated = false
 
-	if _reload_left > 0.0:
+	if _jam.jammed:
+		# R works the charging handle instead of reloading.
+		var holding := Input.is_action_pressed("reload") or debug_hold_reload or debug_autogun
+		if _jam.work(delta, holding):
+			_submit_state()
+	elif _reload_left > 0.0:
 		_reload_left -= delta
 		if _reload_left <= 0.0:
 			_local_ammo = gun.ammo_per_box
 	elif Input.is_action_just_pressed("reload") and _local_ammo < gun.ammo_per_box:
 		_reload_left = gun.reload_time
 
-	var trigger := Input.is_action_pressed("fire") or (debug_autogun and _autogun_on_target)
-	while trigger and _cooldown <= 0.0 and _reload_left <= 0.0 and not _overheated and _local_ammo > 0:
+	var trigger := Input.is_action_pressed("fire") or debug_trigger or (debug_autogun and _autogun_on_target)
+	while trigger and _cooldown <= 0.0 and _reload_left <= 0.0 and not _overheated and _local_ammo > 0 and not _jam.jammed:
 		_fire_round()
 		_cooldown += 1.0 / gun.rate_of_fire
+		if _jam.after_shot(_local_heat, _rng.randf()):
+			_submit_state()
 	if _local_ammo == 0 and _reload_left <= 0.0 and debug_autogun:
 		_reload_left = gun.reload_time
 
@@ -209,7 +230,7 @@ func local_physics(delta: float) -> void:
 	_state_send -= delta
 	if _state_send <= 0.0:
 		_state_send = STATE_SEND_INTERVAL
-		submit({"ammo": _local_ammo, "heat": _local_heat})
+		_submit_state()
 
 
 func _fire_round() -> void:
@@ -272,14 +293,26 @@ func _autogun() -> void:
 
 func hud_text() -> String:
 	var status := ""
-	if _reload_left > 0.0:
+	if _jam.jammed:
+		var bar := int(clampf(_jam.clear_progress / gun.jam_clear_time, 0.0, 1.0) * 10.0)
+		status = "   JAMMED - hold R to clear [%s%s]" % ["#".repeat(bar), "-".repeat(10 - bar)]
+	elif _reload_left > 0.0:
 		status = "   RELOADING %.1fs" % _reload_left
 	elif _overheated:
 		status = "   OVERHEATED"
 	elif _local_ammo == 0:
 		status = "   EMPTY - press R"
-	return "%s   ammo %d/%d   heat %d%%%s   [LMB fire, RMB zoom, R reload]" % [
+	return "%s   ammo %d/%d   heat %d%%%s   [LMB fire, RMB zoom, R reload / clear jam]" % [
 		display_name.capitalize(), _local_ammo, gun.ammo_per_box, int(_local_heat * 100.0), status]
+
+
+## The gun is jammed, as the local gunner sees it.
+func local_jammed() -> bool:
+	return _jam.jammed
+
+
+func local_ammo() -> int:
+	return _local_ammo
 
 
 func muzzle_world_position() -> Vector3:
