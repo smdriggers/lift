@@ -1,0 +1,252 @@
+# Lift — Game Design Document
+
+Working title: **Lift**
+Version: 1.0 (2026-12-07). This document replaces `zeppelin-crew-concept.md` as the source of truth for design.
+Companion docs: `IMPLEMENTATION.md` (how we build it), `zeppelin-blender-brief.md` (art and modelling brief), `refs/` (reference images).
+
+**Status tags** used below:
+- **[Decided]**: agreed in design conversations. Change only by explicit decision.
+- **[Proposed]**: a default filled in while writing this document. Treat it as the plan until someone overrules it.
+- **[Open]**: not decided; needs a call before the feature is built.
+
+---
+
+## 1. Overview
+
+### 1.1 Pitch [Decided]
+A first-person crew simulation aboard a dieselpunk war zeppelin. You run between stations and work them with your own hands, while also managing the crew. It sits between UBOAT and Bomber Crew, and it's a step away from the studio's usual strategy and simulation games.
+
+### 1.2 Design pillars
+1. **The ship is the character.** One big, readable machine. Every system is visible, physical and reachable on foot.
+2. **Hands on the controls.** Every station is something you operate in first person: wheels, levers, telegraphs, guns. No abstract menus for ship control.
+3. **Distance is a cost.** The ship is full scale, so walking from the bridge to the tail takes time. Where you stand, and where your crew stands, matters.
+4. **Coordination under pressure.** Systems pull on each other. Bombing changes buoyancy, damage changes lift, and engines need people. The fun comes from keeping everything balanced while under fire.
+5. **Sky as spectacle.** Huge aerial vistas, floating islands and a fog floor below.
+
+### 1.3 Platform and players
+- First person, 3D. **[Decided]**
+- Single player with AI crew, and online co-op mixing human players and AI crew. **[Decided]**
+- PC first. **[Proposed]**
+- Up to 4 human players per ship, with AI crew filling the remaining stations. **[Proposed]**
+
+---
+
+## 2. Setting [Decided]
+
+- A fantastical dieselpunk world, not historical WWI.
+- Floating island nations are at war. Zeppelins cross open sky between islands the way warships crossed the Channel in the 1800s and 1900s.
+- The look is driven by big aerial skyscapes.
+- **The fog floor:** an opaque layer of fog below the islands. Nobody can see through it. A ship that sinks into it has a limited time to climb back out (see 6.5).
+
+---
+
+## 3. Core loop
+
+**[Decided]** in outline, **[Proposed]** in the details.
+
+1. **Briefing:** choose the next story mission or an optional sortie.
+2. **Prepare:** spend resources on upgrades, set the loadout (ordnance, ammunition, fuel, ballast) and assign crew to stations.
+3. **Sortie:** fly, navigate, fight aircraft (and later airships), carry out bombing runs, and manage buoyancy and damage.
+4. **Return:** debrief, collect rewards and repair.
+5. Repeat until the campaign ends.
+
+---
+
+## 4. Player and crew
+
+### 4.1 The player [Decided]
+- First person. You move on foot through the ship's walkways, ladders and rooms.
+- You can take over **any** station directly.
+- You can't climb girders. Movement is limited to walkways, ladders and floors.
+
+### 4.2 Solo play [Decided]
+- The rest of the crew is AI.
+- You are effectively the captain.
+
+### 4.3 Co-op [Decided]
+- Human players and AI crew can be mixed.
+- There is **no designated captain**. Everyone can use every station, and players work out who does what between themselves, as in Barotrauma.
+- Any player can give orders to the AI crew. **[Proposed]**
+
+### 4.4 AI crew [Decided]
+- Orders are issued through the ship's **internal comm system**.
+- An AI crew member goes to the station you assign and keeps doing that station's job until you move them.
+- **[Proposed]** Orders can be given from the bridge's main comms panel and from any speaking-tube point on the ship. Each order is a station assignment ("Jensen → Engine Gondola 2 Port"). A few task orders cover the cases a station doesn't: "patch gas cells in section X", "resupply turret Y".
+- **[Proposed]** AI crew walk the ship like players do, so a reassignment takes real travel time.
+- **[Proposed]** At turrets, AI gunners have a skill level that sets how well they lead targets. They are noticeably worse than a good human gunner.
+
+### 4.5 Crew members and death
+- **[Proposed]** A named crew roster that carries across the campaign.
+- **[Proposed]** Crew can be wounded. A wounded crew member leaves their station and has to be treated or rest.
+- **[Decided]** AI crew (bots) can die. A dead bot is gone for good and has to be replaced from the roster.
+- **[Decided]** Players don't die permanently. A downed or killed player respawns on the central keel, amidships. The respawn delay is a tunable. **[Proposed]**
+
+---
+
+## 5. The ship
+
+### 5.1 Scale and frame [Decided]
+- Based on the layout of the USS Shenandoah: **680 ft (207 m) long and 79 ft (24 m) in diameter**, at full scale.
+- A rigid frame of triangular lattice girders holds about 20 gas cells in netting.
+- **Keel corridor:** a one-plank-wide gangway along the bottom of the hull, the full length of the ship. It's the main route through the ship. Along it are fuel tanks, oil, water ballast bags, food lockers, berths, crew quarters and speaking tubes.
+- Walking the whole keel at a jog (6.6 ft/s) takes about 103 seconds. That's intentional.
+
+### 5.2 Spaces and stations
+
+| Space | Location | Stations / contents | Status |
+|---|---|---|---|
+| **Control car: bridge** | Front gondola, forward room | Helm (rudder) wheel, elevator (altitude) wheel, gas-venting control, ballast release, engine telegraphs, compass, speaking tubes | Decided (ballast release here: Proposed) |
+| **Control car: nav & comms** | Front gondola, separate room aft of the bridge | Chart tables, radio operator's desk and set, gauge panel, pigeon crate | Decided |
+| **Chin turret** | Pokes out of the keel forward of and above the control gondola | 1 turret gun | Decided |
+| **Keel corridor** | Full length, bottom of hull | Main walkway, tanks, ballast bags, berths, quarters | Decided |
+| **Magazine & bomb bay** | Amidships, a room in the keel inside the envelope (not a gondola) | Bomb racks, bomb-bay doors in the hull underside, ammo stores | Decided |
+| **Engine gondolas ×4** | Two per side, staggered so none sits in another's prop wash | Two engines each driving one propeller through a shared gearbox; per-engine clutch, throttle and tachometer; telegraph repeater with reply handle; 1 aft turret | Decided |
+| **Top turret** | Top of the envelope | 1 turret gun; reached by a tall ladder up from the keel | Decided |
+| **Nose turret** | Nose of the envelope | 1 turret gun; reached by catwalks inside the hull | Decided |
+| **Tail turret** | Rear of the envelope | 1 turret gun; reached by catwalks inside the hull | Decided |
+| **Gas cells ×~20** | Above the keel | Patchable fabric, a vent valve on top of each cell | Decided |
+
+There are no dedicated gun gondolas. **[Decided]** (deprecated)
+
+**Gun count:** 8 turret guns (chin, top, nose, tail, and one on each of the 4 engine gondolas).
+
+### 5.3 Traversal [Decided]
+- Internal catwalks run the length of the ship. External catwalks lead out to the engine gondolas.
+- A ladder or shaft connects the control car to the keel.
+- A tall ladder leads from the keel to the top turret.
+
+### 5.4 Mood along the ship [Decided]
+Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in in the middle (comms: leather seats, canvas bunk, overhead pipes). Raw and industrial at the engines. See `zeppelin-blender-brief.md`.
+
+---
+
+## 6. Flight and buoyancy
+
+### 6.1 Steering and speed [Proposed, except where marked]
+- **Helm wheel** (bridge) controls the rudder, which sets the turn rate. A full-scale ship turns slowly and turns are planned ahead.
+- **Elevator wheel** (bridge, side-facing) pitches the ship. With forward speed, pitch adds or removes dynamic lift, so you can climb or dive without changing buoyancy.
+- **Engine telegraphs [Decided]:** the bridge sets an order for each gondola (Stop, Slow, Half, Full, Flank, and Astern). The order shows on the gondola's repeater. The gondola crew acknowledges it with the reply handle and sets the throttles. **An engine only follows an order if someone is crewing it.** This is the central link between the bridge and the engine crews.
+- Top speed is about 60 mph (27 m/s) at full power on all four gondolas. That's the Shenandoah's normal speed, and it's a starting tunable.
+
+### 6.2 Buoyancy [Decided]
+- Losing gas makes the ship sink.
+- Ballast is finite. Dropping it is how you climb back to neutral.
+- Dropping bombs sheds weight. Someone has to release gas at the right time to stay near neutral buoyancy. **The bomb bay and the bridge have to coordinate.**
+
+### 6.3 Buoyancy model [Proposed]
+- **Net lift** = (sum of gas lift across all cells) − (total mass). Total mass covers structure, fuel, oil, ballast, ordnance, ammo and crew.
+- Net lift drives vertical acceleration, with strong vertical drag so changes feel heavy and slow.
+- **Dynamic lift** from the elevator and forward speed is added on top.
+- **Venting** (bridge control) opens the cell valves and reduces lift. It's quick to do and permanent for the sortie.
+- **Ballast release** (bridge toggles, one per ballast bag) drops water. It increases net lift and is limited.
+- **Fuel burn** slowly lightens the ship over a sortie.
+- **Pressure height:** above a set altitude the cells vent automatically. This creates a soft ceiling and makes climbing cost gas.
+- The bridge shows an altimeter, a variometer (rate of climb) and a trim/lift gauge so the state can be read at a glance.
+
+### 6.4 Gas cell damage [Decided]
+- Gas cells take damage as holes. Patching works like boarding up holes in Sea of Thieves.
+- **[Proposed]** Each hole leaks at a rate set by its size. A patch stops the leak but doesn't restore lost gas. Gas can only be refilled between missions.
+
+### 6.5 Fog floor [Decided in concept; details Proposed]
+- Below the islands is a fog layer you can't see through.
+- When the ship's lowest point enters the fog, a **countdown** starts (about 60 s, tunable). Climb out before it ends.
+- **[Proposed]** If the countdown runs out, the ship is lost and the mission fails. Inside the fog visibility is near zero, instruments are what you fly by, and the ambience turns threatening.
+- What happens after a loss (restart the mission, or campaign consequences) is **[Open]**.
+
+---
+
+## 7. Combat
+
+### 7.1 Milestone focus [Decided]
+1. **First: zeppelin vs. aircraft.** A point-and-shoot, physics-based shooter.
+2. **Later:** larger guns for zeppelin vs. zeppelin.
+3. Bombing runs (7.5).
+
+### 7.2 Gunnery [Decided]
+- Bullets are simulated physical projectiles, not hitscan.
+- Players have to **lead** moving targets and allow for **bullet drop**.
+
+**[Decided] details:**
+- Projectiles **inherit the ship's velocity**. Shooting from a moving zeppelin feels different depending on which way the gun faces.
+- Muzzle velocity is tuned for gameplay rather than realism, starting around 450–600 m/s. At that speed both lead and drop matter at typical ranges (100–800 m). Example: at 500 m/s and 600 m range, flight time is about 1.2 s and drop is about 7 m.
+- Light air drag, so bullets slow and drop more at range.
+- Tracers every N rounds, so players can correct their aim by eye.
+- **No lead indicator by default.** An optional assist reticle is offered as an accessibility setting.
+- **Ammunition [Proposed]:** each turret has a ready box. Reloading a belt takes time. Ready boxes are resupplied from the magazine by hand (a crew task). Firing too long overheats the barrel.
+
+### 7.3 Turret gun [Decided]
+One invented design:
+- **Look:** taken from the MG42 and the DP: a perforated barrel jacket, a flared cone muzzle, stamped steel with some wood.
+- **Size and handling:** taken from the Browning M2: large and heavy, spade grips, a pintle or ring mount, belt-fed from an ammo box.
+- **[Proposed]** Each mount has limited traverse and elevation arcs, set by where it sits on the ship. Together the 8 guns cover all directions, but no single gun does.
+
+### 7.4 Enemy aircraft [Proposed]
+- **Fighters:** fast and agile. They make strafing runs aimed at gas cells, gondolas and turret crews, then break off and line up again.
+- **Bombers/torpedo planes** (later): slower and tougher. They make level runs over the ship.
+- **Plane damage:** hit points plus a few component hits (engine on fire and smoking, pilot hit). Kills should read clearly: smoke trail, a spinning fall, debris.
+- **Attack-run structure:** approach, commit, strafe, break. Every attack has a predictable window when a gunner can punish it, so good leading pays off.
+- Enemies arrive in waves set by the mission script.
+
+### 7.5 Bombing [Decided in outline]
+- The bomb bay is a room in the keel. Its doors open in the hull underside to drop ordnance.
+- The detailed layout will come from the user's rough sketches when the bombing milestone starts. **[Open]**
+- Dropping bombs lightens the ship (6.2).
+- **[Proposed]**
+  - A bombsight station in the bomb-bay floor: the bomb aimer guides the ship over the target by calling corrections to the bridge.
+  - Bombs are loaded onto the racks from the magazine before or during a sortie.
+  - A release can be a single bomb or a stick.
+
+### 7.6 Airship vs. airship [Open, later milestone]
+Larger guns and enemy airships with their own crews and gas cells. To be designed after the anti-aircraft milestone.
+
+---
+
+## 8. Damage and repair [Proposed]
+
+| System | Damage effect | Repair |
+|---|---|---|
+| Gas cells | Holes leak lift | Patch in place |
+| Engines | Lose power; can catch fire | Repair kit at the engine; extinguisher for fire |
+| Turrets | Jam or get disabled | Clear the jam / repair at the mount |
+| Control surfaces | Rudder or elevator loses authority | Repair from internal catwalks |
+| Crew | Wounded | Treated at the crew quarters / medical locker |
+
+Damage is located: a hit damages the part it struck.
+
+---
+
+## 9. Campaign and progression [Decided]
+
+- A campaign, to keep scope limited.
+- A mostly linear main story, plus optional sorties to choose from.
+- **Upgrades between missions:** guns, engines, armor, gas capacity, bomb bay, and more.
+- **[Proposed]** One currency or resource earned from missions and spent on upgrades and repairs. The upgrade tree is **[Open]**.
+
+---
+
+## 10. Art and audio
+
+### 10.1 Art direction [Decided]
+- Exposed structure and machinery everywhere, functional and visible. Lattice girders are the main motif.
+- Materials: cool grey metal and aluminum against warm brass, copper, leather and wood.
+- Sparse, hard lighting with deep shadows inside the hull.
+- All gondolas feel cramped.
+- Rain on the control car glass (a dedicated shader; the glass is separate meshes).
+- Full brief: `zeppelin-blender-brief.md`. References: `refs/`.
+
+### 10.2 Audio [Proposed]
+- Engines are the heartbeat of the ship. Their sound tells you engine state from a distance.
+- Creaking girders and wind through the hull.
+- Muffled gunfire carried through the frame.
+- Internal comms with a speaking-tube filter on the voices.
+
+---
+
+## 11. Open questions
+- Number of human players per ship (4 proposed).
+- What follows a ship loss (restart the mission, or campaign consequences).
+- Detailed magazine and bomb bay layout (sketches to come).
+- Upgrade tree contents.
+- Enemy roster beyond fighters.
+- Airship vs. airship design (heavy guns, enemy crews).
+- Story, factions and setting names.

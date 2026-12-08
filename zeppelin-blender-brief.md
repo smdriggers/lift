@@ -1,7 +1,7 @@
-# Zeppelin Crew Game: Blender Build Brief
+# Lift: Blender Build Brief
 
 For: a Claude session driving Blender through Blender MCP.
-Source: design conversations on 2026-12-07. See also `zeppelin-crew-concept.md` and the Project Tracker entry.
+Source: design conversations on 2026-12-07. See also `DESIGN.md` (game design) and `IMPLEMENTATION.md` §5 (pipeline conventions: naming, marker empties, export paths).
 
 ## The game, in one paragraph
 A first-person, dieselpunk airship crew sim. Players walk around inside a war zeppelin, run between stations and fight aircraft and other airships over a world of floating islands. Everything below is for a walkable first-person interior. It will be imported into Godot 4.
@@ -20,7 +20,7 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 - **Keel corridor:** a gangway along the bottom of the hull for the full length. This is the main route. Gas cells sit above it.
 - **Along the keel:** fuel tanks, oil, water ballast bags, food lockers, sleeping berths, crew quarters and a speaking tube.
 - **Gas cell valves** on top of the cells, used for venting.
-- Gondolas hang below: the control car at the front and four engine gondolas. They connect to the keel by ladders or shafts and by external catwalks.
+- Gondolas hang below: the control car at the front and four engine gondolas (two on each side). There are no dedicated gun gondolas. They connect to the keel by ladders or shafts and by external catwalks.
 - Players cannot climb girders. They stay on walkways, ladders and room floors.
 - For reference: at a jogging pace of 6.6 ft/s, walking the full keel takes about 103 seconds. The long distance is intentional.
 
@@ -36,7 +36,7 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 
 ### 1. Control car (bridge + navigation + comms) — front gondola
 - A glazed nose with wraparound windows and glazed ceiling panels. This is the main view out and where the window-rain shader will be applied, so the glass must be separate meshes with their own material.
-- The navigating room is forward, and radio/comms is in the rear of the same car.
+- Two rooms in one gondola: the bridge (helm and navigating) forward, and a separate nav/comms room aft of it.
 - A ladder or shaft in the room leads up to the keel.
 - **Fixtures:** a helm wheel, a separate side-facing elevator wheel for altitude, the gas-venting control (lever or similar), speaking tubes with horn mouthpieces, engine telegraph dials, a compass, fold-down chart tables, a radio operator's desk with a radio set and headphones, and curtained side windows.
 - **Comms area details:** brown leather seats on tubular steel frames, a canvas bunk slung overhead on rope lacing, exposed pipes, valves and cylindrical tanks overhead, a gauge panel, riveted floor plates with access hatches, and a carrier-pigeon crate.
@@ -54,16 +54,18 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 - Engine telegraph dials overhead, with a reply handle for acknowledging orders. Also hand levers (a throttle for each engine), a tachometer for each engine, small fuel/oil canisters, a plain metal seat, and brass and copper fittings.
 - **Aft gun position:** one turret gun mount at the aft end of every engine gondola, covering the belly of the ship.
 - **Size:** cramped. Gauge it from the engine-room reference photo.
-- The positions are staggered along the hull so that no gondola sits in another's prop wash.
+- Four in total, two on each side of the hull. The positions are staggered along the hull so that no gondola sits in another's prop wash.
 - Reached by external catwalks.
 
 ### 4. Magazine and bomb bay — amidships
-- Layout is still to be designed. Block it out as a simple room on the keel for now.
+- A room in the keel corridor, inside the envelope (not a gondola). Its floor/belly opens to drop ordnance.
+- Detailed layout is still to be designed. Block it out as a simple keel room with bomb-bay doors in the hull underside for now.
 
 ### 5. Turrets
 - **On the envelope:** turrets on the top, at the nose and at the rear of the envelope. Each is reached by catwalks inside the hull. The top turret is reached by a tall ladder up from the keel.
 - **Engine gondolas:** one gun at the aft of each (see above).
-- **Possible:** one turret forward of and above the bridge. Not confirmed.
+- Dedicated gun gondolas are deprecated.
+- **Chin turret:** one turret forward of and above the bridge, poking down out of the keel just above the control gondola.
 
 ### 6. Turret gun (one invented design)
 - Its look comes from the MG42 and the DP machine gun: a perforated barrel jacket, a flared cone muzzle, and stamped steel with some wood.
@@ -77,8 +79,7 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 5. Everything else.
 
 ## Not decided yet
-- The magazine/bomb bay layout.
-- Whether to add the turret forward of and above the bridge.
+- The detailed magazine/bomb bay layout.
 
 ## Reference images
 See the `refs` folder in this repo.

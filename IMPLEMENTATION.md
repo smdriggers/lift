@@ -1,0 +1,243 @@
+# Lift — Implementation Plan
+
+Version: 1.0 (2026-12-07). How we build what `DESIGN.md` describes. When the two disagree, `DESIGN.md` wins on *what* to build and this document wins on *how*.
+
+Status tags are the same as in `DESIGN.md`: **[Decided]**, **[Proposed]**, **[Open]**.
+
+---
+
+## 1. Tech stack
+
+| Area | Choice | Status |
+|---|---|---|
+| Engine | Godot **4.7.2-stable** (the version installed on the dev machine) | Decided |
+| Language | GDScript, with static typing everywhere | Proposed |
+| Physics | Jolt (Godot's built-in Jolt integration) | Proposed |
+| Networking | Godot high-level multiplayer (`MultiplayerAPI`, ENet), networked from day one; Steam transport later via GodotSteam | Decided (Steam later: Proposed) |
+| Art tool | Blender, driven through Blender MCP with scripted / Geometry Nodes builds | Decided |
+| Asset format | glTF 2.0 (`.glb`) from Blender into Godot | Decided |
+| Tests | gdUnit4 for unit tests of pure logic | Proposed |
+| Version control | Git, GitHub `smdriggers/lift`, branch `main` | Decided |
+
+Pinned Godot version: **4.7.2-stable** **[Decided]**. Local install: `C:/Users/smdri/Downloads/Godot_v4.7.2-stable_win64.exe/`. Use `Godot_v4.7.2-stable_win64_console.exe` for headless and CLI runs. Upgrade only by explicit decision.
+
+---
+
+## 2. Repository layout [Proposed]
+
+```
+lift/
+├── CLAUDE.md               # Instructions for Claude sessions
+├── DESIGN.md               # Game design (source of truth for what)
+├── IMPLEMENTATION.md       # This file (source of truth for how)
+├── zeppelin-blender-brief.md
+├── zeppelin-crew-concept.md   # Superseded by DESIGN.md; kept for history
+├── refs/                   # Reference images
+├── blender/
+│   ├── scripts/            # Python build scripts run through Blender MCP
+│   └── *.blend             # Source scenes (see "Large files" below)
+└── game/                   # The Godot project (project.godot lives here)
+    ├── assets/
+    │   ├── models/         # Exported .glb from blender/
+    │   ├── materials/
+    │   ├── shaders/        # e.g. window_rain.gdshader
+    │   └── audio/
+    ├── scenes/
+    │   ├── ship/           # Ship root, spaces, stations
+    │   ├── player/
+    │   ├── crew/
+    │   ├── enemies/
+    │   ├── world/          # Sky, islands, fog floor
+    │   └── ui/
+    ├── scripts/
+    │   ├── sim/            # Pure logic: buoyancy, ballistics, no Node deps
+    │   ├── ship/
+    │   ├── stations/
+    │   ├── net/
+    │   ├── ai/
+    │   └── autoload/
+    └── tests/              # gdUnit4 tests
+```
+
+**Large files:** `.blend` files and big textures should go in Git LFS once they appear. Set up `.gitattributes` for LFS before committing the first `.blend`.
+
+---
+
+## 3. Core architecture
+
+### 3.1 The ship-fixed reference frame [Decided: validate in M0]
+**The problem:** players walk around inside a 207 m ship that moves at up to 27 m/s, turns and pitches. Moving-platform character controllers jitter and fight the physics engine at that speed and scale. The world is also large, and 32-bit float precision degrades far from the origin.
+
+**The approach:** the ship never moves.
+- The ship's interior (colliders, stations, players, AI crew) sits at the scene origin with an identity transform. Everything inside the ship is simulated in **ship space**, which is static. That gives stable character physics and simple networking.
+- The ship's real pose in the world (position, yaw, pitch, roll) is a value held by the `ShipMotion` simulation.
+- The **outside world** (sky, islands, fog floor, enemies, projectiles) sits under a `World` node. Each frame that node is given the **inverse** of the ship's pose, so the world moves around the ship. This is also a floating origin for free.
+- Gameplay logic for things outside the ship (ballistics, enemy AI) runs in **world space** and is converted at the boundary. Helpers live in `ShipFrame` (`world_to_ship`, `ship_to_world`, and the same for directions and velocities).
+- Pitch and roll: the interior is static, so gravity inside the ship stays straight "down" in ship space. Ship pitch and roll appear visually as the world tilting outside. If that feels wrong, gravity for players can be tilted slightly to follow the ship's real attitude. **[Open]**: decide during the M0 spike.
+
+**The M0 spike must confirm:** stable walking and ladders while the ship flies and turns; that firing from a turret looks right; and that it reads well over the network.
+
+**Fallback** if the spike fails: the ship is an `AnimatableBody3D` moved in `_physics_process`, players are `CharacterBody3D` using platform velocity, and the world uses periodic origin shifting.
+
+### 3.2 Simulation split
+Keep simulation logic in plain classes (`RefCounted` / static functions in `scripts/sim/`) with no scene-tree dependencies. Nodes are thin adapters around them. This makes the systems testable with gdUnit4 and keeps them deterministic for networking.
+
+| Sim class | Responsibility |
+|---|---|
+| `BuoyancySim` | Gas per cell, leaks, venting, ballast, mass budget, net lift → vertical force |
+| `ShipMotion` | Integrates the ship's world pose from engine thrust, rudder, elevator and buoyancy |
+| `Ballistics` | Projectile integration (gravity plus drag), swept hit tests |
+| `EngineSim` | Per-engine throttle, clutch, RPM, damage → thrust per gondola |
+| `DamageModel` | Hit location → component damage, leaks, fires |
+
+### 3.3 Autoloads [Proposed]
+- `Net`: session hosting and joining, peer list, authority helpers.
+- `GameState`: campaign progress, crew roster, upgrades, save and load.
+- `Events`: a global signal bus for cross-system events (`gas_cell_holed`, `engine_order_changed`, `enemy_killed`, …).
+- `Settings`: player options, including the lead-assist reticle toggle.
+
+---
+
+## 4. Systems
+
+### 4.1 Player controller
+- A `CharacterBody3D` in ship space. Movement covers walking and running.
+- Ladders are `Area3D` volumes that switch the player to climbing mode.
+- **No girder climbing:** walkable collision exists only on walkways, ladders and floors. Girders get collision, but are never walkable surfaces (keep them steep or flagged non-walkable).
+- An interaction ray picks out `Interactable` nodes.
+
+### 4.2 Stations
+- A `Station` base scene/class extends `Interactable`.
+  - It holds an `occupant` (a player or an AI crew member, or nobody).
+  - `enter(occupant)` / `exit()` handle the station's camera and input handover.
+  - `handle_input(action)` is called for a player occupant; `ai_tick(delta)` is called for an AI occupant.
+- Station types: `HelmStation`, `ElevatorStation`, `VentStation`, `BallastStation`, `TelegraphStation`, `EngineStation`, `TurretStation`, `BombAimStation`, `BombRackStation`, `NavStation`, `RadioStation`, `CommsPanel`.
+- Each physical control (wheel, lever, telegraph handle) animates from the networked station state, so everyone sees the same thing.
+- Station positions come from **marker empties** in the Blender export (see 5.3).
+
+### 4.3 Ballistics [Decided]
+- Projectiles are **not** rigid bodies. Each is a lightweight data record (position, velocity, owner, type) held in a `ProjectileManager` that steps them every physics tick:
+  - `v += (gravity + drag(v)) * dt`; `p_next = p + v * dt`.
+  - A swept ray from `p` to `p_next` (`PhysicsDirectSpaceState3D.intersect_ray`) handles hits, so fast rounds never tunnel through targets.
+- Spawn velocity = muzzle velocity along the barrel + **the ship's world velocity at the muzzle**.
+- Rendering: one `MultiMeshInstance3D` for tracers and bullets. Impact effects are pooled.
+- Tunables live in a `GunData` resource (`muzzle_velocity`, `drag_coefficient`, `rate_of_fire`, `dispersion`, `tracer_interval`, `heat_per_shot`, `ammo_per_box`).
+- Unit tests check that the trajectory matches the analytic solution when drag is zero.
+
+### 4.4 Buoyancy and ship motion [Proposed]
+- `BuoyancySim` state:
+  - **Per cell:** `gas_volume`, `max_volume`, `holes[]`.
+  - **Global:** `ballast_bags[]`, `fuel_mass`, `ordnance_mass`, `ammo_mass`, `crew_mass`, `structure_mass`.
+- Each tick it computes leaks, auto-venting above pressure height, and `net_lift = Σ gas_volume * lift_per_m3(altitude) − total_mass * g`.
+- `ShipMotion` adds dynamic lift (elevator angle × airspeed²), thrust from `EngineSim`, and drag. Vertical drag is strong, so altitude changes feel slow and heavy.
+- All constants live in a `ShipData` resource, so balancing happens in the inspector.
+
+### 4.5 Engines and telegraphs [Decided]
+- The bridge `TelegraphStation` writes `ordered_setting[gondola]`.
+- The gondola's `EngineStation` shows the order, and its occupant acknowledges it with the reply handle and sets each engine's throttle and clutch.
+- **An unmanned gondola holds its last throttle setting** and doesn't respond to new orders. This rule is from the design, so the sim has to enforce it.
+
+### 4.6 AI crew [Proposed]
+- A `NavigationRegion3D` baked over the walkable surfaces in ship space. Ladders are `NavigationLink3D`s. The ship never moves in ship space, so the navmesh is baked once.
+- An AI crew member is a `CharacterBody3D` with a small state machine: `Idle → MovingToStation → Operating`, plus `MovingToTask → Performing` for patching and resupply runs.
+- **Orders:** `CrewOrders.assign(crew_id, station_id | task)`, sent over the network, with authority on the host.
+- **AI gunner:** solves the intercept (lead plus drop) analytically, then adds error scaled by skill.
+- **AI at the engines:** follows telegraph orders after a short reaction delay.
+
+### 4.7 Enemy aircraft [Proposed]
+- An enemy plane is a `Node3D` in world space, moved by a simple arcade flight model (speed, turn rate, climb rate), not a full aerodynamic sim.
+- **Behaviour state machine:** `Approach → Commit → Strafe → BreakOff → Reposition`. During a strafe it fires its own `Ballistics` projectiles at a target point on the ship.
+- **Damage:** hit points plus components (engine on fire → smoke trail; pilot hit → uncontrolled fall).
+- **Spawning:** a `WaveDirector` driven by mission data resources.
+
+### 4.8 Bomb bay [Proposed]
+- Each bomb is a rigid body once it's dropped (few are in the air at once, and they don't need swept hits).
+- Racks hold bombs. Release removes their mass from `BuoyancySim` straight away.
+- The bomb-bay doors are an animated part of the hull with collision updated to match.
+
+### 4.9 Damage
+- Hits are resolved against `Hitbox` areas tagged with a component id: a gas cell, an engine, a turret, a control surface or a crew member.
+- `DamageModel` turns a hit into a state change, such as adding a hole to a cell or reducing an engine's health, and raises an `Events` signal.
+- Patching and repair are `Interactable`s that appear at each damage site.
+- **Death [Decided]:** an AI crew member who dies is removed from the roster for good. A player who dies respawns at the `SPAWN_keel_central` marker amidships after a tunable delay.
+
+### 4.10 World [Proposed]
+- **Sky:** a procedural sky plus volumetric clouds. Choose between Godot volumetric fog and a cloud shader during M1.
+- **Islands:** imported meshes placed in world space. For distant islands, swap in impostors or reduced LODs.
+- **Fog floor:** an altitude plane drawn with a fog volume and shader. `FogFloor` checks the ship's lowest point against the plane and drives the countdown.
+- **Window rain:** a `window_rain.gdshader` applied to the glass meshes in the control car.
+
+---
+
+## 5. Art pipeline (Blender → Godot)
+
+### 5.1 Rules [Decided]
+Taken from `zeppelin-blender-brief.md`:
+- Build with reusable Python scripts or Geometry Nodes. Avoid one-off manual edits.
+- Make modular kits (girders, walkways, bays) that repeat along the hull.
+- Grey-box at the correct scale first, then add detail.
+- Work in meters (1 ft = 0.3048 m).
+- Check your work with viewport screenshots as you go.
+- Export to glTF.
+
+### 5.2 Conventions [Proposed]
+- **Scripts:** in `blender/scripts/`, one per asset, named `build_<asset>.py`. Each is idempotent: it clears its own collection and rebuilds it from parameters at the top of the file.
+- **Exports:** to `game/assets/models/<asset>.glb`.
+- **Axes:** in Blender, ship forward = +Y, up = +Z. The glTF exporter (+Y up) maps Blender +Y to −Z, which is Godot's forward.
+- **Godot import suffixes:** `-col` (mesh plus trimesh collision), `-colonly` (collision only), `-convcolonly` (convex collision only), `-navmesh` where needed.
+- **Glass:** glass meshes are separate objects named `*_glass` with a material named `M_Glass`, so the rain shader can be swapped in on import.
+- **Marker empties:** empties named `STATION_<type>_<id>`, `LADDER_<id>`, `SPAWN_<id>` and `HITBOX_<component>_<id>`. A Godot import script (`EditorScenePostImport`) turns these into station, ladder, spawn and hitbox nodes.
+- **Shading:** materials are simple PBR, with color on the Principled BSDF inputs. The final look is done in Godot.
+
+### 5.3 Build order [Decided]
+1. Control car interior: the bridge forward and nav/comms aft, with the glass as separate meshes. Include the chin turret mount above it.
+2. The girder and walkway module kit.
+3. The keel corridor bay module.
+4. An engine gondola.
+5. Everything else: hull envelope, bomb bay, top, nose and tail turrets, gas cells.
+
+---
+
+## 6. Networking [Decided]
+
+- **Topology:** listen server. One player hosts and is the authority.
+- **Host-authoritative:** ship motion, buoyancy, engines, damage, AI crew, enemies, and the hit results of every projectile.
+- **Client-predicted:** the local player's own movement, reconciled against the host's state.
+- **Stations:** a client sends station inputs (wheel deltas, lever positions, fire button). The host applies them and replicates the station state.
+- **Projectiles:** the host simulates hits. Fire events are replicated with a seed and the muzzle state, so clients spawn identical **cosmetic** tracers locally instead of replicating every bullet.
+- **Ship pose:** replicated at a fixed rate and interpolated. Because of the ship-fixed frame (3.1), this only moves the world around clients; it never moves their characters.
+- Use `MultiplayerSynchronizer` for low-rate state, and RPCs for events.
+- **Build networked from M0.** Solo play is a host with no other peers. There is never a separate single-player code path.
+
+---
+
+## 7. Milestones
+
+| # | Name | Goal / exit criteria |
+|---|---|---|
+| **M0** | Foundations | Godot project in `game/`, version pinned. Ship-fixed frame spike: walk around a grey-box keel and control car while the ship flies and turns through a test sky. Two peers on LAN walking together. gdUnit4 running. |
+| **M1** | Anti-aircraft slice | Control car blockout with helm and telegraphs; one turret with physics ballistics (lead + drop, ship velocity inherited); fighters doing strafe runs; plane damage and kills; tracers; a basic HUD. **Is shooting planes fun?** |
+| **M2** | Buoyancy & damage | `BuoyancySim` + `ShipMotion` fully wired. Venting, ballast and gauges. Gas cell holes and patching. Fog floor countdown and ship loss. |
+| **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. |
+| **M4** | AI crew | Navmesh, crew orders over comms, AI at the engines, AI gunners, patching and resupply tasks. Solo play is viable. |
+| **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. |
+| **M6** | Campaign shell | Mission data, briefing, debrief, upgrades, save and load, crew roster. |
+| **M7** | Art pass | Final modelling and materials for the control car, engine gondolas and keel. Lighting, rain shader, audio. |
+| **M8** | Airship combat | Heavy guns and enemy airships (design first). |
+
+Get each milestone playable before starting the next. Work out the remaining M0 tasks with the user before starting. **[Open]**
+
+---
+
+## 8. Coding conventions [Proposed]
+
+- **Typing:** typed GDScript everywhere (`var speed: float`, `func f(x: int) -> void`). Enable "untyped declaration" warnings as errors.
+- **Naming:**
+  - `snake_case` for files, functions and variables.
+  - `PascalCase` for `class_name` and nodes.
+  - `UPPER_SNAKE` for constants.
+- **Tunables:** gameplay numbers go in `Resource` data files (`GunData`, `ShipData`, `EnemyData`, `MissionData`), never as magic numbers in code.
+- **Pure sim:** code in `scripts/sim/` has no Node dependencies and must have unit tests.
+- **Signals over polling:** use signals for events across systems. Use the `Events` autoload only for events that really are global.
+- **Units:** meters, kilograms, seconds and radians internally. Convert to feet or knots only in UI if needed.
+- **Commits:** small and focused. The message says *why*.

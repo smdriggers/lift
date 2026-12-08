@@ -1,0 +1,63 @@
+# CLAUDE.md — Lift
+
+**Lift** is a first-person co-op crew sim aboard a full-scale dieselpunk war zeppelin, built in **Godot 4.7.2-stable** (installed at `C:/Users/smdri/Downloads/Godot_v4.7.2-stable_win64.exe/`; use the `_console.exe` there for CLI runs). Art is built in **Blender** through Blender MCP.
+
+## Read first
+- `DESIGN.md`: what the game is. It's the source of truth for design.
+- `IMPLEMENTATION.md`: architecture, systems, pipeline, milestones and conventions. It's the source of truth for how we build.
+- `zeppelin-blender-brief.md`: modelling brief for every space on the ship. Read it before any Blender work.
+- `refs/`: reference images (Shenandoah cutaway, bridge, comms, engine gondola, keel catwalk, guns, rain on glass).
+- `zeppelin-crew-concept.md` is the original brainstorm and is superseded. Don't take decisions from it.
+
+## Status tags
+Docs mark items **[Decided]**, **[Proposed]** or **[Open]**.
+- Never change a [Decided] item without the user saying so.
+- [Proposed] items are the working plan. Tell the user if you deviate from one.
+- Ask before building anything that depends on an [Open] item.
+- When the user makes a decision, update the relevant doc in the same change.
+
+## Key decisions (summary)
+- **Scale:** full Shenandoah scale: 207 m long, 24 m in diameter. You can't climb girders; movement is on walkways, ladders and floors only.
+- **Control car:** front gondola. The bridge is forward, with nav/comms in a separate room aft of it in the same gondola.
+- **Chin turret:** pokes out of the keel forward of and above the control car.
+- **Engine gondolas:** four, two per side, each with an aft gun.
+- **Gun gondolas:** none. Dedicated gun gondolas are deprecated.
+- **Bomb bay:** a room in the keel (not a gondola). Its doors open in the hull underside.
+- **Combat:** the first milestone is anti-aircraft, using **physics ballistics**: simulated projectiles, leading, bullet drop, and ship velocity inherited by the bullets. Airship vs. airship comes later.
+- **Multiplayer:** solo play has AI crew and the player is effectively captain. In co-op, players and AI mix and there's no designated captain.
+- **Engine telegraphs:** an engine only follows the bridge's orders if someone is crewing its gondola.
+- **Death:** bots die permanently. Players respawn on the central keel, amidships.
+- **Architecture:** the **ship-fixed reference frame**, to be validated in M0. The ship interior stays at the origin and the world moves around it (`IMPLEMENTATION.md` §3.1).
+
+## Repo layout
+- `game/`: the Godot project.
+- `blender/scripts/`: Blender build scripts.
+- `refs/`: reference images.
+- Docs are at the root.
+
+Full layout: `IMPLEMENTATION.md` §2.
+
+## Code conventions
+- Typed GDScript throughout.
+- Naming: `snake_case` for files, functions and variables; `PascalCase` for classes and nodes.
+- Gameplay numbers go in `Resource` data files, never hardcoded.
+- Simulation logic (`game/scripts/sim/`) stays free of Node dependencies and has gdUnit4 tests.
+- Units are SI internally: meters, kilograms, seconds, radians.
+- Build everything networked. Solo play is a host with no peers. Never add a separate single-player path.
+
+## Blender work (via Blender MCP)
+- Start each session with `get_addon_status` and `get_scene_info`.
+- Build with idempotent Python scripts saved in `blender/scripts/build_<asset>.py`, or with Geometry Nodes. Avoid one-off manual edits. If you prototype code through `execute_blender_code`, save the final version to the repo.
+- Make modular kits, grey-box at the correct scale first, and work in meters.
+- Use `look` often to check your work visually.
+- Glass goes on separate `*_glass` meshes with material `M_Glass`, for the rain shader.
+- Add marker empties for gameplay points: `STATION_<type>_<id>`, `LADDER_<id>`, `SPAWN_<id>`, `HITBOX_<component>_<id>`.
+- Export glTF to `game/assets/models/`. Blender axes are forward = +Y, up = +Z.
+- In bpy scripts, look up shader nodes by type, not name. Put material colors on the shader node inputs.
+- Don't use `generate_3d`, `generate_image` or `generate_video` unless the user asks. They cost money or credits.
+
+## Workflow
+- Remote: `origin` = https://github.com/smdriggers/lift.git, branch `main`.
+- Commit and push only when the user asks.
+- Once `.blend` files or large textures appear, track them with Git LFS.
+- Keep the docs current. A design or architecture decision made in conversation belongs in `DESIGN.md` or `IMPLEMENTATION.md`.

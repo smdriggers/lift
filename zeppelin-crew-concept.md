@@ -1,6 +1,8 @@
-# Zeppelin Crew Game — Concept Notes (untitled)
+# Lift — Concept Notes
 
-Status: Early concept, from a brainstorm on 2026-12-07. No working title yet.
+> **Superseded by `DESIGN.md`.** Kept for history; do not take decisions from this file.
+
+Status: Early concept, from a brainstorm on 2026-12-07. Working title: **Lift**.
 
 ## Pitch
 A first-person crew simulation set aboard a dieselpunk war zeppelin. It's a change from the studio's usual strategy and simulation games. It sits somewhere between UBOAT and Bomber Crew: you work the stations yourself, and you also manage the crew.
@@ -12,7 +14,8 @@ A first-person crew simulation set aboard a dieselpunk war zeppelin. It's a chan
 - Below the islands is a fog floor you can't see through. If you sink into it, you have a limited time to climb back out.
 
 ## Combat
-- Zeppelin vs. aircraft and zeppelin vs. zeppelin.
+- **First milestone: zeppelin vs. aircraft.** A point-and-shoot, physics-based shooter. Projectiles are simulated, so players must lead moving targets and allow for bullet drop.
+- **Later:** larger guns for zeppelin vs. zeppelin combat.
 - Bombing runs.
 
 ## Player & Crew
@@ -23,12 +26,11 @@ A first-person crew simulation set aboard a dieselpunk war zeppelin. It's a chan
 - AI crew stay at the station you assign them and do that station's job until you move them.
 
 ## Stations
-- Gun turrets, including gun gondolas and a top observation post with a gun, reached by ladder.
-- Magazine and bomb bay (amidships).
+- Gun turrets: on the envelope (top post reached by ladder, nose, rear), a chin turret poking out of the keel forward of and above the control gondola, and one aft gun on each engine gondola. Dedicated gun gondolas are deprecated for now.
+- Magazine and bomb bay (amidships): a room in the keel, inside the envelope, that opens to drop ordnance. Not a gondola.
 - Gas bags: mainly patching, like boarding up holes in Sea of Thieves.
-- Four engine gondolas, reached by external catwalks.
-- Navigation & comms room (forward).
-- Bridge / operations and steering gondola at the very front. It holds the gas-release (venting) control.
+- Four engine gondolas, two on each side, reached by external catwalks.
+- Control car (front gondola): the bridge / operations and steering at the very front, with the gas-release (venting) control. Navigation & comms is a separate room aft of the bridge in the same gondola.
 
 ## Buoyancy System
 - Losing gas makes the ship sink.
@@ -39,7 +41,7 @@ A first-person crew simulation set aboard a dieselpunk war zeppelin. It's a chan
 - A small, fixed interior of rooms connected by walkways. You can't climb the girders.
 - Internal catwalks run the length of the ship, with external catwalks out to the engine and gun gondolas.
 - Ladder up to the top observation/gun post.
-- Magazine and bomb bay amidships, nav/comms forward, and the bridge at the nose.
+- Magazine and bomb bay amidships in the keel; the control car at the nose, with the bridge forward and nav/comms aft in the same gondola.
 
 ## Structure
 - A campaign, chosen to keep scope limited.
@@ -50,6 +52,5 @@ A first-person crew simulation set aboard a dieselpunk war zeppelin. It's a chan
 - Engine: Godot (4) is considered fine for first-person 3D and co-op networking at this scale.
 
 ## Open Questions
-- Working title.
-- Combat specifics against planes and enemy airships.
+- Combat specifics against enemy airships (after the anti-aircraft milestone).
 - Station and crew details beyond the above.
