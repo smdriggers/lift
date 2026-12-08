@@ -71,7 +71,7 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 ### 4.4 AI crew [Decided]
 - Orders are issued through the ship's **internal comm system**.
 - An AI crew member goes to the station you assign and keeps doing that station's job until you move them.
-- **[Proposed]** Until AI crew exist (M4), an engine gondola nobody is crewing is worked by a **stand-in** that answers telegraph orders by itself. A gondola a player is crewing answers only when that player moves the reply handle. Once AI crew arrive, the stand-ins go and uncrewed gondolas hold their throttle, as decided in 6.1.
+- **[Decided, interim]** Until AI crew exist (M4), an engine gondola nobody is crewing is worked by a **stand-in** that answers telegraph orders by itself. A gondola a player is crewing answers only when that player moves the reply handle. Once AI crew arrive, the stand-ins go and uncrewed gondolas hold their throttle, as decided in 6.1.
 - **[Proposed]** Orders can be given from the bridge's main comms panel and from any speaking-tube point on the ship. Each order is a station assignment ("Jensen → Engine Gondola 2 Port"). A few task orders cover the cases a station doesn't: "patch gas cells in section X", "resupply turret Y".
 - **[Proposed]** AI crew walk the ship like players do, so a reassignment takes real travel time.
 - **[Proposed]** At turrets, AI gunners have a skill level that sets how well they lead targets. They are noticeably worse than a good human gunner.

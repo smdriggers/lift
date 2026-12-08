@@ -394,7 +394,7 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
   - The `EngineStation` has a telegraph repeater showing the bridge's order, a reply handle (W/S) and a tachometer.
 - **Telegraph loop with crew** (`EngineSim` crew modes):
   - A gondola a player is crewing answers only when they move its reply handle.
-  - A gondola nobody is crewing uses a **stand-in** that answers by itself after the delay. This is a placeholder until AI crew in M4.
+  - A gondola nobody is crewing uses a **stand-in** that answers by itself after the delay. This is a placeholder until AI crew in M4 (DESIGN.md §4, [Decided, interim]).
   - With `--no-standins`, an uncrewed gondola holds its last throttle, which is the full design rule.
 - **All 8 guns are crewable** (`TurretStation`):
   - **Chin:** M1.
