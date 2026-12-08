@@ -42,7 +42,8 @@ const SHAFT_SIDE := 1.0
 const SHAFT_X := 0.75
 const SHAFT_WALL_HEIGHT := 0.8
 ## The top turret's ladder runs up frame ring 9, between two gas cells.
-const TOP_TURRET_RING := 9
+## The ring nearest amidships-forward with a ladder; used for the top_ladder debug view.
+const VIEW_LADDER_RING := 9
 const END_PLATFORM_Y_ABOVE_KEEL := 3.05
 ## The envelope stops this far short of the nose and tail tips, leaving round gun ports for
 ## the nose and tail turrets.
@@ -63,6 +64,10 @@ var _ladder_count: int = 0
 var _hatches: Array[Vector2] = [] # (z_fwd, z_aft) openings in the keel floor
 var _side_doors: Array[Vector3] = [] # (z_fwd, z_aft, side) openings in the keel's side walls
 var _shafts: Array[Vector3] = [] # (z_fwd, z_aft, side) keel side walls cut low for a ladder
+## Ring ladders from the keel to the dorsal catwalk: (z, side) — side is the keel side (x sign).
+var ring_ladders: Array[Vector2] = []
+## Where the short ladder from the dorsal catwalk up to the dorsal gun stands.
+var dorsal_gun_z: float = 0.0
 
 
 func _ready() -> void:
@@ -76,8 +81,12 @@ func _ready() -> void:
 	for g: Vector2 in ENGINE_GONDOLAS:
 		_side_doors.append(Vector3(g.y - GONDOLA_DOOR_HALF, g.y + GONDOLA_DOOR_HALF, g.x))
 	var ext := ShipDims.keel_extent()
-	for zc: float in [ShipDims.frame_z(TOP_TURRET_RING), ext.x + 0.4, ext.y - 0.4]:
+	for zc: float in [ext.x + 0.4, ext.y - 0.4]:
 		_shafts.append(Vector3(zc - 0.5, zc + 0.5, SHAFT_SIDE))
+	_plan_ring_ladders(ext)
+	for rl: Vector2 in ring_ladders:
+		_shafts.append(Vector3(rl.x - 0.5, rl.x + 0.5, rl.y))
+	dorsal_gun_z = ext.x + 2.5
 	_b = GreyboxBuilder.new(self)
 	_define_materials()
 	_build_envelope()
@@ -87,6 +96,7 @@ func _ready() -> void:
 	_build_turret_pit()
 	_build_engine_gondolas()
 	_build_hull_turrets()
+	_build_dorsal()
 	_b.finish()
 
 
@@ -131,16 +141,27 @@ func debug_view(view: String) -> Transform3D:
 			var c := gondola_centre(gi)
 			return Transform3D(Basis.IDENTITY, Vector3(c.x, c.y - GONDOLA_HALF.y + 0.05, c.z + 2.5))
 		"top_ladder", "nose_ladder", "tail_ladder":
-			# At the foot of a turret ladder, facing the rungs.
+			# At the foot of a ladder, facing the rungs. top_ladder is a ring ladder up to the dorsal catwalk.
 			var ext := ShipDims.keel_extent()
-			var zl := ShipDims.frame_z(TOP_TURRET_RING)
+			var zl := ShipDims.frame_z(VIEW_LADDER_RING)
+			var x := SHAFT_SIDE * SHAFT_X
 			var yaw := PI
 			if view == "nose_ladder":
 				zl = ext.x + 0.4
 				yaw = 0.0
 			elif view == "tail_ladder":
 				zl = ext.y - 0.4
-			return Transform3D(Basis(Vector3.UP, yaw), Vector3(SHAFT_SIDE * SHAFT_X, ShipDims.keel_floor_y(zl) + 0.05, zl - (0.0 if yaw == 0.0 else 0.0)))
+			else:
+				for rl: Vector2 in ring_ladders:
+					if absf(rl.x - zl) < 0.1:
+						x = rl.y * SHAFT_X
+			return Transform3D(Basis(Vector3.UP, yaw), Vector3(x, ShipDims.keel_floor_y(zl) + 0.05, zl))
+		"dorsal":
+			# On the dorsal catwalk amidships, looking forward.
+			return Transform3D(Basis.IDENTITY, Vector3(-0.4, ShipDims.dorsal_floor_y(2.0) + 0.05, 2.0))
+		"dorsal_gun_ladder":
+			# On the dorsal catwalk at the foot of the ladder up to the dorsal gun.
+			return Transform3D(Basis(Vector3.UP, PI), Vector3(SHAFT_X, ShipDims.dorsal_floor_y(dorsal_gun_z) + 0.05, dorsal_gun_z))
 		"keel_mid":
 			return Transform3D(Basis.IDENTITY, Vector3(0.0, ShipDims.keel_floor_y(7.5) + 0.05, 7.5))
 		"bridge_stbd":
@@ -251,10 +272,10 @@ func _build_frame_and_gas_cells() -> void:
 				var cyl := CylinderMesh.new()
 				cyl.top_radius = cell_r
 				cyl.bottom_radius = cell_r
-				cyl.height = spacing - 0.6
+				cyl.height = spacing - ShipDims.CELL_GAP
 				cyl.radial_segments = 24
 				cyl.rings = 1
-				var xf := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, ShipDims.AXIS_Y + 1.5, zm))
+				var xf := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, ShipDims.gas_cell_axis_y(i), zm))
 				_b.mesh(cyl, xf, &"gascell", "GasCell_%02d" % i)
 
 
@@ -576,7 +597,7 @@ func _in_shaft(za: float, zb: float, side: float) -> bool:
 
 func _is_side_door(za: float, zb: float, side: float) -> bool:
 	for d: Vector3 in _side_doors:
-		if is_equal_approx(za, d.x) and is_equal_approx(zb, d.y) and signf(d.z) == signf(side):
+		if za >= d.x - 0.001 and zb <= d.y + 0.001 and signf(d.z) == signf(side):
 			return true
 	return false
 
@@ -673,12 +694,13 @@ func _build_engine_gondolas() -> void:
 
 func _build_hull_turrets() -> void:
 	var ext := ShipDims.keel_extent()
-	# Top: a tall ladder from the keel up frame ring 9 to a platform on the hull's back.
-	var zt := ShipDims.frame_z(TOP_TURRET_RING)
+	# Dorsal gun and observation point: on the hull's back at the forward end of the dorsal
+	# catwalk, up a short ladder through the envelope.
+	var zt := dorsal_gun_z
 	var y_top := ShipDims.AXIS_Y + ShipDims.hull_radius(zt) + 0.1
-	_shaft_ladder(zt, ShipDims.keel_floor_y(zt), y_top, Vector3.BACK)
+	_shaft_ladder(zt, ShipDims.dorsal_floor_y(zt), y_top, Vector3.BACK)
 	_platform(Vector3(0.0, y_top, zt - 0.75), Vector2(1.3, 1.85), zt)
-	_add_station(TurretStation.make("TopTurret", "the top turret"), Transform3D(Basis.IDENTITY, Vector3(0.0, y_top, zt - 1.6)))
+	_add_station(TurretStation.make("TopTurret", "the dorsal gun"), Transform3D(Basis.IDENTITY, Vector3(0.0, y_top, zt - 1.6)))
 	# Nose and tail: a short ladder up from the end of the keel to a platform in the hull's tip.
 	for end: float in [-1.0, 1.0]:
 		var zl := (ext.x + 0.4) if end < 0.0 else (ext.y - 0.4)
@@ -696,8 +718,8 @@ func _build_hull_turrets() -> void:
 
 ## A ladder beside the keel walkway at z, from the keel floor (y0) to a platform at y1.
 ## `facing` is the way a climber faces (towards the rungs); stepping off at the top moves that way.
-func _shaft_ladder(z: float, y0: float, y1: float, facing: Vector3) -> void:
-	var x := SHAFT_SIDE * SHAFT_X
+func _shaft_ladder(z: float, y0: float, y1: float, facing: Vector3, side: float = SHAFT_SIDE) -> void:
+	var x := side * SHAFT_X
 	var rung_z := z + facing.z * 0.3
 	var top := y1 + 1.0
 	for sgn: float in [-1.0, 1.0]:
@@ -741,3 +763,88 @@ func _floor_piece(x0: float, x1: float, z0: float, z1: float, y: float) -> void:
 	if x1 - x0 < 0.01 or z1 - z0 < 0.01:
 		return
 	_b.box(Vector3((x0 + x1) * 0.5, y, (z0 + z1) * 0.5), Vector3(x1 - x0, 0.1, z1 - z0), &"plank")
+
+
+# --- Ring ladders and the dorsal catwalk (DESIGN.md §5.3) -------------------------
+
+## A ladder at every frame ring inside the keel's length, except where it would clash with a
+## hatch or an end ladder. It goes on the starboard side unless a starboard gondola door is there.
+func _plan_ring_ladders(ext: Vector2) -> void:
+	ring_ladders.clear()
+	for i: int in ShipDims.FRAME_RINGS:
+		var z := ShipDims.frame_z(i)
+		if z < ext.x + 1.6 or z > ext.y - 1.6:
+			continue
+		var clash := false
+		for hz: Vector2 in _hatches:
+			if z > hz.x - 1.2 and z < hz.y + 1.2:
+				clash = true
+		if clash:
+			continue
+		var side := SHAFT_SIDE
+		for d: Vector3 in _side_doors:
+			if z > d.x - 1.2 and z < d.y + 1.2 and signf(d.z) == signf(side):
+				side = -side
+		for d: Vector3 in _side_doors:
+			if z > d.x - 1.2 and z < d.y + 1.2 and signf(d.z) == signf(side):
+				clash = true
+		if not clash:
+			ring_ladders.append(Vector2(z, side))
+
+
+## The dorsal catwalk: a railed walkway inside the envelope above the gas cells, the length of
+## the keel, with each ring ladder coming up through a hole in its floor.
+func _build_dorsal() -> void:
+	var ext := ShipDims.keel_extent()
+	var hw := ShipDims.DORSAL_HALF_WIDTH
+	var holes: Array[Vector2] = [] # (z, side)
+	var zs: Array[float] = []
+	var z := ext.x
+	while z < ext.y:
+		zs.append(z)
+		z += BAY_LENGTH
+	zs.append(ext.y)
+	for rl: Vector2 in ring_ladders:
+		_shaft_ladder(rl.x, ShipDims.keel_floor_y(rl.x), ShipDims.dorsal_floor_y(rl.x), Vector3.BACK, rl.y)
+		holes.append(rl)
+		zs.append(rl.x - 0.45)
+		zs.append(rl.x + 0.45)
+	zs.sort()
+	for i: int in zs.size() - 1:
+		var za := zs[i]
+		var zb := zs[i + 1]
+		if zb - za < 0.01:
+			continue
+		var a := Vector3(0.0, ShipDims.dorsal_floor_y(za), za)
+		var b := Vector3(0.0, ShipDims.dorsal_floor_y(zb), zb)
+		var c := (a + b) * 0.5
+		var rot := GreyboxBuilder.basis_along(b - a)
+		var seg := (b - a).length()
+		var x0 := -hw
+		var x1 := hw
+		for h: Vector2 in holes:
+			if za >= h.x - 0.46 and zb <= h.x + 0.46:
+				# Floor only on the far side of the ladder hole.
+				if h.y > 0.0:
+					x1 = h.y * SHAFT_X - 0.45
+				else:
+					x0 = h.y * SHAFT_X + 0.45
+		_b.box(c + rot * Vector3((x0 + x1) * 0.5, -0.03, 0.0), Vector3(x1 - x0, 0.06, seg), &"plank", true, rot)
+		for sx: float in [-hw, hw]:
+			_b.box(c + rot * Vector3(sx, 0.5, 0.0), Vector3(0.05, 1.0, seg), &"", true, rot)
+			_b.strut(a + Vector3(sx, 1.0, 0.0), b + Vector3(sx, 1.0, 0.0), 0.05, &"gunmetal")
+		if i % 3 == 0:
+			_b.strut(a + Vector3(-hw, 0.0, 0.0), a + Vector3(-hw, 1.0, 0.0), 0.05, &"gunmetal")
+			_b.strut(a + Vector3(hw, 0.0, 0.0), a + Vector3(hw, 1.0, 0.0), 0.05, &"gunmetal")
+		if i % KEEL_LAMP_EVERY == 0:
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color(1.0, 0.82, 0.55)
+			lamp.light_energy = 1.0
+			lamp.omni_range = 7.0
+			lamp.position = c + Vector3(0.0, 1.6, 0.0)
+			add_child(lamp)
+	# End rails.
+	for end_z: float in [ext.x, ext.y]:
+		var y := ShipDims.dorsal_floor_y(end_z)
+		_b.box(Vector3(0.0, y + 0.5, end_z), Vector3(2.0 * hw, 1.0, 0.05), &"", true)
+		_b.strut(Vector3(-hw, y + 1.0, end_z), Vector3(hw, y + 1.0, end_z), 0.05, &"gunmetal")

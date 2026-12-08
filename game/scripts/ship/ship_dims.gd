@@ -45,8 +45,14 @@ static func keel_extent() -> Vector2:
 const FRAME_RINGS := 21
 const FRAME_END_MARGIN := 8.0  # first and last ring sit this far in from nose and tail
 const GAS_CELL_COUNT := FRAME_RINGS - 1
-## Gas cells hang this far inside the hull.
-const GAS_CELL_INSET := 1.8
+## Gas cells: the gap between neighbouring cells at a frame ring (room for a ring ladder),
+## and the headroom kept over them for the dorsal catwalk. Cell bottoms sit CELL_ABOVE_KEEL
+## over the keel floor.
+const CELL_GAP := 1.6
+const CELL_ABOVE_KEEL := 2.8
+## The dorsal catwalk floor sits this far below the top of the hull.
+const DORSAL_BELOW_TOP := 2.2
+const DORSAL_HALF_WIDTH := 1.1
 
 
 static func frame_spacing() -> float:
@@ -70,8 +76,22 @@ static func gas_cell_index(z: float) -> int:
 	return int(u)
 
 
+## Height of the dorsal catwalk floor at z. It follows the top of the hull.
+static func dorsal_floor_y(z: float) -> float:
+	return AXIS_Y + hull_radius(z) - DORSAL_BELOW_TOP
+
+
+## Radius of gas cell i, drawn as a cylinder: it fits between the keel and the dorsal
+## catwalk at both of its ends.
 static func gas_cell_radius(i: int) -> float:
-	return maxf(hull_radius(gas_cell_z(i)) - GAS_CELL_INSET, 0.0)
+	var r := minf(hull_radius(frame_z(i)), hull_radius(frame_z(i + 1)))
+	return maxf(r - (CELL_ABOVE_KEEL + DORSAL_BELOW_TOP + KEEL_FLOOR_OFFSET + 0.1) * 0.5, 0.0)
+
+
+## Height of gas cell i's axis.
+static func gas_cell_axis_y(i: int) -> float:
+	var r := minf(hull_radius(frame_z(i)), hull_radius(frame_z(i + 1)))
+	return AXIS_Y - r + KEEL_FLOOR_OFFSET + CELL_ABOVE_KEEL + gas_cell_radius(i)
 
 
 ## Full volume of each gas cell, m³. Proportions follow the hull; the total is the
