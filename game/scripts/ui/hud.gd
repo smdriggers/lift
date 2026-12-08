@@ -98,9 +98,32 @@ func _draw_overlay() -> void:
 		var col := Color(1.0, 0.25, 0.2) if _kill_time > 0.0 else Color(1, 1, 1)
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			_overlay.draw_line(c + d * 8.0, c + d * 16.0, col, 2.0)
+	_draw_fog_warning(size)
 	if _kill_time > 0.0:
 		var font := ThemeDB.fallback_font
 		_overlay.draw_string(font, c + Vector2(-24, -40), "KILL", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1.0, 0.3, 0.25))
+
+
+## Fog floor: a countdown while the ship is in the fog, and the loss banner.
+func _draw_fog_warning(size: Vector2) -> void:
+	var sc := game.ship_controller
+	var font := ThemeDB.fallback_font
+	var text := ""
+	var col := Color(1.0, 0.35, 0.25)
+	if sc.net_ship_lost:
+		text = "SHIP LOST IN THE FOG"
+	elif sc.net_in_fog:
+		text = "IN THE FOG  -  CLIMB OUT  %d s" % ceili(sc.net_fog_time_left)
+	elif sc.net_fog_time_left < sc.fog_data.countdown - 0.5:
+		text = "clear of the fog  -  clock recovering  %d s" % ceili(sc.net_fog_time_left)
+		col = Color(1.0, 0.85, 0.4)
+	if text == "":
+		return
+	var fs := 30
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var pos := Vector2((size.x - w) * 0.5, size.y * 0.22)
+	_overlay.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0, 0, 0, 0.8))
+	_overlay.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
 ## Lead-assist: a diamond where to aim for each fighter in front of the gun.

@@ -19,6 +19,8 @@ extends Node
 ##   --autotest-damage                    hole the gas cells, then patch them from the keel
 ##                                        (as a client: patch the holes the host made)
 ##   --debug-holes                        host: hole the gas cells after 1 s
+##   --start-altitude=M --fog-countdown=S override the start altitude and fog clock
+##   --autotest-fog                       sink into the fog floor; check countdown and loss
 ##   --quit-after=S
 
 const INPUT_KEYS := {
@@ -70,6 +72,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	game.debug_pitch_deg = _arg_float("pitch", 0.0)
 	game.debug_autowalk = _args.has("autowalk")
 	game.debug_station = str(_args.get("station", ""))
+	game.debug_start_altitude = _arg_float("start-altitude", NAN)
+	game.debug_fog_countdown = _arg_float("fog-countdown", -1.0)
 	game.debug_autogun = _args.has("autogun")
 	game.combat_enabled = not _args.has("no-enemies")
 	add_child(game)
@@ -106,6 +110,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_bridge()
 	if _args.has("autotest-buoyancy"):
 		_autotest_buoyancy()
+	if _args.has("autotest-fog"):
+		_autotest_fog()
 	if _args.has("debug-holes"):
 		_debug_holes_soon()
 	if _args.has("autotest-damage"):
@@ -239,6 +245,30 @@ func _autotest_buoyancy() -> void:
 	var ok := absf(lift0) < 5.0 and absf(lift_dropped - lift0 - 2.0 * sc.buoyancy.data.ballast_bag_mass) < 20.0 		and climb > 0.5 and absf(lift_dropped - lift_vented - expected_vent) < expected_vent * 0.15 		and valves.occupant == multiplayer.get_unique_id() and ballast.occupant == 0
 	print("BUOYANCY_TEST %s lift %+.0f -> ballast %+.0f (climb %.2f m/s) -> vented %+.0f (expected -%.0f) ballast=%s" % [
 		"PASS" if ok else "FAIL", lift0, lift_dropped, climb, lift_vented, expected_vent, sc.net_ballast])
+	get_tree().quit(0 if ok else 1)
+
+
+## Start low with a short fog clock, vent to sink into the fog, and check the countdown
+## runs and the ship is lost when it ends.
+func _autotest_fog() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var clearance0 := sc.net_fog_clearance
+	var valves := game.ship.stations["GasValves"] as GasValveStation
+	valves.request_enter()
+	await get_tree().physics_frame
+	valves.submit(1.0)
+	var entered := -1.0
+	var t := 0.0
+	while t < 120.0 and not sc.net_ship_lost:
+		await get_tree().create_timer(0.5).timeout
+		t += 0.5
+		if sc.net_in_fog and entered < 0.0:
+			entered = t
+	var lost_after := t - entered
+	var ok := clearance0 > 0.0 and entered > 0.0 and sc.net_ship_lost and absf(lost_after - sc.fog_data.countdown) < 1.5 		and not game.waves.enabled
+	print("FOG_TEST %s clearance at start %.1f m, entered fog at %.1f s, lost %.1f s later (countdown %.0f s), waves stopped=%s" % [
+		"PASS" if ok else "FAIL", clearance0, entered, lost_after, sc.fog_data.countdown, not game.waves.enabled])
 	get_tree().quit(0 if ok else 1)
 
 

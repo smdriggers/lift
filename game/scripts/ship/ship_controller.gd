@@ -12,18 +12,25 @@ extends Node
 ## - Debug autopilot (P, host): steers in a gentle circle while nobody holds the helm.
 ##   Taking the helm switches it off.
 
-const START_POSITION := Vector3(0.0, 600.0, 0.0)
+const DEFAULT_START_ALTITUDE := 600.0
 const CLIENT_SMOOTHING := 12.0
 ## Gondola sides, matching ShipGreybox.ENGINE_GONDOLAS order.
 const GONDOLA_SIDES := [-1, 1, -1, 1]
 
 @export var data: ShipData
 @export var buoyancy_data: BuoyancyData
+@export var fog_data: FogFloorData
+## Altitude the ship starts (and is weighed off) at, m.
+@export var start_altitude: float = DEFAULT_START_ALTITUDE
+## Ship-space points at the bottom of the ship, checked against the fog floor.
+var lowest_points: PackedVector3Array = PackedVector3Array([Vector3.ZERO])
 
 var motion: ShipMotion
 var engines: EngineSim
 ## Host only: the authoritative buoyancy state.
 var buoyancy: BuoyancySim
+## Host only: the fog-floor countdown.
+var fog: FogFloorSim
 var autopilot: bool = true
 ## The ship's world pose for this frame, on every peer.
 var display_pose: Transform3D = Transform3D.IDENTITY
@@ -34,7 +41,7 @@ var telegraphs: Dictionary = {} # side (int) -> TelegraphStation
 var gas_valves: GasValveStation
 
 # Replicated host -> clients.
-var net_position: Vector3 = START_POSITION
+var net_position: Vector3 = Vector3(0.0, DEFAULT_START_ALTITUDE, 0.0)
 var net_rotation: Quaternion = Quaternion.IDENTITY
 var net_velocity: Vector3 = Vector3.ZERO
 var net_throttle: float = 0.0
@@ -51,6 +58,11 @@ var net_leak_kg_s: float = 0.0
 var net_auto_venting: bool = false
 var net_ballast: PackedFloat32Array = PackedFloat32Array()
 var net_open_holes: int = 0
+# Fog floor.
+var net_fog_time_left: float = 60.0
+var net_in_fog: bool = false
+var net_ship_lost: bool = false
+var net_fog_clearance: float = 0.0
 
 var _time: float = 0.0
 var _initial_gas: float = 1.0
@@ -60,18 +72,24 @@ func _ready() -> void:
 	if data == null:
 		data = ShipData.new()
 	motion = ShipMotion.new(data)
-	motion.position = START_POSITION
+	motion.position = Vector3(0.0, start_altitude, 0.0)
+	net_position = motion.position
 	engines = EngineSim.new(GONDOLA_SIDES.size())
 	if buoyancy_data == null:
 		buoyancy_data = BuoyancyData.new()
 	buoyancy = BuoyancySim.new(ShipDims.gas_cell_volumes(), buoyancy_data)
-	buoyancy.weigh_off(START_POSITION.y)
+	buoyancy.weigh_off(start_altitude)
+	if fog_data == null:
+		fog_data = FogFloorData.new()
+	fog = FogFloorSim.new(fog_data)
+	net_fog_time_left = fog.time_left
 	_initial_gas = buoyancy.total_gas()
 	net_ballast = buoyancy.ballast.duplicate()
 	display_pose = motion.get_transform()
 	var cfg := SceneReplicationConfig.new()
 	for prop: String in ["net_position", "net_rotation", "net_velocity", "net_throttle", "net_rudder", "net_elevator", "net_autopilot", "net_engine_acks",
-			"net_lift_kg", "net_mass_kg", "net_pressure_height", "net_gas_fraction", "net_leak_kg_s", "net_auto_venting", "net_ballast", "net_open_holes"]:
+			"net_lift_kg", "net_mass_kg", "net_pressure_height", "net_gas_fraction", "net_leak_kg_s", "net_auto_venting", "net_ballast", "net_open_holes",
+			"net_fog_time_left", "net_in_fog", "net_ship_lost", "net_fog_clearance"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
@@ -119,6 +137,7 @@ func _physics_process(delta: float) -> void:
 	motion.mass = buoyancy.total_mass()
 
 	motion.step(delta)
+	_step_fog(delta)
 	_publish_buoyancy()
 	net_position = motion.position
 	net_rotation = motion.get_basis().get_rotation_quaternion()
@@ -150,6 +169,18 @@ func _mean_abs_throttle() -> float:
 	return t / maxf(float(engines.count()), 1.0)
 
 
+func _step_fog(delta: float) -> void:
+	var pose := motion.get_transform()
+	var lowest := INF
+	for p: Vector3 in lowest_points:
+		lowest = minf(lowest, (pose * p).y)
+	fog.step(delta, lowest, TestWorld.FOG_FLOOR_Y)
+	net_fog_clearance = lowest - TestWorld.FOG_FLOOR_Y
+	net_fog_time_left = fog.time_left
+	net_in_fog = fog.in_fog
+	net_ship_lost = fog.lost
+
+
 func _publish_buoyancy() -> void:
 	net_lift_kg = buoyancy.net_lift_kg()
 	net_mass_kg = buoyancy.total_mass()
@@ -179,6 +210,10 @@ func buoyancy_text() -> String:
 		t += "   AUTO-VENTING"
 	if net_open_holes > 0:
 		t += "   %d holes leaking %.1f kg/s" % [net_open_holes, net_leak_kg_s]
+	if net_in_fog:
+		t += "   IN THE FOG"
+	elif net_fog_clearance < 150.0:
+		t += "   fog %d m below" % int(net_fog_clearance)
 	return t
 
 

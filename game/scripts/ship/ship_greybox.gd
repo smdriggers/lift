@@ -80,6 +80,17 @@ func spawn_point(index: int) -> Vector3:
 	return Vector3(0.0, ShipDims.keel_floor_y(z) + 0.05, z)
 
 
+## Ship-space points at the very bottom of the ship (control car, under the engine
+## gondolas, and fore and aft), checked against the fog floor.
+func lowest_points() -> PackedVector3Array:
+	var min_y := 0.0
+	for n: Node in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var box := mi.global_transform * mi.get_aabb()
+		min_y = minf(min_y, box.position.y)
+	return PackedVector3Array([Vector3(0.0, min_y, car_z), Vector3(0.0, min_y, -60.0), Vector3(0.0, min_y, 60.0)])
+
+
 ## Named debug viewpoints (feet position + facing) for testing and screenshots.
 func debug_view(view: String) -> Transform3D:
 	match view:

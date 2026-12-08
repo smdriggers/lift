@@ -11,8 +11,13 @@ const CLOUD_COUNT := 110
 const WORLD_HALF_EXTENT := 7000.0
 const SEED := 1337
 
+## Fog density when the camera is deep inside the fog floor (visibility near zero).
+const IN_FOG_DENSITY := 0.12
+const IN_FOG_DEPTH := 12.0
+
 var ship: ShipController
 var environment: Environment
+var _base_fog_density: float = -1.0
 
 
 func _ready() -> void:
@@ -32,7 +37,16 @@ func _process(_delta: float) -> void:
 	if environment != null:
 		environment.sky_rotation = pose.basis.inverse().get_euler()
 		# Height fog thickens toward the fog floor; fog_height is in scene (ship) space.
-		environment.fog_height = (transform * Vector3(0.0, FOG_FLOOR_Y + 120.0, 0.0)).y
+		environment.fog_height = (transform * Vector3(0.0, FOG_FLOOR_Y + 40.0, 0.0)).y
+		# Inside the fog floor the view closes in.
+		if _base_fog_density < 0.0:
+			_base_fog_density = environment.fog_density
+		var cam := get_viewport().get_camera_3d()
+		var depth := 0.0
+		if cam != null:
+			depth = FOG_FLOOR_Y - (pose * cam.global_position).y
+		var k := clampf(depth / IN_FOG_DEPTH, 0.0, 1.0)
+		environment.fog_density = lerpf(_base_fog_density, IN_FOG_DENSITY, k * k)
 
 
 func _build_sun() -> void:
@@ -52,6 +66,7 @@ func _build_fog_floor() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(0.8, 0.83, 0.87)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mi := MeshInstance3D.new()
 	mi.name = "FogFloor"
 	mi.mesh = plane

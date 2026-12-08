@@ -25,6 +25,9 @@ var environment: Environment
 var debug_view: String = ""
 var debug_pitch_deg: float = 0.0
 var debug_autowalk: bool = false
+## Debug: start altitude (m, NAN = default) and fog countdown (s, <= 0 = default) overrides.
+var debug_start_altitude: float = NAN
+var debug_fog_countdown: float = -1.0
 ## Debug: take this station as soon as we spawn (e.g. "ChinTurret").
 var debug_station: String = ""
 var debug_autogun: bool = false
@@ -49,6 +52,12 @@ func _ready() -> void:
 	add_child(ship)
 	ship_controller = ShipController.new()
 	ship_controller.name = "ShipController"
+	if not is_nan(debug_start_altitude):
+		ship_controller.start_altitude = debug_start_altitude
+	if debug_fog_countdown > 0.0:
+		ship_controller.fog_data = FogFloorData.new()
+		ship_controller.fog_data.countdown = debug_fog_countdown
+	ship_controller.lowest_points = ship.lowest_points()
 	add_child(ship_controller)
 	ship_controller.bind_stations(
 		ship.stations["Helm"] as WheelStation,
@@ -117,6 +126,12 @@ func _ready() -> void:
 # --- Players --------------------------------------------------------------------
 
 ## Host (and solo): spawn our own player and one for each peer that joins.
+func _process(_delta: float) -> void:
+	# Ship lost in the fog: the sortie is over (what follows is DESIGN.md §6.5 [Open]).
+	if multiplayer.is_server() and ship_controller.net_ship_lost and waves.enabled:
+		waves.enabled = false
+
+
 func begin_host() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
