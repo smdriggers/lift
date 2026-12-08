@@ -209,7 +209,14 @@ One invented design:
 
 ### 7.5 Bombing [Decided in outline]
 - The bomb bay is a room in the keel. Its doors open in the hull underside to drop ordnance.
-- The detailed layout will come from the user's rough sketches when the bombing milestone starts. **[Open]**
+- ~~The detailed layout will come from the user's rough sketches.~~ **Layout [Decided], from the user's sketch** (`refs/bomb-bay-sketch.png`), in cross-section:
+  - The keel catwalk runs straight through the bomb bay, between two bomb racks.
+  - One tall rack each side of the keel, port and starboard, standing on the hull bottom and rising beside the keel. Each holds its bombs stacked on a hold/release mechanism.
+  - Each rack has its own bomb-bay doors in the hull underside directly below it: port doors and starboard doors.
+- **[Proposed]**, my reading of the sketch, to confirm:
+  - Bombs hang horizontally, nose forward, stacked in two columns about four high per rack (eight a side), as in the sketch's inset photo.
+  - Each side's doors are a pair hinged at their outer edges that swing down and open, clamshell style (the dashed lines).
+  - The bombs look like the 1916 Zeppelin high-explosive bomb (`refs/zeppelin-bomb-1916.webp`): a pear-shaped body with a ring tail and a carrying shackle.
 - Dropping bombs lightens the ship (6.2).
 - **[Proposed]**
   - A bombsight station in the bomb-bay floor: the bomb aimer guides the ship over the target by calling corrections to the bridge.
