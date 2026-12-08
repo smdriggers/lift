@@ -91,3 +91,11 @@ func test_segment_box() -> void:
 	check(Ballistics.segment_box_t(Vector3(3.0, 0.0, 0.0), Vector3(3.0, 0.0, 20.0), c, h) < 0.0, "a parallel miss")
 	check(Ballistics.segment_box_t(Vector3.ZERO, Vector3(0.0, 0.0, 5.0), c, h) < 0.0, "stops short")
 	check_near(Ballistics.segment_box_t(c, c + Vector3(5.0, 0.0, 0.0), c, h), 0.0, 0.0001, "starts inside")
+
+
+func test_segment_sphere_t() -> void:
+	var c := Vector3(0.0, 0.0, 10.0)
+	check_near(Ballistics.segment_sphere_t(Vector3.ZERO, Vector3(0.0, 0.0, 20.0), c, 1.0), 0.45, 0.0001, "enters at z = 9")
+	check(Ballistics.segment_sphere_t(Vector3(2.0, 0.0, 0.0), Vector3(2.0, 0.0, 20.0), c, 1.0) < 0.0, "passes beside it")
+	check(Ballistics.segment_sphere_t(Vector3.ZERO, Vector3(0.0, 0.0, 8.0), c, 1.0) < 0.0, "stops short")
+	check_near(Ballistics.segment_sphere_t(c, c + Vector3.UP, c, 1.0), 0.0, 0.0001, "starts inside")

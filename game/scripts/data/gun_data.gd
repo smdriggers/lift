@@ -21,6 +21,13 @@ extends Resource
 @export var jam_chance_hot: float = 0.006
 ## Seconds of holding R (working the charging handle) to clear a jam.
 @export var jam_clear_time: float = 1.5
+## Mount damage (DESIGN.md §8): enemy rounds that hit within mount_hit_radius of the gun damage
+## it; at zero it's disabled until repaired at the mount (hold E, repair_amount per step).
+@export var max_health: float = 100.0
+@export var damage_per_hit: float = 10.0
+@export var mount_hit_radius: float = 0.35
+@export var repair_time: float = 3.0
+@export var repair_amount: float = 34.0
 @export var slew_rate_deg: float = 110.0    # how fast the mount follows your aim
 @export var yaw_limit_deg: float = 160.0
 @export var pitch_min_deg: float = -70.0

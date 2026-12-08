@@ -218,7 +218,12 @@ func _update_focus() -> void:
 		if collider != null and collider.has_meta(&"station"):
 			var s := collider.get_meta(&"station") as Station
 			if s != null and s.occupant == 0:
-				focus = s
+				# A damaged station is repaired (hold E) before it can be used again.
+				if s.has_method(&"hold_available") and s.call(&"hold_available", 0):
+					focus_hold = s
+					focus_hold_id = 0
+				else:
+					focus = s
 		elif collider != null and collider.has_meta(&"hold"):
 			var h := collider.get_meta(&"hold") as Node
 			var id := int(collider.get_meta(&"hold_id", 0))

@@ -19,6 +19,8 @@ var ammo: int = 100
 var heat: float = 0.0
 ## Replicated: the gun is jammed (the next gunner inherits it).
 var jammed: bool = false
+## Replicated, host-owned: the mount's health. At zero the gun is disabled.
+var health: float = 100.0
 ## Mount angles relative to the station's forward (-Z), radians.
 var aim_yaw: float = 0.0
 var aim_pitch: float = 0.0
@@ -60,6 +62,7 @@ func _init() -> void:
 	interact_size = Vector3(0.8, 0.6, 1.6)
 	stand_offset = Vector3(0.0, 0.0, 0.95)
 	ammo = gun.ammo_per_box
+	health = gun.max_health
 	_rng.randomize()
 	_jam = GunJamSim.new(gun)
 
@@ -128,7 +131,7 @@ func _cyl(top: float, bottom: float, h: float) -> CylinderMesh:
 
 
 func _synced_properties() -> PackedStringArray:
-	return PackedStringArray(["ammo", "heat", "jammed"])
+	return PackedStringArray(["ammo", "heat", "jammed", "health"])
 
 
 func _apply(v: Variant) -> void:
@@ -211,7 +214,7 @@ func local_physics(delta: float) -> void:
 		_reload_left = gun.reload_time
 
 	var trigger := Input.is_action_pressed("fire") or debug_trigger or (debug_autogun and _autogun_on_target)
-	while trigger and _cooldown <= 0.0 and _reload_left <= 0.0 and not _overheated and _local_ammo > 0 and not _jam.jammed:
+	while trigger and not is_disabled() and _cooldown <= 0.0 and _reload_left <= 0.0 and not _overheated and _local_ammo > 0 and not _jam.jammed:
 		_fire_round()
 		_cooldown += 1.0 / gun.rate_of_fire
 		if _jam.after_shot(_local_heat, _rng.randf()):
@@ -293,7 +296,9 @@ func _autogun() -> void:
 
 func hud_text() -> String:
 	var status := ""
-	if _jam.jammed:
+	if is_disabled():
+		status = "   DISABLED - leave and repair it at the mount"
+	elif _jam.jammed:
 		var bar := int(clampf(_jam.clear_progress / gun.jam_clear_time, 0.0, 1.0) * 10.0)
 		status = "   JAMMED - hold R to clear [%s%s]" % ["#".repeat(bar), "-".repeat(10 - bar)]
 	elif _reload_left > 0.0:
@@ -304,6 +309,53 @@ func hud_text() -> String:
 		status = "   EMPTY - press R"
 	return "%s   ammo %d/%d   heat %d%%%s   [LMB fire, RMB zoom, R reload / clear jam]" % [
 		display_name.capitalize(), _local_ammo, gun.ammo_per_box, int(_local_heat * 100.0), status]
+
+
+func is_disabled() -> bool:
+	return health <= 0.0
+
+
+## Ship-space centre of the gun, for hits on the mount.
+func mount_centre() -> Vector3:
+	return _pitch_node.global_position if _pitch_node != null else global_position + Vector3(0.0, 1.3, 0.0)
+
+
+## Host: an enemy round hit the mount.
+func register_hit() -> void:
+	if multiplayer.is_server():
+		health = maxf(health - gun.damage_per_hit, 0.0)
+
+
+# --- Hold-E job at the mount (Player._update_focus picks this over taking the station) ---
+
+func hold_available(_id: int) -> bool:
+	return occupant == 0 and health < gun.max_health - 0.001
+
+
+func hold_time(_id: int) -> float:
+	return gun.repair_time
+
+
+func hold_prompt(_id: int) -> String:
+	return "repair %s (%d%%)" % [display_name, int(round(health / gun.max_health * 100.0))]
+
+
+func hold_done(_id: int) -> void:
+	if multiplayer.is_server():
+		_server_repair()
+	else:
+		_rpc_repair.rpc_id(1)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_repair() -> void:
+	if multiplayer.is_server():
+		_server_repair()
+
+
+func _server_repair() -> void:
+	if occupant == 0:
+		health = minf(health + gun.repair_amount, gun.max_health)
 
 
 ## The gun is jammed, as the local gunner sees it.

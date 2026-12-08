@@ -409,12 +409,20 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
   - At the engine block: hold E for 3 s to put out a fire, then 3 s per repair step (+25 health). No repair while it burns.
   - **Deviation from DESIGN.md §8:** there's no extinguisher or repair kit to carry yet. Both are a hold-E at the engine until crew items exist.
   - Fire shows as particles, smoke and a flickering light in the gondola. The HUD status lists each engine's health and any fire.
+- **Turret jams** (`GunJamSim`, `GunData`), from DESIGN.md §8 [Proposed]:
+  - Each shot may jam the gun: 0.05% a shot when cold, rising with heat squared to 0.6% at full heat. That's a jam every few boxes of sustained fire.
+  - A jammed gun won't fire. The gunner holds R for 1.5 s to work the charging handle; letting go starts over.
+  - The jam is part of the turret's replicated state, so the next gunner inherits it.
+- **Turret damage:** enemy rounds within 0.35 m of a gun's receiver damage its mount (10 per hit). At zero the gun is disabled and won't fire. To repair it, leave the gun, look at it and hold E: 3 s per step, +34 health. A damaged, empty mount offers the repair instead of the station.
 - **Ladders:** pushing towards the rungs only climbs, so you can't drift off a ladder that has nothing behind it. At the top you step off. Ladders up from the keel sit beside the walkway (x = 0.75), and the keel's side wall is cut to 0.8 m there.
 
 **Verified**
-- 52 unit tests pass.
+- 57 unit tests pass.
 - Engine: 12 rounds fired up into gondola 2 took it to 52% health (71% power) without touching the others. Set alight, it burned; the player put it out and repaired it to 100% from the engine block.
-- In a 2-minute chin-turret fight the engines ended at 100/80/100/88%.
+- Combat runs (2 minutes, solo, one gunner) ended with engines at 100/80/100/88% in one, and 48/92/OUT/96% in another, where an unattended fire burned engine 3 out. Nobody fights fires in solo play until the M4 AI crew, so this is harsh for now.
+- Jam: the chin gun jammed on its first shot, wouldn't fire, and fired again after 1.5 s of holding R. Passes solo and as a network client.
+- Turret: 12 rounds onto the top turret disabled it; a gunner couldn't fire it; repaired from the mount with hold-E. Passes solo and as a network client.
+- Turret mounts are small targets: in 90-second fights no gun took damage. Tunable through `mount_hit_radius`.
 - Crew: the chin-turret gunner, solo and as a network client, was killed by 14 rounds, lost the station, and respawned on the keel at full health.
 - Gondola: walked from the keel down the catwalk into gondola 1 and took the engine controls. The stand-in at gondola 3 answered FLANK by itself; ours waited until the reply handle moved, then spooled to full throttle.
 - Climbs: autowalk climbs the top, nose and tail ladders onto their platforms.
@@ -429,6 +437,7 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 - Known quirk, not caused by M3: walking forward along the keel into the turret-pit hatch from aft drops you onto its ladder, where you hang near the top until you step off.
 
 ### M3 commands
+- Jams: `$GODOT --headless --path game -- --solo --no-enemies --autotest-jam`. Turret damage and repair: `--autotest-turret`. Both also work as a client joining a host.
 - Engine damage loop: `$GODOT --headless --path game -- --solo --no-enemies --autotest-engine`. `--debug-engine-fire` sets engine 1 alight after 1 s (pair it with `--view=gondola_0`).
 - Crew death: `$GODOT --headless --path game -- --solo --no-enemies --autotest-crew`. It also works as a client joining a host.
 - Gondola loop: `$GODOT --headless --path game -- --solo --no-enemies --autotest-gondola`. Add `--no-standins` to play with the full "uncrewed gondolas hold" rule.

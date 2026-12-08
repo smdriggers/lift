@@ -26,6 +26,7 @@ extends Node
 ##   --no-standins                        uncrewed engine gondolas hold their throttle
 ##   --autotest-engine                    shoot gondola 2, set its engine alight, put it out and repair it
 ##   --autotest-jam                       jam the chin gun on its first shot, check it won't fire, clear it
+##   --autotest-turret                    shoot out the top turret, check it won't fire, repair it at the mount
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
 ##   --quit-after=S
 
@@ -119,6 +120,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_buoyancy()
 	if _args.has("autotest-gondola"):
 		_autotest_gondola()
+	if _args.has("autotest-turret"):
+		_autotest_turret()
 	if _args.has("autotest-jam"):
 		_autotest_jam()
 	if _args.has("autotest-engine"):
@@ -207,7 +210,11 @@ func _autotest_gunnery(seconds: float) -> void:
 	var ok := game.net_kills >= 1
 	print("GUNNERY_TEST %s kills=%d waves=%d hull_hits=%d rounds_in_flight=%d" % [
 		"PASS" if ok else "FAIL", game.net_kills, game.waves.net_wave, game.net_ship_hits, game.projectiles.count()])
-	print("  %s\n  engines %s" % [game.ship_controller.buoyancy_text(), game.engine_damage.status_text()])
+	var guns := PackedStringArray()
+	for st: Station in game.ship.stations.values():
+		if st is TurretStation:
+			guns.append("%s %d%%" % [st.name, int((st as TurretStation).health)])
+	print("  %s\n  engines %s\n  guns %s" % [game.ship_controller.buoyancy_text(), game.engine_damage.status_text(), "  ".join(guns)])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -268,6 +275,54 @@ func _autotest_buoyancy() -> void:
 ## Walk from the keel down the catwalk into gondola 1, take its engine controls, have the
 ## bridge ring FLANK on the port telegraph, and check: the stand-in crewed port gondola (3) answers by itself, ours
 ## doesn't until we move the reply handle, then its throttle follows.
+func _autotest_turret() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var gun := game.ship.stations["TopTurret"] as TurretStation
+	var p := game.local_player()
+	# Enemy rounds straight down onto the mount until it's disabled.
+	var pose := sc.display_pose
+	var hits := ceili(gun.gun.max_health / gun.gun.damage_per_hit) + 2
+	for k: int in hits:
+		var from := ShipFrame.ship_to_world_point(pose, gun.mount_centre() + Vector3(0.0, 30.0, 0.0))
+		var vel := pose.basis * Vector3.DOWN * 500.0 + sc.net_velocity
+		game.projectiles.fire(from, vel, ProjectileManager.TEAM_ENEMY, false, 1.0, 0.0, 1.0)
+		await get_tree().physics_frame
+		pose = sc.display_pose
+	await get_tree().create_timer(0.5).timeout
+	var disabled := gun.is_disabled()
+	# A gunner can't fire it.
+	gun.request_enter()
+	await get_tree().create_timer(0.5).timeout
+	var ammo0 := gun.local_ammo()
+	gun.debug_trigger = true
+	await get_tree().create_timer(0.5).timeout
+	gun.debug_trigger = false
+	var wont_fire := gun.local_ammo() == ammo0
+	gun.request_leave()
+	await get_tree().create_timer(0.5).timeout
+	# Repair it from where a gunner stands, looking at the gun.
+	var feet := gun.global_transform * gun.stand_offset + Vector3(0.0, 0.02, 0.0)
+	p.position = feet
+	p.velocity = Vector3.ZERO
+	var d := gun.global_transform * gun.interact_offset - (feet + Vector3(0.0, p.head.position.y, 0.0))
+	p.rotation.y = atan2(-d.x, -d.z)
+	p.head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var focused := p.focus_hold == gun
+	p.debug_hold_interact = true
+	var steps := ceili(gun.gun.max_health / gun.gun.repair_amount) + 1
+	await get_tree().create_timer(steps * (gun.gun.repair_time + 0.1)).timeout
+	p.debug_hold_interact = false
+	await get_tree().create_timer(0.3).timeout
+	var repaired := not gun.is_disabled() and gun.health >= gun.gun.max_health - 0.01
+	var ok := disabled and wont_fire and focused and repaired
+	print("TURRET_TEST %s disabled after %d rounds=%s won't fire=%s repair focused=%s repaired=%s (health %.0f)" % [
+		"PASS" if ok else "FAIL", hits, disabled, wont_fire, focused, repaired, gun.health])
+	get_tree().quit(0 if ok else 1)
+
+
 func _autotest_jam() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var gun := game.ship.stations["ChinTurret"] as TurretStation

@@ -30,6 +30,8 @@ var game: Game
 var _rounds: Array[Round] = []
 var _tracers: MultiMesh
 var _hull_t: float = 1.0
+var _mount_t: float = 2.0
+var _turrets: Array[TurretStation] = []
 ## Ship-space centres of the engine gondolas (half extents ShipGreybox.GONDOLA_HALF).
 var _gondola_boxes: PackedVector3Array = PackedVector3Array()
 
@@ -110,7 +112,17 @@ func _physics_process(delta: float) -> void:
 		elif not dead and r.team == TEAM_ENEMY:
 			var hit := _ship_hit(pose, p0, r.pos)
 			var gondola := _gondola_hit(pose, p0, r.pos)
-			if gondola.x >= 0.0 and (hit == Vector3.INF or gondola.y <= _hull_t):
+			var mount := _turret_hit(pose, p0, r.pos)
+			var hull_t := _hull_t if hit != Vector3.INF else 2.0
+			var gondola_t := gondola.y if gondola.x >= 0.0 else 2.0
+			if mount != null and _mount_t <= hull_t and _mount_t <= gondola_t:
+				var mp := p0.lerp(r.pos, _mount_t)
+				game.fx.spark(mp)
+				if server:
+					mount.register_hit()
+					game.net_ship_hits += 1
+				dead = true
+			elif gondola.x >= 0.0 and gondola_t <= hull_t:
 				var gp := p0.lerp(r.pos, gondola.y)
 				game.fx.spark(gp)
 				if server:
@@ -132,6 +144,24 @@ func _physics_process(delta: float) -> void:
 			_rounds[i] = _rounds[_rounds.size() - 1]
 			_rounds.pop_back()
 		i -= 1
+
+
+## The turret whose mount the segment hits first, or null. Sets _mount_t.
+func _turret_hit(pose: Transform3D, a_world: Vector3, b_world: Vector3) -> TurretStation:
+	if _turrets.is_empty():
+		for s: Station in game.ship.stations.values():
+			if s is TurretStation:
+				_turrets.append(s)
+	var a := ShipFrame.world_to_ship_point(pose, a_world)
+	var b := ShipFrame.world_to_ship_point(pose, b_world)
+	var best: TurretStation = null
+	_mount_t = 2.0
+	for t: TurretStation in _turrets:
+		var u := Ballistics.segment_sphere_t(a, b, t.mount_centre(), t.gun.mount_hit_radius)
+		if u >= 0.0 and u < _mount_t:
+			_mount_t = u
+			best = t
+	return best
 
 
 ## Which engine gondola the segment hits first, and where along it: (index, t), or (-1, -1).

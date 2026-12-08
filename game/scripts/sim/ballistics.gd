@@ -30,6 +30,25 @@ static func segment_hits_sphere(a: Vector3, b: Vector3, centre: Vector3, radius:
 	return (a + ab * t).distance_squared_to(centre) <= radius * radius
 
 
+## Where the segment a->b first comes within `radius` of `centre`, as a fraction 0..1 along it.
+## 0 if a starts inside; -1 if it misses.
+static func segment_sphere_t(a: Vector3, b: Vector3, centre: Vector3, radius: float) -> float:
+	var d := b - a
+	var f := a - centre
+	var c := f.length_squared() - radius * radius
+	if c <= 0.0:
+		return 0.0
+	var aa := d.length_squared()
+	if aa < 1e-12:
+		return -1.0
+	var bb := 2.0 * f.dot(d)
+	var disc := bb * bb - 4.0 * aa * c
+	if disc < 0.0:
+		return -1.0
+	var t := (-bb - sqrt(disc)) / (2.0 * aa)
+	return t if t >= 0.0 and t <= 1.0 else -1.0
+
+
 ## Where the segment a->b first enters the axis-aligned box centred on `centre` with half extents
 ## `half`, as a fraction 0..1 along the segment. 0 if a starts inside; -1 if it misses.
 static func segment_box_t(a: Vector3, b: Vector3, centre: Vector3, half: Vector3) -> float:
