@@ -71,6 +71,7 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 ### 4.4 AI crew [Decided]
 - Orders are issued through the ship's **internal comm system**.
 - An AI crew member goes to the station you assign and keeps doing that station's job until you move them.
+- **[Proposed]** Until AI crew exist (M4), an engine gondola nobody is crewing is worked by a **stand-in** that answers telegraph orders by itself. A gondola a player is crewing answers only when that player moves the reply handle. Once AI crew arrive, the stand-ins go and uncrewed gondolas hold their throttle, as decided in 6.1.
 - **[Proposed]** Orders can be given from the bridge's main comms panel and from any speaking-tube point on the ship. Each order is a station assignment ("Jensen → Engine Gondola 2 Port"). A few task orders cover the cases a station doesn't: "patch gas cells in section X", "resupply turret Y".
 - **[Proposed]** AI crew walk the ship like players do, so a reassignment takes real travel time.
 - **[Proposed]** At turrets, AI gunners have a skill level that sets how well they lead targets. They are noticeably worse than a good human gunner.
@@ -107,6 +108,11 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 | **Gas cells ×~20** | Above the keel | Patchable fabric, a vent valve on top of each cell. Reached from the keel now; later also from side and dorsal catwalks (5.3) | Decided (access: Proposed) |
 
 There are no dedicated gun gondolas. **[Decided]** (deprecated)
+
+**Prototype layout [Proposed]** (M3 grey-box):
+- **Engine gondolas:** the engine controls (repeater and reply handle) are at the forward wall. The aft gun is on the gondola roof, reached by a ladder through a roof hatch. A door amidships on the inboard side opens onto the catwalk.
+- **Nose and tail turrets:** each sits on a platform inside its hull tip and fires through an open gun port where the envelope stops just short of the tip.
+- **Top turret:** a railed platform on the hull's back, at a frame ring, with its ladder running up between two gas cells.
 
 **Gun count:** 8 turret guns (chin, top, nose, tail, and one on each of the 4 engine gondolas).
 

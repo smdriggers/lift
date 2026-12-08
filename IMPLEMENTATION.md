@@ -220,7 +220,7 @@ Taken from `zeppelin-blender-brief.md`:
 | **M0** | Foundations | Godot project in `game/`, version pinned. Ship-fixed frame spike: walk around a grey-box keel and control car while the ship flies and turns through a test sky. Two peers on LAN walking together. Unit tests running. **Done (2026-12-07), see §9.** |
 | **M1** | Anti-aircraft slice | Control car blockout with helm and telegraphs; one turret with physics ballistics (lead + drop, ship velocity inherited); fighters doing strafe runs; plane damage and kills; tracers; a basic HUD. **Is shooting planes fun?** **Done (2026-12-08), see §10.** |
 | **M2** | Buoyancy & damage | `BuoyancySim` + `ShipMotion` fully wired. Venting, ballast and gauges. Gas cell holes and patching. Fog floor countdown and ship loss. **Done (2026-12-08), see §11.** |
-| **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. Later, timing not set: side and dorsal gas-cell catwalks (DESIGN.md §5.3). |
+| **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. Later, timing not set: side and dorsal gas-cell catwalks (DESIGN.md §5.3). **In progress, see §12.** |
 | **M4** | AI crew | Navmesh, crew orders over comms, AI at the engines, AI gunners, patching and resupply tasks. Solo play is viable. |
 | **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. |
 | **M6** | Campaign shell | Mission data, briefing, debrief, upgrades, save and load, crew roster. |
@@ -376,3 +376,54 @@ Branch `m2-buoyancy-damage`. Still grey-box; every number is a starting tunable 
 - Fog autotest: `$GODOT --headless --path game -- --solo --start-altitude=40 --fog-countdown=10 --autotest-fog`
 - Views: `bridge_stbd` (gas valves and ballast) and `keel_mid` (where `--debug-holes` puts its holes). For example: `-- --solo --no-enemies --debug-holes --view=keel_mid --pitch=40`
 - Start near the fog: `--start-altitude=60`
+
+---
+
+## 12. M3 status (2026-12-08, in progress)
+
+Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the full ship come first; the girder kit and the art come later.
+
+**Built**
+- **Crew health** (`PlayerVitals`, `PlayerData`):
+  - Health is host-authoritative, on its own synchronizer owned by the host.
+  - Enemy rounds hit crew outside the hull: the control car, turrets, gondolas and catwalks. Inside the hull, the envelope stops the round first.
+  - A killed crew member drops their station, sees a countdown, and respawns at full health on the keel amidships after 8 s (DESIGN.md §4.4 [Decided]).
+- **Engine gondolas** are walkable rooms:
+  - Reached through a door in the keel's side wall and down a railed external catwalk.
+  - Inside: the engine block, the **`EngineStation`** forward, and a ladder through a roof hatch to an aft-facing gun on the roof.
+  - The `EngineStation` has a telegraph repeater showing the bridge's order, a reply handle (W/S) and a tachometer.
+- **Telegraph loop with crew** (`EngineSim` crew modes):
+  - A gondola a player is crewing answers only when they move its reply handle.
+  - A gondola nobody is crewing uses a **stand-in** that answers by itself after the delay. This is a placeholder until AI crew in M4.
+  - With `--no-standins`, an uncrewed gondola holds its last throttle, which is the full design rule.
+- **All 8 guns are crewable** (`TurretStation`):
+  - **Chin:** M1.
+  - **Four gondola roof guns:** reached from inside each gondola.
+  - **Top:** a 24 m ladder from the keel, up frame ring 9 between two gas cells, to a railed platform on the hull's back.
+  - **Nose and tail:** short ladders from the ends of the keel to platforms inside the hull tips. The envelope stops 2 m short of each tip, leaving round **gun ports**.
+- **Ladders:** pushing towards the rungs only climbs, so you can't drift off a ladder that has nothing behind it. At the top you step off. Ladders up from the keel sit beside the walkway (x = 0.75), and the keel's side wall is cut to 0.8 m there.
+
+**Verified**
+- 45 unit tests pass.
+- Crew: the chin-turret gunner, solo and as a network client, was killed by 14 rounds, lost the station, and respawned on the keel at full health.
+- Gondola: walked from the keel down the catwalk into gondola 1 and took the engine controls. The stand-in at gondola 3 answered FLANK by itself; ours waited until the reply handle moved, then spooled to full throttle.
+- Climbs: autowalk climbs the top, nose and tail ladders onto their platforms.
+- Gunnery autotest passes from the chin, a gondola roof gun, and the top, nose and tail turrets.
+- All M1 and M2 autotests and the LAN test still pass.
+
+**Still to do for M3**
+- The girder and walkway kit, and keel bays with their contents (tanks, berths, ballast bags) along the full length.
+- The bomb bay room. Its layout is **[Open]**, waiting on the user's sketches.
+- The side and dorsal gas-cell catwalks: later, timing not set (DESIGN.md §5.3).
+- Gondola walls, glass and rails are grey-box. Players can fall off the open aft end of a gondola roof, and the fall kills them.
+- Known quirk, not caused by M3: walking forward along the keel into the turret-pit hatch from aft drops you onto its ladder, where you hang near the top until you step off.
+
+### M3 commands
+- Crew death: `$GODOT --headless --path game -- --solo --no-enemies --autotest-crew`. It also works as a client joining a host.
+- Gondola loop: `$GODOT --headless --path game -- --solo --no-enemies --autotest-gondola`. Add `--no-standins` to play with the full "uncrewed gondolas hold" rule.
+- Stations: `--station=` takes `Engine_0..3`, `GondolaGun_0..3`, `TopTurret`, `NoseTurret` or `TailTurret`.
+- Views:
+  - `gondola_N`: inside gondola N.
+  - `gondola_walk_N`: on the keel at the catwalk door.
+  - `top_ladder`, `nose_ladder`, `tail_ladder`: at the foot of each turret ladder.
+- Check a climb with `--view=top_ladder --autowalk --report-after=22`.

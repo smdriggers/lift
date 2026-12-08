@@ -57,12 +57,13 @@ Full layout: `IMPLEMENTATION.md` §2.
 - Don't use `generate_3d`, `generate_image` or `generate_video` unless the user asks. They cost money or credits.
 
 ## Running things
-Godot is the `_console.exe` in the install folder above. Run these from the repo root. Full list: `IMPLEMENTATION.md` §9, §10 and §11.
+Godot is the `_console.exe` in the install folder above. Run these from the repo root. Full list: `IMPLEMENTATION.md` §9 to §12.
 - Tests: `<godot> --headless --path game -s res://tests/run_tests.gd`. They must pass before committing.
 - After adding or renaming a `class_name`, rescan first: `<godot> --headless --path game --import`.
-- Check visually with `-- --solo --view=<bridge|bridge_stbd|nav|ladder|keel_aft|keel_mid|turret> --autotest-shot=<scratchpad png>`, then view the PNG.
+- Check visually with `-- --solo --view=<bridge|bridge_stbd|nav|ladder|keel_aft|keel_mid|turret|gondola_N|gondola_walk_N|top_ladder|nose_ladder|tail_ladder> --autotest-shot=<scratchpad png>`, then view the PNG.
 - Check gunnery with `--solo --station=ChinTurret --autogun --autotest-gunnery=90` and the bridge with `--solo --autotest-bridge`.
 - Check buoyancy, damage and the fog floor with `--solo --no-enemies --autotest-buoyancy`, `--solo --no-enemies --autotest-damage` and `--solo --start-altitude=40 --fog-countdown=10 --autotest-fog`.
+- Check crew and gondolas with `--solo --no-enemies --autotest-crew` and `--solo --no-enemies --autotest-gondola`.
 - Check networking with a headless `--host --bind=127.0.0.1 --autotest-host=10` plus `--join=127.0.0.1 --autotest-net=7 --autowalk`.
 
 ## Workflow
