@@ -13,11 +13,6 @@ const KILL_Y := -60.0
 const LOOK_DOWN_PITCH := -0.35
 const INTERACT_RANGE := 2.3
 
-## DESIGN.md §5.1: a jog of 6.6 ft/s (2 m/s) is the reference pace along the keel.
-@export var walk_speed: float = 2.0
-@export var sprint_speed: float = 3.5
-@export var climb_speed: float = 1.6
-@export var jump_velocity: float = 3.2
 @export var mouse_sensitivity: float = 0.0025
 
 var peer_id: int = 1
@@ -176,7 +171,7 @@ func _physics_process(delta: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if debug_autowalk:
 		input = Vector2(0.0, -1.0)
-	var speed := sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+	var speed := data.sprint_speed if Input.is_action_pressed("sprint") else data.walk_speed
 	var wish := transform.basis * Vector3(input.x, 0.0, input.y)
 	if wish.length() > 1.0:
 		wish = wish.normalized()
@@ -190,9 +185,9 @@ func _physics_process(delta: float) -> void:
 		if is_on_floor():
 			velocity.y = 0.0
 			if Input.is_action_just_pressed("jump"):
-				velocity.y = jump_velocity
+				velocity.y = data.jump_velocity
 			elif not _ladders.is_empty() and input.y < 0.0 and not looking_down and _facing_ladder():
-				velocity.y = climb_speed
+				velocity.y = data.climb_speed
 		else:
 			velocity.y -= GRAVITY * delta
 	move_and_slide()
@@ -256,7 +251,7 @@ func hold_text() -> String:
 
 ## On a ladder: W climbs (or descends when looking down), S does the opposite. No gravity.
 func _climb(input: Vector2, wish: Vector3, speed: float, looking_down: bool) -> void:
-	var vertical := -input.y * climb_speed
+	var vertical := -input.y * data.climb_speed
 	if looking_down:
 		vertical = -vertical
 	var horizontal := Vector3(wish.x, 0.0, wish.z) * speed * 0.5

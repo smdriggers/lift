@@ -91,6 +91,7 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 - A rigid frame of triangular lattice girders holds about 20 gas cells in netting.
 - **Keel corridor:** a one-plank-wide gangway along the bottom of the hull, the full length of the ship. It's the main route through the ship. Along it are fuel tanks, oil, water ballast bags, food lockers, berths, crew quarters and speaking tubes.
 - Walking the whole keel at a jog (6.6 ft/s) takes about 103 seconds. That's intentional.
+- **[Proposed]** Sprinting is 6 m/s, so the keel takes about half a minute at a run.
 
 ### 5.2 Spaces and stations
 
@@ -223,7 +224,7 @@ Larger guns and enemy airships with their own crews and gas cells. To be designe
 | Engines | Lose power; can catch fire | Repair kit at the engine; extinguisher for fire |
 | Turrets | Jam or get disabled | Clear the jam / repair at the mount |
 | Control surfaces | Rudder or elevator loses authority | Repair from internal catwalks |
-| Crew | Wounded | Treated at the crew quarters / medical locker |
+| Crew | Wounded | Treated at the crew quarters / medical locker. **[Open]** Deferred: the user isn't sure wounds belong in the game. Crew just have health, die and respawn for now. |
 
 Damage is located: a hit damages the part it struck.
 
