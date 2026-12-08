@@ -260,6 +260,8 @@ func _spawn_default_crew() -> void:
 		var b := spawn_bot(pos)
 		if post != "":
 			b.send_to_station(post)
+		else:
+			b.stand_by_on_keel()
 
 
 func bot_for_occupant(occupant: int) -> CrewBot:

@@ -11,6 +11,7 @@ var game: Game
 var lead_assist: bool = false
 var _status: Label
 var _station: Label
+var _panel: Label
 var _overlay: Control
 var _hit_time: float = 0.0
 var _kill_time: float = 0.0
@@ -22,6 +23,13 @@ func _ready() -> void:
 	_station.anchor_top = 1.0
 	_station.anchor_bottom = 1.0
 	_station.offset_top = -90.0
+	# Big readouts a station draws beside the view (the comms panel's crew roster), monospaced.
+	_panel = _label(Vector2(0.0, 0.0))
+	_panel.anchor_left = 0.55
+	_panel.anchor_top = 0.22
+	var mono := SystemFont.new()
+	mono.font_names = PackedStringArray(["Consolas", "Courier New", "monospace"])
+	_panel.add_theme_font_override("font", mono)
 	_overlay = Control.new()
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -74,6 +82,8 @@ func _process(delta: float) -> void:
 	else:
 		lines.append("L  lead assist %s" % ("ON" if lead_assist else "OFF"))
 	_station.text = "\n".join(lines)
+	var has_panel := p != null and p.station != null and p.station.has_method(&"panel_text")
+	_panel.text = str(p.station.call(&"panel_text")) if has_panel else ""
 	_overlay.queue_redraw()
 
 

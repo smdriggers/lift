@@ -31,6 +31,7 @@ extends Node
 ##   --autotest-jam                       jam the chin gun on its first shot, check it won't fire, clear it
 ##   --autotest-turret                    shoot out the top turret, check it won't fire, repair it at the mount
 ##   --autotest-walk                      crew bots walk, hop and climb from the keel to five stations and crew them
+##   --autotest-comms                     order crew from the comms panel: a move to a free post, then a swap
 ##   --autotest-nav                       crew nav graph: every station reachable, floor under every walked edge
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
 ##   --quit-after=S
@@ -125,6 +126,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_buoyancy()
 	if _args.has("autotest-walk"):
 		_autotest_walk()
+	if _args.has("autotest-comms"):
+		_autotest_comms()
 	if _args.has("autotest-nav"):
 		_autotest_nav()
 	if _args.has("autotest-gondola"):
@@ -610,6 +613,36 @@ func _autotest_walk() -> void:
 	print("WALK_TEST %s sent=%d crewed=%d slowest_eta=%.0fs
   %s" % ["PASS" if ok else "FAIL", sent, crewed, eta, "
   ".join(report)])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_comms() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var st := game.ship.stations
+	var comms := st["Comms"] as CommsStation
+	comms.request_enter()
+	await get_tree().create_timer(0.3).timeout
+	var entered := comms.occupant == multiplayer.get_unique_id()
+	var chin := game.bot_for_occupant(st["ChinTurret"].occupant)
+	var eng := game.bot_for_occupant(st["Engine_1"].occupant)
+	var top := game.bot_for_occupant(st["TopTurret"].occupant)
+	var panel_ok := comms.panel_text().contains(chin.crew_name) if chin != null else false
+	# The chin gunner to the (free) nose turret; the gondola 2 engineer to the dorsal gun (a swap).
+	comms.send_order(chin.bot_id, "NoseTurret")
+	comms.send_order(eng.bot_id, "TopTurret")
+	await get_tree().physics_frame
+	var eta := maxf(maxf(chin.walker.time_left(), eng.walker.time_left()), top.walker.time_left())
+	Engine.time_scale = 4.0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < int((eta / 4.0 + 3.0) * 1000.0):
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	var moved: bool = st["NoseTurret"].occupant == chin.occupant_id() and st["ChinTurret"].occupant == 0
+	var swapped: bool = st["TopTurret"].occupant == eng.occupant_id() and st["Engine_1"].occupant == top.occupant_id()
+	var ok: bool = entered and panel_ok and moved and swapped
+	print("COMMS_TEST %s entered=%s roster shown=%s chin->nose=%s engine<->dorsal swapped=%s eta=%.0fs" % [
+		"PASS" if ok else "FAIL", entered, panel_ok, moved, swapped, eta])
+	print(comms.panel_text())
 	get_tree().quit(0 if ok else 1)
 
 

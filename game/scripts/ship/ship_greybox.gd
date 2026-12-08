@@ -482,9 +482,10 @@ func _build_bridge_fixtures(f: float, zf: float, zp: float) -> void:
 func _build_navcomms_fixtures(f: float, zp: float, zr: float) -> void:
 	# Fold-down chart table, starboard.
 	_b.box(Vector3(1.25, f + 0.9, zp + 1.4), Vector3(0.6, 0.05, 1.2), &"wood")
-	# Radio operator's desk and set, port.
+	# Radio operator's desk and set, port, with the internal comms panel (crew orders).
 	_b.box(Vector3(-1.25, f + 0.75, zp + 1.5), Vector3(0.6, 0.05, 1.4), &"wood")
 	_b.box(Vector3(-1.4, f + 1.08, zp + 1.5), Vector3(0.35, 0.6, 0.7), &"gunmetal")
+	_add_station(CommsStation.make(), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.95, f, zp + 1.5)))
 	# Leather seats on tubular frames.
 	for seat_x: float in [-0.75, 0.75]:
 		_b.box(Vector3(seat_x, f + 0.45, zp + 1.5), Vector3(0.45, 0.08, 0.45), &"leather")

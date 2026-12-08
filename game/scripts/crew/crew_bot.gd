@@ -123,6 +123,12 @@ func send_to_point(pos: Vector3, task: String = "moving") -> bool:
 	return true
 
 
+## Host: leave any post and wait on the keel amidships, a little aft of the spawn.
+func stand_by_on_keel() -> bool:
+	var z := 2.0 + float(bot_id % 6) * 1.2
+	return send_to_point(Vector3(0.0, ShipDims.keel_floor_y(z), z), "standing by on the keel")
+
+
 func _go(goal: int) -> bool:
 	var g := game.nav.g
 	var start := g.nearest(position, 0.6)
@@ -176,8 +182,7 @@ func _arrived() -> void:
 		_stepping_aside = false
 		return
 	if target_station == null:
-		net_task = "idle"
-		return
+		return # a point errand: its task text (e.g. "standing by on the keel") stands
 	var xf := game.ship.global_transform.affine_inverse() * target_station.stand_transform()
 	position = xf.origin
 	walker.position = position
