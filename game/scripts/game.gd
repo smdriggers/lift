@@ -12,6 +12,10 @@ var ship_controller: ShipController
 var world: TestWorld
 var players: Node3D
 var enemies: Node3D
+## AI crew (CrewBot), in ship space.
+var crew: Node3D
+var crew_spawner: MultiplayerSpawner
+var _next_bot_id: int = 1
 var spawner: MultiplayerSpawner
 var enemy_spawner: MultiplayerSpawner
 var projectiles: ProjectileManager
@@ -119,6 +123,14 @@ func _ready() -> void:
 	spawner.spawn_path = NodePath("../Players")
 	spawner.spawn_function = _spawn_player
 	add_child(spawner)
+	crew = Node3D.new()
+	crew.name = "Crew"
+	add_child(crew)
+	crew_spawner = MultiplayerSpawner.new()
+	crew_spawner.name = "CrewSpawner"
+	crew_spawner.spawn_path = NodePath("../Crew")
+	crew_spawner.spawn_function = _spawn_bot
+	add_child(crew_spawner)
 	enemy_spawner = MultiplayerSpawner.new()
 	enemy_spawner.name = "EnemySpawner"
 	enemy_spawner.spawn_path = NodePath("../World/Enemies")
@@ -216,6 +228,31 @@ func _take_station_soon(station_name: String) -> void:
 
 func local_player() -> Player:
 	return players.get_node_or_null(str(multiplayer.get_unique_id())) as Player
+
+
+# --- AI crew ----------------------------------------------------------------------
+
+## Host: spawn a crew bot on every peer at a ship-space point; returns it (host side).
+func spawn_bot(pos: Vector3) -> CrewBot:
+	var id := _next_bot_id
+	_next_bot_id += 1
+	return crew_spawner.spawn([id, pos]) as CrewBot
+
+
+func _spawn_bot(data: Variant) -> Node:
+	var args: Array = data
+	var b := CrewBot.new()
+	b.setup(self, args[0], args[1])
+	return b
+
+
+func bots() -> Array[CrewBot]:
+	var out: Array[CrewBot] = []
+	for child: Node in crew.get_children():
+		var b := child as CrewBot
+		if b != null and not b.is_queued_for_deletion():
+			out.append(b)
+	return out
 
 
 # --- Enemies and combat -----------------------------------------------------------

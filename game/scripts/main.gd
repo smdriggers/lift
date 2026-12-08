@@ -30,6 +30,7 @@ extends Node
 ##   --autotest-holes                     hole a cell's flank and top; patch from a ring ladder and the dorsal catwalk
 ##   --autotest-jam                       jam the chin gun on its first shot, check it won't fire, clear it
 ##   --autotest-turret                    shoot out the top turret, check it won't fire, repair it at the mount
+##   --autotest-walk                      crew bots walk, hop and climb from the keel to five stations and crew them
 ##   --autotest-nav                       crew nav graph: every station reachable, floor under every walked edge
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
 ##   --quit-after=S
@@ -122,6 +123,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_bridge()
 	if _args.has("autotest-buoyancy"):
 		_autotest_buoyancy()
+	if _args.has("autotest-walk"):
+		_autotest_walk()
 	if _args.has("autotest-nav"):
 		_autotest_nav()
 	if _args.has("autotest-gondola"):
@@ -565,6 +568,41 @@ func _autotest_nav() -> void:
 		print("  wall: ", w)
 	for f: String in floating.slice(0, 20):
 		print("  no floor: ", f)
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_walk() -> void:
+	await get_tree().create_timer(0.5).timeout
+	var targets := ["NoseTurret", "TopTurret", "Engine_3", "Helm", "TailTurret"]
+	var bots: Array[CrewBot] = []
+	var sent := 0
+	for i: int in targets.size():
+		var b := game.spawn_bot(game.ship.spawn_point(i) + Vector3(0.0, 0.0, 3.0))
+		bots.append(b)
+		if b.send_to_station(targets[i]):
+			sent += 1
+	var eta := 0.0
+	for b: CrewBot in bots:
+		eta = maxf(eta, b.walker.time_left())
+	Engine.time_scale = 4.0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < int((eta / 4.0 + 3.0) * 1000.0):
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	var crewed := 0
+	var report := PackedStringArray()
+	for i: int in bots.size():
+		var b := bots[i]
+		var st := game.ship.stations[targets[i]] as Station
+		var at := (game.ship.global_transform.affine_inverse() * st.stand_transform()).origin
+		var ok_b := b.crewing() == st and b.position.distance_to(at) < 0.1
+		if ok_b:
+			crewed += 1
+		report.append("%s %s->%s %s" % [b.crew_name, targets[i], "OK" if ok_b else "NO", b.net_task])
+	var ok := sent == targets.size() and crewed == targets.size()
+	print("WALK_TEST %s sent=%d crewed=%d slowest_eta=%.0fs
+  %s" % ["PASS" if ok else "FAIL", sent, crewed, eta, "
+  ".join(report)])
 	get_tree().quit(0 if ok else 1)
 
 
