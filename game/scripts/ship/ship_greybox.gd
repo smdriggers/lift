@@ -132,7 +132,7 @@ func _define_materials() -> void:
 	_b.material(&"gondola", GreyboxBuilder.make_material(Color(0.6, 0.62, 0.64), 0.5, 0.5))
 	_b.material(&"prop", GreyboxBuilder.make_material(Color(0.12, 0.12, 0.12), 0.2, 0.6))
 	_b.material(&"gascell", GreyboxBuilder.make_material(Color(0.74, 0.68, 0.56), 0.0, 1.0))
-	var envelope := GreyboxBuilder.make_material(Color(0.72, 0.73, 0.74), 0.3, 0.55)
+	var envelope := GreyboxBuilder.make_material(Color(0.72, 0.73, 0.74), 0.3, 0.55, true)
 	envelope.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_b.material(&"envelope", envelope)
 	# M_Glass: the window-rain shader replaces this later (zeppelin-blender-brief.md §1).

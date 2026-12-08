@@ -99,8 +99,8 @@ func setup(p_game: Game, id: int, pos: Vector3, yaw: float, seed_value: int) -> 
 
 
 func _build_visual() -> void:
-	var paint := GreyboxBuilder.make_material(Color(0.5, 0.16, 0.12), 0.3, 0.6)
-	var dark := GreyboxBuilder.make_material(Color(0.15, 0.15, 0.16), 0.5, 0.5)
+	var paint := GreyboxBuilder.make_material(Color(0.5, 0.16, 0.12), 0.3, 0.6, true)
+	var dark := GreyboxBuilder.make_material(Color(0.15, 0.15, 0.16), 0.5, 0.5, true)
 	_part(BoxMesh.new(), Vector3(1.1, 1.1, 7.6), Vector3(0.0, 0.0, 0.2), paint)     # fuselage
 	_part(BoxMesh.new(), Vector3(10.5, 0.16, 1.9), Vector3(0.0, -0.1, -0.6), paint) # wings
 	_part(BoxMesh.new(), Vector3(3.8, 0.12, 1.0), Vector3(0.0, 0.2, 3.5), paint)    # tailplane
@@ -115,7 +115,7 @@ func _build_visual() -> void:
 	_prop.mesh = disc
 	_prop.position = Vector3(0.0, 0.0, -3.95)
 	_prop.rotation = Vector3(PI * 0.5, 0.0, 0.0)
-	var prop_mat := GreyboxBuilder.make_material(Color(0.1, 0.1, 0.1, 0.35), 0.0, 1.0)
+	var prop_mat := GreyboxBuilder.make_material(Color(0.1, 0.1, 0.1, 0.35), 0.0, 1.0, true)
 	prop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_prop.material_override = prop_mat
 	add_child(_prop)

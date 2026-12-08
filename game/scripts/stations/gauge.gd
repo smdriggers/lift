@@ -42,12 +42,15 @@ func _ready() -> void:
 	nmi.position = Vector3(0.0, radius * 0.35, 0.0)
 	nmi.material_override = black
 	_needle.add_child(nmi)
-	var label := Label3D.new()
-	label.text = caption
-	label.font_size = 28
-	label.pixel_size = 0.0012
-	label.modulate = Color(0.15, 0.12, 0.08)
-	label.outline_size = 0
+	# TextMesh rather than Label3D so the caption can opt out of fog like the rest of the ship.
+	var text := TextMesh.new()
+	text.text = caption
+	text.font_size = 28
+	text.pixel_size = 0.0012
+	text.depth = 0.0005
+	var label := MeshInstance3D.new()
+	label.mesh = text
+	label.material_override = GreyboxBuilder.make_material(Color(0.15, 0.12, 0.08), 0.0, 0.9)
 	label.position = Vector3(0.0, -radius * 0.45, 0.02)
 	add_child(label)
 	set_fraction(0.5)

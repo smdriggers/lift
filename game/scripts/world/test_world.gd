@@ -37,7 +37,7 @@ func _process(_delta: float) -> void:
 	if environment != null:
 		environment.sky_rotation = pose.basis.inverse().get_euler()
 		# Height fog thickens toward the fog floor; fog_height is in scene (ship) space.
-		environment.fog_height = (transform * Vector3(0.0, FOG_FLOOR_Y + 40.0, 0.0)).y
+		environment.fog_height = (transform * Vector3(0.0, FOG_FLOOR_Y + 120.0, 0.0)).y
 		# Inside the fog floor the view closes in.
 		if _base_fog_density < 0.0:
 			_base_fog_density = environment.fog_density
@@ -110,9 +110,9 @@ func _build_islands(rng: RandomNumberGenerator) -> void:
 			var s := Vector3(rng.randf_range(10.0, 30.0), rng.randf_range(8.0, 40.0), rng.randf_range(10.0, 30.0))
 			var bpos := pos + Vector3(cos(a) * d, s.y * 0.5, sin(a) * d)
 			buildings.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(s), bpos))
-	_multimesh("IslandRock", cone, rocks, GreyboxBuilder.make_material(Color(0.42, 0.36, 0.3), 0.0, 1.0))
-	_multimesh("IslandGrass", cap, caps, GreyboxBuilder.make_material(Color(0.32, 0.45, 0.22), 0.0, 1.0))
-	_multimesh("IslandBuildings", BoxMesh.new(), buildings, GreyboxBuilder.make_material(Color(0.66, 0.6, 0.54), 0.0, 0.9))
+	_multimesh("IslandRock", cone, rocks, GreyboxBuilder.make_material(Color(0.42, 0.36, 0.3), 0.0, 1.0, true))
+	_multimesh("IslandGrass", cap, caps, GreyboxBuilder.make_material(Color(0.32, 0.45, 0.22), 0.0, 1.0, true))
+	_multimesh("IslandBuildings", BoxMesh.new(), buildings, GreyboxBuilder.make_material(Color(0.66, 0.6, 0.54), 0.0, 0.9, true))
 
 
 func _build_clouds(rng: RandomNumberGenerator) -> void:
@@ -126,7 +126,7 @@ func _build_clouds(rng: RandomNumberGenerator) -> void:
 			var s := Vector3(rng.randf_range(60.0, 200.0), rng.randf_range(25.0, 55.0), rng.randf_range(60.0, 200.0))
 			var offset := Vector3(rng.randf_range(-150.0, 150.0), rng.randf_range(-15.0, 15.0), rng.randf_range(-150.0, 150.0))
 			puffs.append(Transform3D(Basis.from_scale(s), centre + offset))
-	var mat := GreyboxBuilder.make_material(Color(0.96, 0.97, 0.99), 0.0, 1.0)
+	var mat := GreyboxBuilder.make_material(Color(0.96, 0.97, 0.99), 0.0, 1.0, true)
 	mat.emission_enabled = true
 	mat.emission = Color(0.55, 0.58, 0.62)
 	var mmi := _multimesh("Clouds", puff, puffs, mat)

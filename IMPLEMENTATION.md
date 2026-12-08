@@ -162,6 +162,7 @@ Keep simulation logic in plain classes (`RefCounted` / static functions in `scri
 - **Death [Decided]:** an AI crew member who dies is removed from the roster for good. A player who dies respawns at the `SPAWN_keel_central` marker amidships after a tunable delay.
 
 ### 4.10 World [Proposed]
+- **Fog and the ship:** environment fog is for the world outside. Anything aboard the ship uses materials with fog disabled, so the interior never fogs over. New ship materials must do the same.
 - **Sky:** a procedural sky plus volumetric clouds. Choose between Godot volumetric fog and a cloud shader before the M7 art pass (deferred from M1; the test sky is enough for greybox milestones).
 - **Islands:** imported meshes placed in world space. For distant islands, swap in impostors or reduced LODs.
 - **Fog floor:** an altitude plane drawn with a fog volume and shader. `FogFloor` checks the ship's lowest point against the plane and drives the countdown.
@@ -348,6 +349,7 @@ Branch `m2-buoyancy-damage`. Still grey-box; every number is a starting tunable 
   - `FogFloorSim` (unit-tested) checks the greybox's lowest points against the fog. The 60 s clock runs down in the fog and recovers at 1 s/s once clear.
   - At zero the ship is lost and the host stops the waves. What happens next is still **[Open]**.
   - Inside the fog, visibility closes in. The HUD shows the countdown and the loss banner.
+  - Fog applies **outside the ship only**. Ship materials (`GreyboxBuilder.make_material`, which defaults to `fog = false`) ignore fog, so gondolas, the keel and the stations stay readable in the fog band and inside the fog floor. World materials (islands, clouds, fighters), the hull envelope, the glass, tracers and effects still fog. Gauge captions use `TextMesh`, not `Label3D`, so they can opt out too.
 - **HUD:** a "Lift" line showing altitude, climb, static lift, gas, ballast, pressure height, leaks and fog clearance.
 
 **Verified**
