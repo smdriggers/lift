@@ -1,0 +1,84 @@
+# Zeppelin Crew Game: Blender Build Brief
+
+For: a Claude session driving Blender through Blender MCP.
+Source: design conversations on 2026-12-07. See also `zeppelin-crew-concept.md` and the Project Tracker entry.
+
+## The game, in one paragraph
+A first-person, dieselpunk airship crew sim. Players walk around inside a war zeppelin, run between stations and fight aircraft and other airships over a world of floating islands. Everything below is for a walkable first-person interior. It will be imported into Godot 4.
+
+## How to work
+- Build things as reusable Python scripts or Geometry Nodes setups, not one-off manual edits, so parts can be regenerated and tweaked.
+- Make modular pieces: one girder family, one walkway family, and so on, repeated along the hull.
+- Start with grey-box block-outs at correct scale. Detail comes later.
+- Check your work with viewport screenshots as you go.
+- Export as glTF for Godot.
+- Work in meters: 1 ft = 0.3048 m.
+
+## Overall ship (full scale, not reduced)
+- Based on the USS Shenandoah's layout. Length is 680 ft (about 207 m), diameter is 79 ft (about 24 m).
+- A rigid frame of triangular-section lattice girders (riveted, perforated metal), with about 20 gas cells inside, held by netting.
+- **Keel corridor:** a gangway along the bottom of the hull for the full length. This is the main route. Gas cells sit above it.
+- **Along the keel:** fuel tanks, oil, water ballast bags, food lockers, sleeping berths, crew quarters and a speaking tube.
+- **Gas cell valves** on top of the cells, used for venting.
+- Gondolas hang below: the control car at the front and four engine gondolas. They connect to the keel by ladders or shafts and by external catwalks.
+- Players cannot climb girders. They stay on walkways, ladders and room floors.
+- For reference: at a jogging pace of 6.6 ft/s, walking the full keel takes about 103 seconds. The long distance is intentional.
+
+## Style (from references)
+- Exposed structure and machinery everywhere. Things are functional and visible, not hidden behind panels.
+- Lattice girders are the main visual motif, from the engine rooms to the hull interior.
+- Materials: cool grey metal and aluminum, against warm brass, copper, leather and wood.
+- Mood changes from front to back: a refined bridge (painted walls, curtains, a carpet runner), a lived-in comms area (leather seats, a canvas bunk, overhead pipes and tanks), and a raw, industrial engine room.
+- Sparse, hard lighting with deep shadows inside the hull.
+- **All gondolas should feel cramped.** Size them from the reference photos.
+
+## Spaces
+
+### 1. Control car (bridge + navigation + comms) — front gondola
+- A glazed nose with wraparound windows and glazed ceiling panels. This is the main view out and where the window-rain shader will be applied, so the glass must be separate meshes with their own material.
+- The navigating room is forward, and radio/comms is in the rear of the same car.
+- A ladder or shaft in the room leads up to the keel.
+- **Fixtures:** a helm wheel, a separate side-facing elevator wheel for altitude, the gas-venting control (lever or similar), speaking tubes with horn mouthpieces, engine telegraph dials, a compass, fold-down chart tables, a radio operator's desk with a radio set and headphones, and curtained side windows.
+- **Comms area details:** brown leather seats on tubular steel frames, a canvas bunk slung overhead on rope lacing, exposed pipes, valves and cylindrical tanks overhead, a gauge panel, riveted floor plates with access hatches, and a carrier-pigeon crate.
+- **Size:** cramped. Gauge it from the bridge and comms reference photos.
+
+### 2. Keel corridor
+- A walkway one perforated-metal plank wide, with girders on both sides and gas cell fabric pressing in. There are no proper railings.
+- Repeating bays. Build one bay as a module.
+
+### 3. Engine gondola (x4)
+- **Two engines per gondola,** side by side, with a narrow center walkway between them.
+- **Both engines drive one propeller** through a shared gearbox. Each engine has its own clutch, so either can be disconnected while the other keeps the prop turning. Model one large propeller per gondola, plus a visible gearbox and two clutch levers.
+- Lattice girder walls and ribs, and a band of windows along the upper walls and across the front.
+- **Engines:** inline engines with exhaust pipes curving up through the roof. Use blocky stand-ins first.
+- Engine telegraph dials overhead, with a reply handle for acknowledging orders. Also hand levers (a throttle for each engine), a tachometer for each engine, small fuel/oil canisters, a plain metal seat, and brass and copper fittings.
+- **Aft gun position:** one turret gun mount at the aft end of every engine gondola, covering the belly of the ship.
+- **Size:** cramped. Gauge it from the engine-room reference photo.
+- The positions are staggered along the hull so that no gondola sits in another's prop wash.
+- Reached by external catwalks.
+
+### 4. Magazine and bomb bay — amidships
+- Layout is still to be designed. Block it out as a simple room on the keel for now.
+
+### 5. Turrets
+- **On the envelope:** turrets on the top, at the nose and at the rear of the envelope. Each is reached by catwalks inside the hull. The top turret is reached by a tall ladder up from the keel.
+- **Engine gondolas:** one gun at the aft of each (see above).
+- **Possible:** one turret forward of and above the bridge. Not confirmed.
+
+### 6. Turret gun (one invented design)
+- Its look comes from the MG42 and the DP machine gun: a perforated barrel jacket, a flared cone muzzle, and stamped steel with some wood.
+- Its size and heft come from the Browning M2: large and heavy, with spade grips, a pintle or ring mount, and a belt feed from an ammo box.
+
+## Build order
+1. The control car interior, with its window glass as separate meshes ready for the rain shader in Godot.
+2. The girder and walkway module kit.
+3. The keel corridor bay.
+4. An engine gondola.
+5. Everything else.
+
+## Not decided yet
+- The magazine/bomb bay layout.
+- Whether to add the turret forward of and above the bridge.
+
+## Reference images
+See the `refs` folder in this repo.
