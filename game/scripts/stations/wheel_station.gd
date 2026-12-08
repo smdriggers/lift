@@ -12,6 +12,14 @@ var value: float = 0.0
 var use_strafe_keys: bool = true
 var value_label_neg: String = "PORT"
 var value_label_pos: String = "STBD"
+## True for the helm (rudder), false for the elevator wheel.
+var is_helm: bool = true
+## Replicated, host-owned: the bridge's standing order for an AI at this wheel (DESIGN.md §4.4):
+## a compass heading (deg) at the helm, an altitude (m) at the elevator. -1 = none yet; an AI
+## taking the wheel then holds what the ship is doing.
+var order: float = -1.0
+var _crew_data: CrewData = null
+var _last_heading: float = NAN
 var _wheel: Node3D
 var _local_value: float = 0.0
 
@@ -28,6 +36,7 @@ static func make_elevator() -> WheelStation:
 	s.name = "Elevator"
 	s.display_name = "the elevator wheel"
 	s.use_strafe_keys = false
+	s.is_helm = false
 	s.value_label_neg = "DOWN"
 	s.value_label_pos = "UP"
 	return s
@@ -73,7 +82,7 @@ func _build() -> void:
 
 
 func _synced_properties() -> PackedStringArray:
-	return PackedStringArray(["value"])
+	return PackedStringArray(["value", "order"])
 
 
 func _apply(v: Variant) -> void:
@@ -82,6 +91,45 @@ func _apply(v: Variant) -> void:
 
 func _process(_delta: float) -> void:
 	_wheel.rotation.z = -value * WHEEL_TURNS
+
+
+# --- AI helmsman / elevator man (host) ----------------------------------------------------
+
+## Host: set the standing order (comms panel or speaking tube).
+func set_order(v: float) -> void:
+	order = fposmod(v, 360.0) if is_helm else maxf(v, 0.0)
+
+
+func _occupant_changed(previous: int, current: int) -> void:
+	super(previous, current)
+	if is_inside_tree() and multiplayer.is_server() and current < 0 and order < 0.0:
+		var sc := game().ship_controller
+		set_order(sc.heading_deg() if is_helm else sc.altitude())
+
+
+func _physics_process(delta: float) -> void:
+	if occupant >= 0 or not multiplayer.is_server():
+		_last_heading = NAN
+		return
+	if _crew_data == null:
+		_crew_data = CrewData.new()
+	var sc := game().ship_controller
+	var want := 0.0
+	if is_helm:
+		var h := sc.heading_deg()
+		var rate := 0.0 if is_nan(_last_heading) else HelmsmanSim.heading_error(h, _last_heading) / delta
+		_last_heading = h
+		want = HelmsmanSim.rudder_for(HelmsmanSim.heading_error(order, h), rate, _crew_data)
+	else:
+		want = HelmsmanSim.elevator_for(order - sc.altitude(), sc.climb_rate(), _crew_data)
+	value = HelmsmanSim.turn_wheel(value, want, TURN_RATE, delta)
+
+
+## The order as the bridge reads it.
+func order_text() -> String:
+	if order < 0.0:
+		return "none"
+	return "steer %03d" % int(round(order)) if is_helm else "hold %d m" % int(round(order))
 
 
 func local_entered() -> void:

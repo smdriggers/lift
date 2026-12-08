@@ -34,6 +34,7 @@ extends Node
 ##   --autotest-comms                     order crew from the comms panel: a move to a free post, then a swap
 ##   --autotest-dc                        the riggers patch keel, ladder and dorsal holes, put out a fire, mend engine and rudder
 ##   --autotest-botdeath                  shoot the chin-turret bot: it dies for good, frees its post, is listed lost
+##   --autotest-helm                      from a keel speaking tube: send riggers to the helm and elevator, order a turn and a climb
 ##   --autotest-nav                       crew nav graph: every station reachable, floor under every walked edge
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
 ##   --quit-after=S
@@ -134,6 +135,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_dc()
 	if _args.has("autotest-botdeath"):
 		_autotest_botdeath()
+	if _args.has("autotest-helm"):
+		_autotest_helm()
 	if _args.has("autotest-nav"):
 		_autotest_nav()
 	if _args.has("autotest-gondola"):
@@ -722,6 +725,47 @@ func _autotest_botdeath() -> void:
 	var ok := died and freed and listed and gone and crew1 == crew0 - 1
 	print("BOTDEATH_TEST %s %s died_after=%d rounds post_freed=%s listed_lost=%s body_removed=%s crew %d->%d" % [
 		"PASS" if ok else "FAIL", bot_name, shots, freed, listed, gone, crew0, crew1])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_helm() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var st := game.ship.stations
+	var sc := game.ship_controller
+	var tube := st["Tube_Keel_2"] as CommsStation
+	var p := game.local_player()
+	p.position = (game.ship.global_transform.affine_inverse() * tube.stand_transform()).origin
+	tube.request_enter()
+	await get_tree().create_timer(0.3).timeout
+	var entered := tube.occupant == p.peer_id
+	var riggers: Array[CrewBot] = []
+	for b: CrewBot in game.bots():
+		if b.damage_control:
+			riggers.append(b)
+	tube.send_order(riggers[0].bot_id, "Helm")
+	tube.send_order(riggers[1].bot_id, "Elevator")
+	var course := fposmod(sc.heading_deg() + 60.0, 360.0)
+	var alt := sc.altitude() + 80.0
+	tube.send_course(course)
+	tube.send_altitude(alt)
+	var helm := st["Helm"] as WheelStation
+	var elev := st["Elevator"] as WheelStation
+	Engine.time_scale = 4.0
+	var t0 := Time.get_ticks_msec()
+	var manned_at := -1.0
+	var settled := false
+	while not settled and Time.get_ticks_msec() - t0 < 75000:
+		await get_tree().create_timer(0.5).timeout
+		var manned := helm.occupant == riggers[0].occupant_id() and elev.occupant == riggers[1].occupant_id()
+		if manned and manned_at < 0.0:
+			manned_at = (Time.get_ticks_msec() - t0) * 4.0 / 1000.0
+		settled = manned and absf(HelmsmanSim.heading_error(course, sc.heading_deg())) < 3.0 and absf(sc.altitude() - alt) < 10.0
+	var sim_s := (Time.get_ticks_msec() - t0) * 4.0 / 1000.0
+	Engine.time_scale = 1.0
+	var ok: bool = entered and settled and helm.order_text() == "steer %03d" % int(round(course)) and not sc.net_autopilot
+	print("HELM_TEST %s tube=%s wheels manned after %.0f s, on course %03d and %d m after %.0f s (heading %.1f, alt %.1f, autopilot %s)" % [
+		"PASS" if ok else "FAIL", entered, manned_at, int(round(course)), int(round(alt)), sim_s, sc.heading_deg(), sc.altitude(), sc.net_autopilot])
+	print(tube.panel_text())
 	get_tree().quit(0 if ok else 1)
 
 

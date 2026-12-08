@@ -106,6 +106,7 @@ func _ready() -> void:
 	_build_engine_gondolas()
 	_build_hull_turrets()
 	_build_dorsal()
+	_build_speaking_tubes()
 	_b.finish()
 
 
@@ -488,8 +489,8 @@ func _build_bridge_fixtures(f: float, zf: float, zp: float) -> void:
 	for side: int in [-1, 1]:
 		_b.box(Vector3(float(side) * 1.1, f + 0.55, zf + 0.45), Vector3(0.25, 1.1, 0.25), &"", true)
 		_add_station(TelegraphStation.make(side), Transform3D(Basis.IDENTITY, Vector3(float(side) * 1.1, f, zf + 0.45)))
-	# Speaking-tube horn by the partition.
-	_b.strut(Vector3(-1.4, f + 2.3, zp - 0.2), Vector3(-1.4, f + 1.5, zp - 0.2), 0.06, &"brass")
+	# Speaking tube by the partition, port side: crew orders from the bridge (DESIGN.md §4.4).
+	_add_station(CommsStation.make_tube("Tube_Bridge", "the bridge speaking tube"), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.9, f, zp - 0.4)))
 
 
 func _build_navcomms_fixtures(f: float, zp: float, zr: float) -> void:
@@ -799,6 +800,32 @@ func _floor_piece(x0: float, x1: float, z0: float, z1: float, y: float) -> void:
 	if x1 - x0 < 0.01 or z1 - z0 < 0.01:
 		return
 	_b.box(Vector3((x0 + x1) * 0.5, y, (z0 + z1) * 0.5), Vector3(x1 - x0, 0.1, z1 - z0), &"plank")
+
+
+# --- Speaking tubes (DESIGN.md §4.4) ---------------------------------------------------
+
+## Speaking tubes along the keel and on the dorsal catwalk: crew orders from anywhere along the
+## ship. Each horn hangs on the port side; its user stands on the walkway facing it.
+const KEEL_TUBE_Z := [-47.0, -5.0, 32.0, 62.0]
+const DORSAL_TUBE_Z := -5.0
+
+
+func _build_speaking_tubes() -> void:
+	var face_port := Basis(Vector3.UP, PI * 0.5)
+	for i: int in KEEL_TUBE_Z.size():
+		var z: float = KEEL_TUBE_Z[i]
+		_add_station(CommsStation.make_tube("Tube_Keel_%d" % (i + 1), "the keel speaking tube (%s)" % _tube_place(z)),
+			Transform3D(face_port, Vector3(-0.5, ShipDims.keel_floor_y(z), z)))
+	_add_station(CommsStation.make_tube("Tube_Dorsal", "the dorsal speaking tube"),
+		Transform3D(face_port, Vector3(-0.5, ShipDims.dorsal_floor_y(DORSAL_TUBE_Z), DORSAL_TUBE_Z)))
+
+
+static func _tube_place(z: float) -> String:
+	if z < -30.0:
+		return "forward"
+	if z < 20.0:
+		return "amidships"
+	return "aft" if z < 50.0 else "far aft"
 
 
 # --- Ring ladders and the dorsal catwalk (DESIGN.md §5.3) -------------------------

@@ -73,6 +73,8 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 - An AI crew member goes to the station you assign and keeps doing that station's job until you move them.
 - **[Decided]** ~~Until AI crew exist (M4), an engine gondola nobody is crewing is worked by a stand-in.~~ Since M4 the stand-ins are gone: a gondola crewed by AI answers telegraph orders after a short delay, a gondola a player is crewing answers only when that player moves the reply handle, and an uncrewed gondola holds its throttle (6.1).
 - **[Proposed]** The main comms panel is at the radio operator's desk in the nav/comms room. It lists the AI crew with what each is doing; you pick a crew member and a post. Posts are any station, "damage control" or "stand by on the keel". Sending someone to a post another AI holds swaps the two.
+- **[Proposed]** Speaking tubes are on the bridge, at four points along the keel and on the dorsal catwalk. Each gives the same orders as the main panel.
+- **[Proposed]** The bridge's standing orders are part of the panel: a course for the helm and an altitude for the elevator. An AI at the helm or elevator wheel steers for them, so the captain can leave the bridge.
 - **[Proposed]** A player can take over any station an AI is crewing. The AI steps aside, stands by and takes the station back when the player leaves.
 - **[Proposed]** AI on damage control take the most urgent job first: fires, then gas-cell holes, engine repairs, control cables, then unmanned gun mounts. They work each job as long as a player would.
 - **[Proposed]** Solo play starts with eight AI crew at their posts: an engineer in each of the four gondolas, gunners at the chin turret and the dorsal gun, and two riggers on damage control.

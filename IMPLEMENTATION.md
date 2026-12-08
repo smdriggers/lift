@@ -493,10 +493,12 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 - **AI gunners:** see §4.6. A bot at a shot-out mount repairs it itself at a player's pace; a player can lend a hand on a bot-crewed mount.
 - **Comms panel** (`CommsStation`) at the radio desk in nav/comms: W/S picks a crew member, A/D a post (every station, "damage control", or "stand by on the keel"), Space sends. The HUD draws the roster with each bot's task. Sending a bot to a post another bot holds swaps the two.
 - **Damage control** (`Game.damage_jobs`, `CrewBot._dc_step`): every hold-E job system lists its jobs and where a worker stands (`bot_jobs()`). A bot on damage control takes the most urgent unclaimed job (fires, then gas leaks, engine repair, control cables, empty gun mounts; nearest first), walks there and works it for the same hold time a player would. Claims stop two bots taking one job. With nothing to do it stands by on the keel.
+- **Speaking tubes** (`CommsStation.make_tube`): the same order panel at six more points: the bridge (port side by the partition, replacing the decorative horn), four along the keel on the port side (z −47, −5, 32, 62) and one on the dorsal catwalk (z −5). Each is a brass horn on a pipe hung from the girders, over the walkway. Comms points aren't posts, so bots can't be sent to them.
+- **Bridge standing orders and the AI helmsman** (`HelmsmanSim`, `WheelStation.order`): the panel has two more rows under the crew, a course for the helm (A/D in 10° steps) and an altitude for the elevator (50 m steps). Each wheel keeps its standing order, replicated. An AI at the helm steers for the course and an AI at the elevator wheel holds the altitude, turning the wheel no faster than a player can. An AI that takes a wheel with no order holds what the ship is doing. A player or bot at the helm switches the autopilot off as before.
 - **Bot deaths** (DESIGN.md §4.5 [Decided]): bots have 100 health and enemy rounds hit them like players (crew outside the hull). A killed bot drops its post and job, lies for 8 s, then is removed for good. The HUD status counts AI crew and lists the lost. There's no replacement yet: the roster is M6.
 
 **Verified**
-- 75 unit tests pass (nav graph, walker).
+- 78 unit tests pass (nav graph, walker, helmsman: holds a new heading within 2° and climbs 100 m without overshooting 15 m).
 - Nav: all 19 stations reachable from the keel spawn; floor under every walked edge; no walls across any. The longest trip (tail to nose turret) is 113 m.
 - Walk: five bots sent from amidships reached and crewed the nose turret, the dorsal gun, gondola 4's engine, the helm and the tail turret (slowest trip 32 s).
 - Comms: the chin gunner went to the free nose turret; the gondola 2 engineer sent to the dorsal gun swapped with its gunner.
@@ -507,8 +509,8 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 
 **Still to do for M4**
 - Resupply tasks (DESIGN.md §4.4 [Proposed]): there's no ammo supply to fetch yet.
-- Speaking tubes as order points along the ship (DESIGN.md §4.4 [Proposed]).
-- A bot at the helm or elevator has no behaviour (the autopilot flies until a player takes the helm).
+- The default solo crew has no helmsman: the autopilot circles until you take the helm or send someone there.
+- AI gunners all have the same skill.
 - A bot killed on a ladder stays where it died; no falling.
 
 ### M4 commands
@@ -518,4 +520,5 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 - Comms orders: `--solo --no-enemies --autotest-comms`. See the panel with `--solo --view=nav --station=Comms`.
 - Damage control: `--solo --no-enemies --autotest-dc`.
 - Bot death: `--solo --no-enemies --autotest-botdeath`.
+- Speaking tube and helmsman: `--solo --no-enemies --autotest-helm`. From the amidships keel tube the riggers were sent to the helm and elevator (manned 18 s later), then a 60° turn and an 80 m climb were ordered; the ship settled on both by itself. See a tube with `--view=keel_mid --station=Tube_Keel_2`.
 - `--no-crew` starts with no AI aboard (every station free). `--station=Comms` takes the comms panel.

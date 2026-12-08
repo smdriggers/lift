@@ -28,3 +28,10 @@ extends Resource
 ## damage control. [Proposed]
 @export var default_posts: PackedStringArray = PackedStringArray([
 	"Engine_0", "Engine_1", "Engine_2", "Engine_3", "ChinTurret", "TopTurret", "", ""])
+
+## AI helmsman (HelmsmanSim): rudder per degree off course, and per deg/s of turn (damping).
+@export var helm_gain: float = 0.06
+@export var helm_damping: float = 0.5
+## AI elevator man: elevator per metre off the ordered altitude, and per m/s of climb.
+@export var elevator_gain: float = 0.02
+@export var elevator_damping: float = 0.25
