@@ -70,7 +70,8 @@ func _process(delta: float) -> void:
 	else:
 		lines.append("WASD move  Shift sprint  Space jump  E use  Esc free mouse   Ladders: W climbs, look down + W descends")
 	if p != null:
-		lines.append("Health %d   L  lead assist %s" % [ceili(p.vitals.health), "ON" if lead_assist else "OFF"])
+		var wound := "   WOUNDED: get treated at the medical locker (keel, amidships)" if p.vitals.is_wounded() else ""
+		lines.append("Health %d%s   L  lead assist %s" % [ceili(p.vitals.health), wound, "ON" if lead_assist else "OFF"])
 	else:
 		lines.append("L  lead assist %s" % ("ON" if lead_assist else "OFF"))
 	_station.text = "\n".join(lines)

@@ -424,10 +424,15 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
   - A round that hits a fin costs its surface 5 health. Authority (the share of the wheel's input that reaches `ShipMotion`) falls from 100% to 30% as health drops, then to nothing when the surface is shot away.
   - Repair from inside the hull: hold E at the rudder or elevator cable quadrant, at the aft end of the keel on the port side. 3 s per step, +25 health.
   - The HUD status lists both surfaces.
+- **Crew wounds** (`Wounds`, `PlayerData`, `MedicalLocker`), from DESIGN.md §8 [Proposed]:
+  - Below 40% health a crew member is wounded: they move at 65% speed and can't sprint. There's no natural healing.
+  - Treatment is at a medical locker on the keel amidships (port side, z = 5), near the respawn point. Hold E for 2.5 s per treatment, +35 health; the host only treats someone standing at the locker.
+  - The locker stands in for the crew quarters' medical locker until the keel bays are built.
 - **Ladders:** pushing towards the rungs only climbs, so you can't drift off a ladder that has nothing behind it. At the top you step off. Ladders up from the keel sit beside the walkway (x = 0.75), and the keel's side wall is cut to 0.8 m there.
 
 **Verified**
-- 61 unit tests pass.
+- 63 unit tests pass.
+- Medic: a player at 25 health walked at 1.3 m/s instead of 2.0, then was treated back to 100 at the locker.
 - Controls: 22 rounds down through the top fin shot the rudder away (the autopilot's 0.6 rudder became 0), leaving the elevator untouched. Repaired at the cable quadrant, the full 0.6 came back.
 - In a 2-minute fight from the tail turret the fins took no damage: they're thin and mostly seen edge-on. Tunable through `ControlSurfaceData.damage_per_hit`.
 - Holes: a flank hit and a top hit were patched from ring ladder 9 and from the dorsal catwalk. This test is host-only: clients can't create holes, and the client's patch path is covered by the damage test.
@@ -451,6 +456,7 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 - Known quirk, not caused by M3: walking forward along the keel into the turret-pit hatch from aft drops you onto its ladder, where you hang near the top until you step off.
 
 ### M3 commands
+- Wounds: `$GODOT --headless --path game -- --solo --no-enemies --autotest-medic`.
 - Control surfaces: `$GODOT --headless --path game -- --solo --no-enemies --autotest-controls`.
 - Holes on cell faces and tops: `$GODOT --headless --path game -- --solo --no-enemies --autotest-holes`.
 - Views: `dorsal` (on the dorsal catwalk amidships) and `dorsal_gun_ladder`. `top_ladder` is now the foot of ring ladder 9.

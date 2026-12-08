@@ -25,6 +25,7 @@ extends Node
 ##   --autotest-crew                      shoot the chin-turret gunner; check death and keel respawn
 ##   --no-standins                        uncrewed engine gondolas hold their throttle
 ##   --autotest-engine                    shoot gondola 2, set its engine alight, put it out and repair it
+##   --autotest-medic                     wound the player, check they're slowed, treat them at the medical locker
 ##   --autotest-controls                  shoot away the rudder, check the helm stops working, repair it in the keel
 ##   --autotest-holes                     hole a cell's flank and top; patch from a ring ladder and the dorsal catwalk
 ##   --autotest-jam                       jam the chin gun on its first shot, check it won't fire, clear it
@@ -124,6 +125,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_gondola()
 	if _args.has("autotest-turret"):
 		_autotest_turret()
+	if _args.has("autotest-medic"):
+		_autotest_medic()
 	if _args.has("autotest-controls"):
 		_autotest_controls()
 	if _args.has("autotest-holes"):
@@ -331,6 +334,45 @@ func _autotest_turret() -> void:
 	var ok := disabled and wont_fire and focused and repaired
 	print("TURRET_TEST %s disabled after %d rounds=%s won't fire=%s repair focused=%s repaired=%s (health %.0f)" % [
 		"PASS" if ok else "FAIL", hits, disabled, wont_fire, focused, repaired, gun.health])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_medic() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var p := game.local_player()
+	var server := multiplayer.is_server()
+	# Wounding is host-side, so this test runs on the host (solo).
+	if server:
+		p.vitals.apply_damage(p.data.max_health * 0.75)
+	await get_tree().create_timer(0.3).timeout
+	var wounded := p.vitals.is_wounded()
+	# Walk 2 s wounded, measuring the pace.
+	var start := p.position
+	p.rotation.y = 0.0
+	p.debug_autowalk = true
+	await get_tree().create_timer(2.0).timeout
+	p.debug_autowalk = false
+	var pace := Vector2(p.position.x - start.x, p.position.z - start.z).length() / 2.0
+	# Treat at the locker until healed.
+	var point := MedicalLocker.position_in_ship()
+	p.position = Vector3(0.0, ShipDims.keel_floor_y(point.z) + 0.05, point.z)
+	p.velocity = Vector3.ZERO
+	for k: int in 3:
+		var d := point - (p.position + Vector3(0.0, p.head.position.y, 0.0))
+		p.rotation.y = atan2(-d.x, -d.z)
+		p.head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+		await get_tree().physics_frame
+	var focused := p.focus_hold == game.medical_locker
+	p.debug_hold_interact = true
+	var steps := ceili(p.data.max_health / p.data.treat_amount) + 1
+	await get_tree().create_timer(steps * (p.data.treat_time + 0.1)).timeout
+	p.debug_hold_interact = false
+	await get_tree().create_timer(0.3).timeout
+	var healed := p.vitals.health >= p.data.max_health - 0.01 and not p.vitals.is_wounded()
+	var slowed := pace < p.walk_speed * 0.8
+	var ok := wounded and slowed and focused and healed
+	print("MEDIC_TEST %s wounded=%s pace %.2f m/s (walk %.1f) treat focused=%s healed=%s (health %.0f)" % [
+		"PASS" if ok else "FAIL", wounded, pace, p.walk_speed, focused, healed, p.vitals.health])
 	get_tree().quit(0 if ok else 1)
 
 

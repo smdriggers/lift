@@ -176,7 +176,9 @@ func _physics_process(delta: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if debug_autowalk:
 		input = Vector2(0.0, -1.0)
-	var speed := sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+	var wounded := vitals.is_wounded()
+	var speed := sprint_speed if Input.is_action_pressed("sprint") and not wounded else walk_speed
+	speed *= Wounds.speed_factor(vitals.health, data)
 	var wish := transform.basis * Vector3(input.x, 0.0, input.y)
 	if wish.length() > 1.0:
 		wish = wish.normalized()
