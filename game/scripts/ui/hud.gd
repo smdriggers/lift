@@ -72,7 +72,10 @@ func _process(delta: float) -> void:
 			game.gas_damage.cell_of(p.focus_hole) + 1, "#".repeat(bar), "-".repeat(20 - bar)])
 	else:
 		lines.append("WASD move  Shift sprint  Space jump  E use  Esc free mouse   Ladders: W climbs, look down + W descends")
-	lines.append("L  lead assist %s" % ("ON" if lead_assist else "OFF"))
+	if p != null:
+		lines.append("Health %d   L  lead assist %s" % [ceili(p.vitals.health), "ON" if lead_assist else "OFF"])
+	else:
+		lines.append("L  lead assist %s" % ("ON" if lead_assist else "OFF"))
 	_station.text = "\n".join(lines)
 	_overlay.queue_redraw()
 
@@ -99,6 +102,13 @@ func _draw_overlay() -> void:
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			_overlay.draw_line(c + d * 8.0, c + d * 16.0, col, 2.0)
 	_draw_fog_warning(size)
+	if p != null and p.is_dead():
+		var font := ThemeDB.fallback_font
+		var text := "YOU WERE KILLED  -  respawning on the keel in %d s" % p.vitals.respawn_in
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		_overlay.draw_rect(Rect2(Vector2.ZERO, size), Color(0.35, 0.0, 0.0, 0.35))
+		_overlay.draw_string_outline(font, Vector2((size.x - w) * 0.5, size.y * 0.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, Color(0, 0, 0, 0.8))
+		_overlay.draw_string(font, Vector2((size.x - w) * 0.5, size.y * 0.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(1.0, 0.85, 0.8))
 	if _kill_time > 0.0:
 		var font := ThemeDB.fallback_font
 		_overlay.draw_string(font, c + Vector2(-24, -40), "KILL", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1.0, 0.3, 0.25))

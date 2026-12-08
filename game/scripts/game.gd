@@ -170,6 +170,7 @@ func _spawn_player(data: Variant) -> Node:
 		xf = ship.debug_view(debug_view)
 	var p := Player.new()
 	p.setup(peer_id, xf.origin, xf.basis.get_euler().y)
+	p.respawn_position = ship.spawn_point(index)
 	if is_local:
 		p.head.rotation.x = deg_to_rad(debug_pitch_deg)
 		p.debug_autowalk = debug_autowalk

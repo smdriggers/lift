@@ -21,6 +21,7 @@ extends Node
 ##   --debug-holes                        host: hole the gas cells after 1 s
 ##   --start-altitude=M --fog-countdown=S override the start altitude and fog clock
 ##   --autotest-fog                       sink into the fog floor; check countdown and loss
+##   --autotest-crew                      shoot the chin-turret gunner; check death and keel respawn
 ##   --quit-after=S
 
 const INPUT_KEYS := {
@@ -110,6 +111,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_bridge()
 	if _args.has("autotest-buoyancy"):
 		_autotest_buoyancy()
+	if _args.has("autotest-crew"):
+		_autotest_crew()
 	if _args.has("autotest-fog"):
 		_autotest_fog()
 	if _args.has("debug-holes"):
@@ -245,6 +248,36 @@ func _autotest_buoyancy() -> void:
 	var ok := absf(lift0) < 5.0 and absf(lift_dropped - lift0 - 2.0 * sc.buoyancy.data.ballast_bag_mass) < 20.0 		and climb > 0.5 and absf(lift_dropped - lift_vented - expected_vent) < expected_vent * 0.15 		and valves.occupant == multiplayer.get_unique_id() and ballast.occupant == 0
 	print("BUOYANCY_TEST %s lift %+.0f -> ballast %+.0f (climb %.2f m/s) -> vented %+.0f (expected -%.0f) ballast=%s" % [
 		"PASS" if ok else "FAIL", lift0, lift_dropped, climb, lift_vented, expected_vent, sc.net_ballast])
+	get_tree().quit(0 if ok else 1)
+
+
+## Crew the chin turret, rake it with enemy rounds from ahead, and check the gunner dies,
+## loses the station, and respawns on the keel amidships at full health.
+func _autotest_crew() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var turret := game.ship.stations["ChinTurret"] as TurretStation
+	turret.request_enter()
+	await get_tree().create_timer(0.5).timeout
+	var p := game.local_player()
+	var sc := game.ship_controller
+	var was_gunner := turret.occupant == p.peer_id
+	var health0 := p.vitals.health
+	var shots := 0
+	while not p.is_dead() and shots < 60:
+		var target := ShipFrame.ship_to_world_point(sc.display_pose, p.position + Vector3(0.0, 1.0, 0.0))
+		var from := ShipFrame.ship_to_world_point(sc.display_pose, p.position + Vector3(0.0, -4.0, -80.0))
+		var vel := (target - from).normalized() * 600.0 + sc.net_velocity
+		game.projectiles.fire(from, vel, ProjectileManager.TEAM_ENEMY, true, 8.0, 0.0, 2.0)
+		shots += 1
+		await get_tree().create_timer(0.1).timeout
+	await get_tree().create_timer(0.3).timeout
+	var died := p.is_dead()
+	var freed := turret.occupant == 0
+	await get_tree().create_timer(p.data.respawn_delay + 1.0).timeout
+	var on_keel := absf(p.position.z) < 3.0 and absf(p.position.y - ShipDims.keel_floor_y(p.position.z)) < 0.3
+	var ok := was_gunner and health0 == p.data.max_health and died and freed and not p.is_dead() 		and p.vitals.health == p.data.max_health and on_keel and p.station == null
+	print("CREW_TEST %s gunner=%s died_after=%d rounds station_freed=%s respawned=%s on_keel=%s pos=%s health=%.0f" % [
+		"PASS" if ok else "FAIL", was_gunner, shots, freed, not p.is_dead(), on_keel, p.position, p.vitals.health])
 	get_tree().quit(0 if ok else 1)
 
 

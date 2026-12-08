@@ -111,6 +111,13 @@ func _physics_process(delta: float) -> void:
 				if server:
 					game.register_ship_hit(hit)
 				dead = true
+			else:
+				var victim := _player_hit(pose, p0, r.pos)
+				if victim != null:
+					game.fx.flash(ShipFrame.ship_to_world_point(pose, victim.position + Vector3(0.0, 1.0, 0.0)))
+					if server:
+						victim.vitals.apply_damage(r.damage)
+					dead = true
 		if dead:
 			_rounds[i] = _rounds[_rounds.size() - 1]
 			_rounds.pop_back()
@@ -130,6 +137,26 @@ func _ship_hit(pose: Transform3D, a_world: Vector3, b_world: Vector3) -> Vector3
 		if absf(q.z) < ShipDims.LENGTH * 0.5 and Vector2(q.x, q.y - ShipDims.AXIS_Y).length() < ShipDims.hull_radius(q.z):
 			return ShipFrame.ship_to_world_point(pose, q)
 	return Vector3.INF
+
+
+## The first living crew member the segment passes through, or null. Crew inside the hull are
+## covered by _ship_hit (the envelope stops the round first); this catches crew outside it:
+## the control car, turrets and gondolas.
+func _player_hit(pose: Transform3D, a_world: Vector3, b_world: Vector3) -> Player:
+	var a := ShipFrame.world_to_ship_point(pose, a_world)
+	var b := ShipFrame.world_to_ship_point(pose, b_world)
+	# Cheap reject: nobody is far outside the ship.
+	var mid := (a + b) * 0.5
+	if absf(mid.z) > ShipDims.LENGTH * 0.6 + a.distance_to(b) or absf(mid.x) > 40.0 + a.distance_to(b):
+		return null
+	for node: Node in game.players.get_children():
+		var p := node as Player
+		if p == null or p.is_dead():
+			continue
+		for c: Vector3 in p.hit_centres():
+			if Ballistics.segment_hits_sphere(a, b, c, p.data.hit_radius):
+				return p
+	return null
 
 
 func _process(_delta: float) -> void:

@@ -21,7 +21,10 @@ const INTERACT_RANGE := 2.3
 @export var mouse_sensitivity: float = 0.0025
 
 var peer_id: int = 1
+## Where this crew member respawns after being killed: the keel, amidships.
 var respawn_position: Vector3 = Vector3.ZERO
+var data: PlayerData
+var vitals: PlayerVitals
 ## Test hook: walk forward without input (used by the network autotest).
 var debug_autowalk: bool = false
 var head: Node3D
@@ -88,7 +91,15 @@ func setup(p_peer_id: int, spawn: Vector3, yaw: float) -> void:
 	sync.replication_config = cfg
 	add_child(sync)
 
+	data = PlayerData.new()
+	vitals = PlayerVitals.new(self, data)
+	add_child(vitals)
+	vitals.died.connect(_on_died)
+	vitals.revived.connect(_on_revived)
+
 	set_multiplayer_authority(p_peer_id, true)
+	# Health is decided by the host.
+	vitals.set_multiplayer_authority(1, true)
 
 
 func _ready() -> void:
@@ -125,7 +136,7 @@ func detach_station() -> void:
 # --- Input ----------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_multiplayer_authority():
+	if not is_multiplayer_authority() or vitals.dead:
 		return
 	if event.is_action_pressed("interact"):
 		if station != null:
@@ -147,6 +158,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not is_multiplayer_authority():
+		return
+	if vitals.dead:
+		focus = null
+		focus_hole = -1
+		patch_progress = 0.0
 		return
 	if station != null:
 		focus = null
@@ -243,6 +259,31 @@ func ladder_entered(area: Area3D) -> void:
 
 func ladder_exited(area: Area3D) -> void:
 	_ladders.erase(area)
+
+
+func is_dead() -> bool:
+	return vitals.dead
+
+
+## Ship-space centres of the body's hit spheres.
+func hit_centres() -> Array[Vector3]:
+	return [position + Vector3(0.0, 0.45, 0.0), position + Vector3(0.0, 1.05, 0.0), position + Vector3(0.0, 1.55, 0.0)]
+
+
+func _on_died() -> void:
+	body_mesh.visible = false
+	if is_multiplayer_authority():
+		# Slump: look down at the deck until respawn.
+		head.rotation.x = -1.2
+
+
+func _on_revived() -> void:
+	body_mesh.visible = not is_multiplayer_authority()
+	if is_multiplayer_authority():
+		if station != null:
+			detach_station()
+		head.rotation.x = 0.0
+		respawn()
 
 
 func respawn() -> void:
