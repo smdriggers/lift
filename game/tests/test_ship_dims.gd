@@ -33,3 +33,15 @@ func test_full_keel_jog_takes_about_a_minute_and_a_half() -> void:
 	var ext := ShipDims.keel_extent()
 	var seconds := (ext.y - ext.x) / JOG_SPEED
 	check(seconds > 80.0 and seconds < 110.0, "keel jog time %.0f s (design: ~103 s for the full hull)" % seconds)
+
+
+func test_gas_cells_cover_the_frame() -> void:
+	check(ShipDims.GAS_CELL_COUNT == 20, "about 20 cells")
+	check(ShipDims.gas_cell_index(0.0) >= 0, "a cell amidships")
+	check(ShipDims.gas_cell_index(-ShipDims.LENGTH * 0.5) == -1, "no cell at the nose tip")
+	for i: int in ShipDims.GAS_CELL_COUNT:
+		check(ShipDims.gas_cell_index(ShipDims.gas_cell_z(i)) == i, "cell %d centre maps back" % i)
+	var total := 0.0
+	for v: float in ShipDims.gas_cell_volumes():
+		total += v
+	check_near(total, ShipDims.GAS_VOLUME, 1.0, "volumes sum to the ship's capacity")

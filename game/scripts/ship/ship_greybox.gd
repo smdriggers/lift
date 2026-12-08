@@ -30,7 +30,6 @@ const TURRET_DEPTH := 2.7       # keel floor to turret-pit floor
 const TUB_RADIUS := 1.7
 const TUB_WALL := 1.05
 
-const FRAME_RINGS := 21
 const RING_SIDES := 20
 const ENGINE_GONDOLAS := [Vector2(-1.0, -30.0), Vector2(1.0, -20.0), Vector2(-1.0, 35.0), Vector2(1.0, 45.0)]
 
@@ -161,11 +160,10 @@ func _hull_vertex(st: SurfaceTool, z: float, a: float) -> void:
 
 
 func _build_frame_and_gas_cells() -> void:
-	var z_start := -ShipDims.LENGTH * 0.5 + 8.0
-	var spacing := (ShipDims.LENGTH - 16.0) / float(FRAME_RINGS - 1)
+	var spacing := ShipDims.frame_spacing()
 	var prev: Array[Vector3] = []
-	for i: int in FRAME_RINGS:
-		var z := z_start + spacing * i
+	for i: int in ShipDims.FRAME_RINGS:
+		var z := ShipDims.frame_z(i)
 		var r := ShipDims.hull_radius(z) - 0.25
 		var pts: Array[Vector3] = []
 		for k: int in RING_SIDES:
@@ -178,9 +176,9 @@ func _build_frame_and_gas_cells() -> void:
 			for k: int in range(0, RING_SIDES, 2):
 				_b.strut(prev[k], pts[k], 0.16, &"girder")
 		prev = pts
-		if i < FRAME_RINGS - 1:
-			var zm := z + spacing * 0.5
-			var cell_r := ShipDims.hull_radius(zm) - 1.8
+		if i < ShipDims.GAS_CELL_COUNT:
+			var zm := ShipDims.gas_cell_z(i)
+			var cell_r := ShipDims.gas_cell_radius(i)
 			if cell_r > 1.0:
 				var cyl := CylinderMesh.new()
 				cyl.top_radius = cell_r

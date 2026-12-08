@@ -1,0 +1,94 @@
+extends TestCase
+
+const DT := 1.0 / 60.0
+const H := 600.0
+
+
+func _sim() -> BuoyancySim:
+	var b := BuoyancySim.new(ShipDims.gas_cell_volumes())
+	b.weigh_off(H)
+	return b
+
+
+func _run(b: BuoyancySim, seconds: float, h: float = H, throttle: float = 0.0) -> void:
+	for i: int in int(seconds / DT):
+		b.step(DT, h, throttle)
+
+
+func test_air_density_matches_isa() -> void:
+	check_near(BuoyancySim.air_density(0.0), 1.225, 0.0001, "sea level")
+	check_near(BuoyancySim.air_density(1000.0), 1.112, 0.002, "1000 m")
+	check_near(BuoyancySim.altitude_for_density(BuoyancySim.air_density(1500.0)), 1500.0, 0.5, "inverse")
+
+
+func test_weigh_off_is_neutral_with_headroom() -> void:
+	var b := _sim()
+	check_near(b.net_lift_kg(), 0.0, 1.0, "neutral after weigh-off")
+	check(b.pressure_height() > H + 500.0, "pressure height well above the start (got %.0f)" % b.pressure_height())
+	_run(b, 10.0)
+	check_near(b.net_lift_kg(), 0.0, 1.0, "stays neutral with nothing happening")
+
+
+func test_ballast_release_adds_lift_and_runs_out() -> void:
+	var b := _sim()
+	b.release_ballast(0)
+	_run(b, 1.0)
+	check(b.net_lift_kg() > 200.0, "draining bag lightens the ship")
+	_run(b, 10.0)
+	check_near(b.net_lift_kg(), b.data.ballast_bag_mass, 1.0, "the whole bag is gone")
+	check_near(b.ballast[0], 0.0, 0.001, "bag empty")
+	check_near(b.ballast[1], b.data.ballast_bag_mass, 0.001, "other bags untouched")
+
+
+func test_venting_loses_lift_permanently() -> void:
+	var b := _sim()
+	b.vent_open = 1.0
+	_run(b, 5.0)
+	b.vent_open = 0.0
+	var lost := -b.net_lift_kg()
+	check_near(lost, b.data.vent_rate * 5.0 * b.data.lift_per_std_m3, 5.0, "lift lost matches vent rate")
+	_run(b, 5.0)
+	check_near(-b.net_lift_kg(), lost, 0.5, "lift does not come back")
+
+
+func test_holes_leak_until_patched() -> void:
+	var b := _sim()
+	var id := b.add_damage(10, Vector3(0, 5, 0))
+	check(b.open_hole_count() == 1, "one hole")
+	_run(b, 10.0)
+	var lost := -b.net_lift_kg()
+	check(lost > 1.0, "hole leaks (lost %.2f kg)" % lost)
+	b.patch_hole(id)
+	check(b.open_hole_count() == 0, "patched")
+	_run(b, 10.0)
+	check_near(-b.net_lift_kg(), lost, 0.01, "patch stops the leak but lost gas stays lost")
+
+
+func test_nearby_hits_grow_one_hole() -> void:
+	var b := _sim()
+	var a := b.add_damage(4, Vector3(0, 5, 0))
+	var c := b.add_damage(4, Vector3(1, 5, 0))
+	var d := b.add_damage(4, Vector3(8, 5, 0))
+	var e := b.add_damage(5, Vector3(1, 5, 0))
+	check(a == c, "close hit enlarges the same hole")
+	check(a != d, "far hit opens a new hole")
+	check(a != e, "a hit in another cell opens a new hole")
+	check_near(b.hole_area[a], 2.0 * b.data.hole_area_per_hit, 0.0001, "hole doubled")
+
+
+func test_climbing_past_pressure_height_vents() -> void:
+	var b := _sim()
+	var ph := b.pressure_height()
+	_run(b, 1.0, ph - 50.0)
+	check(not b.auto_venting, "no venting below pressure height")
+	var gas_before := b.total_gas()
+	_run(b, 1.0, ph + 200.0)
+	check(b.auto_venting, "venting above pressure height")
+	check(b.total_gas() < gas_before, "gas lost")
+	check_near(b.pressure_height(), ph + 200.0, 1.0, "new pressure height is where we climbed to")
+
+
+func test_fuel_burn_lightens_the_ship() -> void:
+	var b := _sim()
+	_run(b, 60.0, H, 1.0)
+	check_near(b.net_lift_kg(), b.data.fuel_burn_at_full * 60.0, 0.1, "a minute at full burns fuel")

@@ -1,0 +1,37 @@
+class_name BuoyancyData
+extends Resource
+
+## Tunables for buoyancy, gas and ballast (DESIGN.md §6.2–6.4). Starting values.
+## Gas is tracked as "standard volume": m³ the gas would fill at sea level. Its lift is
+## then independent of altitude until the cells are full (pressure height).
+
+## Lift of one standard m³ of lifting gas, kg (helium, with some impurity).
+@export var lift_per_std_m3: float = 1.02
+
+@export_group("Masses (kg)")
+## Hull, frame, gondolas and engines.
+@export var structure_mass: float = 35000.0
+@export var crew_mass: float = 1600.0
+@export var ammo_mass: float = 1400.0
+@export var fuel_mass: float = 7000.0
+@export var ordnance_mass: float = 0.0
+## Water ballast bags along the keel.
+@export var ballast_bag_count: int = 8
+@export var ballast_bag_mass: float = 900.0
+## How fast a released bag drains, kg/s.
+@export var ballast_drain_rate: float = 300.0
+
+@export_group("Consumption")
+## Fuel burned per second with every engine at full throttle, kg/s.
+@export var fuel_burn_at_full: float = 0.3
+
+@export_group("Gas loss")
+## Bridge gas valves fully open, standard m³/s across the whole ship.
+@export var vent_rate: float = 45.0
+## Leak through an open hole, standard m³/s per m² of hole (scaled by how full the cell is).
+@export var leak_rate_per_m2: float = 6.0
+## Hole area added by one hit, m².
+@export var hole_area_per_hit: float = 0.04
+## A hit this close to an existing unpatched hole in the same cell enlarges that hole, m.
+@export var hole_merge_radius: float = 2.5
+@export var max_hole_area: float = 1.2
