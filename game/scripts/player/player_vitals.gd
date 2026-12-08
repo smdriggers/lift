@@ -61,16 +61,6 @@ func apply_damage(amount: float) -> bool:
 	return true
 
 
-## Host: one treatment at the medical locker.
-func treat() -> void:
-	if multiplayer.is_server() and not dead:
-		health = Wounds.treated(health, data)
-
-
-func is_wounded() -> bool:
-	return Wounds.is_wounded(health, data)
-
-
 func _physics_process(delta: float) -> void:
 	if not multiplayer.is_server() or not dead:
 		return

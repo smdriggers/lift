@@ -19,7 +19,6 @@ var fx: WorldFx
 var gas_damage: GasDamage
 var engine_damage: EngineDamage
 var control_surfaces: ControlSurfaces
-var medical_locker: MedicalLocker
 var waves: WaveDirector
 var hud: Hud
 var environment: Environment
@@ -99,10 +98,6 @@ func _ready() -> void:
 	control_surfaces.setup(self)
 	add_child(control_surfaces)
 	ship_controller.surfaces = control_surfaces.sim
-	medical_locker = MedicalLocker.new()
-	medical_locker.name = "MedicalLocker"
-	medical_locker.game = self
-	add_child(medical_locker)
 	projectiles = ProjectileManager.new()
 	projectiles.name = "Projectiles"
 	add_child(projectiles)
