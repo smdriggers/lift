@@ -34,6 +34,16 @@ const RING_SIDES := 20
 const GONDOLA_DOOR_HALF := 0.6    # half-width of the keel door and catwalk landing, along z
 const GONDOLA_HALF := Vector3(1.4, 1.3, 4.25)
 const CATWALK_HALF_WIDTH := 0.4
+## Ladders up from the keel sit beside the walkway on this side, at this x.
+const SHAFT_SIDE := 1.0
+const SHAFT_X := 0.75
+const SHAFT_WALL_HEIGHT := 0.8
+## The top turret's ladder runs up frame ring 9, between two gas cells.
+const TOP_TURRET_RING := 9
+const END_PLATFORM_Y_ABOVE_KEEL := 3.05
+## The envelope stops this far short of the nose and tail tips, leaving round gun ports for
+## the nose and tail turrets.
+const GUN_PORT_INSET := 2.0
 const ENGINE_GONDOLAS := [Vector2(-1.0, -30.0), Vector2(1.0, -20.0), Vector2(-1.0, 35.0), Vector2(1.0, 45.0)]
 
 var car_z: float
@@ -49,6 +59,7 @@ var _b: GreyboxBuilder
 var _ladder_count: int = 0
 var _hatches: Array[Vector2] = [] # (z_fwd, z_aft) openings in the keel floor
 var _side_doors: Array[Vector3] = [] # (z_fwd, z_aft, side) openings in the keel's side walls
+var _shafts: Array[Vector3] = [] # (z_fwd, z_aft, side) keel side walls cut low for a ladder
 
 
 func _ready() -> void:
@@ -61,6 +72,9 @@ func _ready() -> void:
 	_hatches = [Vector2(hatch_z0, hatch_z1), Vector2(turret_z + 0.5, turret_z + 1.5)]
 	for g: Vector2 in ENGINE_GONDOLAS:
 		_side_doors.append(Vector3(g.y - GONDOLA_DOOR_HALF, g.y + GONDOLA_DOOR_HALF, g.x))
+	var ext := ShipDims.keel_extent()
+	for zc: float in [ShipDims.frame_z(TOP_TURRET_RING), ext.x + 0.4, ext.y - 0.4]:
+		_shafts.append(Vector3(zc - 0.5, zc + 0.5, SHAFT_SIDE))
 	_b = GreyboxBuilder.new(self)
 	_define_materials()
 	_build_envelope()
@@ -69,6 +83,7 @@ func _ready() -> void:
 	_build_control_car()
 	_build_turret_pit()
 	_build_engine_gondolas()
+	_build_hull_turrets()
 	_b.finish()
 
 
@@ -112,6 +127,17 @@ func debug_view(view: String) -> Transform3D:
 			var gi := int(view.right(1))
 			var c := gondola_centre(gi)
 			return Transform3D(Basis.IDENTITY, Vector3(c.x - ENGINE_GONDOLAS[gi].x * 0.6, c.y - GONDOLA_HALF.y + 0.05, c.z + 1.0))
+		"top_ladder", "nose_ladder", "tail_ladder":
+			# At the foot of a turret ladder, facing the rungs.
+			var ext := ShipDims.keel_extent()
+			var zl := ShipDims.frame_z(TOP_TURRET_RING)
+			var yaw := PI
+			if view == "nose_ladder":
+				zl = ext.x + 0.4
+				yaw = 0.0
+			elif view == "tail_ladder":
+				zl = ext.y - 0.4
+			return Transform3D(Basis(Vector3.UP, yaw), Vector3(SHAFT_SIDE * SHAFT_X, ShipDims.keel_floor_y(zl) + 0.05, zl - (0.0 if yaw == 0.0 else 0.0)))
 		"keel_mid":
 			return Transform3D(Basis.IDENTITY, Vector3(0.0, ShipDims.keel_floor_y(7.5) + 0.05, 7.5))
 		"bridge_stbd":
@@ -168,10 +194,10 @@ func _build_envelope() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n_long := 96
 	var n_around := 48
-	var half := ShipDims.LENGTH * 0.5
+	var half := ShipDims.LENGTH * 0.5 - GUN_PORT_INSET
 	for i: int in n_long:
-		var z0 := -half + ShipDims.LENGTH * float(i) / n_long
-		var z1 := -half + ShipDims.LENGTH * float(i + 1) / n_long
+		var z0 := -half + 2.0 * half * float(i) / n_long
+		var z1 := -half + 2.0 * half * float(i + 1) / n_long
 		for j: int in n_around:
 			var a0 := TAU * float(j) / n_around
 			var a1 := TAU * float(j + 1) / n_around
@@ -182,6 +208,13 @@ func _build_envelope() -> void:
 			_hull_vertex(st, z1, a1)
 			_hull_vertex(st, z0, a1)
 	_b.mesh(st.commit(), Transform3D.IDENTITY, &"envelope", "Envelope")
+	# Brass rims round the gun ports.
+	for end: float in [-1.0, 1.0]:
+		var rim := TorusMesh.new()
+		var r := ShipDims.hull_radius(end * half)
+		rim.inner_radius = r - 0.08
+		rim.outer_radius = r + 0.08
+		_b.mesh(rim, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, ShipDims.AXIS_Y, end * half)), &"brass")
 
 
 func _hull_vertex(st: SurfaceTool, z: float, a: float) -> void:
@@ -240,9 +273,11 @@ func _build_keel() -> void:
 	for hz: Vector2 in _hatches:
 		zs.append(hz.x)
 		zs.append(hz.y)
-	for d: Vector3 in _side_doors:
-		zs.append(d.x)
-		zs.append(d.y)
+	for d: Vector3 in _side_doors + _shafts:
+		if d.x > ext.x and d.x < ext.y:
+			zs.append(d.x)
+		if d.y > ext.x and d.y < ext.y:
+			zs.append(d.y)
 	zs.sort()
 
 	var wall_len := Vector2(KEEL_HALF_WIDTH, KEEL_HEIGHT).length()
@@ -277,8 +312,10 @@ func _build_keel() -> void:
 				_b.strut(base_b, apex_b, 0.1, &"girder")
 				continue
 			# Sloped side wall of the triangular keel: collision only, girders drawn below.
+			# Beside a ladder shaft it's cut low so climbers clear it.
 			var wall_rot := rot * Basis(Vector3.BACK, -side * wall_angle)
-			_b.box(c + rot * Vector3(side * KEEL_HALF_WIDTH * 0.5, KEEL_HEIGHT * 0.5, 0.0), Vector3(wall_len, 0.08, seg), &"", true, wall_rot)
+			var f := SHAFT_WALL_HEIGHT / KEEL_HEIGHT if _in_shaft(za, zb, side) else 1.0
+			_b.box(c + rot * Vector3(side * KEEL_HALF_WIDTH * (1.0 - f * 0.5), KEEL_HEIGHT * f * 0.5, 0.0), Vector3(wall_len * f, 0.08, seg), &"", true, wall_rot)
 			_b.strut(base_a, base_b, 0.12, &"girder")
 			if i % 2 == 0:
 				_b.strut(base_a, apex_b, 0.07, &"girder")
@@ -450,6 +487,7 @@ func _add_ladder(centre: Vector3, size: Vector3, facing: Vector3) -> void:
 	area.monitorable = false
 	area.position = centre
 	area.set_meta(&"facing", facing)
+	area.set_meta(&"top", centre.y + size.y * 0.5)
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size
@@ -524,6 +562,13 @@ func _build_turret_pit() -> void:
 	add_child(lamp)
 
 	_add_station(TurretStation.make("ChinTurret", "the chin turret"), Transform3D(Basis.IDENTITY, Vector3(0.0, y, turret_z - 0.5)))
+
+
+func _in_shaft(za: float, zb: float, side: float) -> bool:
+	for d: Vector3 in _shafts:
+		if za >= d.x - 0.001 and zb <= d.y + 0.001 and signf(d.z) == signf(side):
+			return true
+	return false
 
 
 func _is_side_door(za: float, zb: float, side: float) -> bool:
@@ -624,3 +669,77 @@ func _build_engine_gondolas() -> void:
 		# Stations: engine controls at the forward wall; the aft gun on the roof, facing aft.
 		_add_station(EngineStation.make(idx), Transform3D(Basis.IDENTITY, Vector3(c.x, floor_y, z - hl + 0.3)))
 		_add_station(TurretStation.make("GondolaGun_%d" % idx, "the gondola %d gun" % (idx + 1)), Transform3D(Basis(Vector3.UP, PI), Vector3(c.x, roof_y + 0.1, z + 3.4)))
+
+
+# --- Hull turrets: top, nose and tail (DESIGN.md §5.2) ---------------------------
+
+func _build_hull_turrets() -> void:
+	var ext := ShipDims.keel_extent()
+	# Top: a tall ladder from the keel up frame ring 9 to a platform on the hull's back.
+	var zt := ShipDims.frame_z(TOP_TURRET_RING)
+	var y_top := ShipDims.AXIS_Y + ShipDims.hull_radius(zt) + 0.1
+	_shaft_ladder(zt, ShipDims.keel_floor_y(zt), y_top, Vector3.BACK)
+	_platform(Vector3(0.0, y_top, zt - 0.75), Vector2(1.3, 1.85), zt)
+	_add_station(TurretStation.make("TopTurret", "the top turret"), Transform3D(Basis.IDENTITY, Vector3(0.0, y_top, zt - 1.6)))
+	# Nose and tail: a short ladder up from the end of the keel to a platform in the hull's tip.
+	for end: float in [-1.0, 1.0]:
+		var zl := (ext.x + 0.4) if end < 0.0 else (ext.y - 0.4)
+		var yk := ShipDims.keel_floor_y(zl)
+		var yp := yk + END_PLATFORM_Y_ABOVE_KEEL
+		var z_tip := end * (ShipDims.LENGTH * 0.5 - GUN_PORT_INSET - 0.15)
+		_shaft_ladder(zl, yk, yp, Vector3.FORWARD if end < 0.0 else Vector3.BACK)
+		var z0 := zl - end * 0.3
+		var half_len := absf(z_tip - z0) * 0.5 + 0.4
+		_platform(Vector3(0.0, yp, (z0 + z_tip) * 0.5 + end * 0.2), Vector2(1.2, half_len), zl)
+		var turret_name := "NoseTurret" if end < 0.0 else "TailTurret"
+		var basis := Basis.IDENTITY if end < 0.0 else Basis(Vector3.UP, PI)
+		_add_station(TurretStation.make(turret_name, "the %s turret" % ("nose" if end < 0.0 else "tail")), Transform3D(basis, Vector3(0.0, yp, z_tip)))
+
+
+## A ladder beside the keel walkway at z, from the keel floor (y0) to a platform at y1.
+## `facing` is the way a climber faces (towards the rungs); stepping off at the top moves that way.
+func _shaft_ladder(z: float, y0: float, y1: float, facing: Vector3) -> void:
+	var x := SHAFT_SIDE * SHAFT_X
+	var rung_z := z + facing.z * 0.3
+	var top := y1 + 1.0
+	for sgn: float in [-1.0, 1.0]:
+		_b.strut(Vector3(x + sgn * 0.22, y0, rung_z), Vector3(x + sgn * 0.22, top, rung_z), 0.05, &"brass")
+	var rung_y := y0 + 0.3
+	while rung_y < top - 0.3:
+		_b.box(Vector3(x, rung_y, rung_z), Vector3(0.44, 0.035, 0.035), &"brass", false)
+		rung_y += 0.3
+	_add_ladder(Vector3(x, (y0 + top) * 0.5, z), Vector3(0.6, top - y0, 0.5), facing)
+
+
+## A railed platform: floor top at centre.y, half extents (x, z), with a ladder hole at
+## (SHAFT_X, hole_z) when hole_z falls inside it.
+func _platform(centre: Vector3, half: Vector2, hole_z: float) -> void:
+	var x0 := centre.x - half.x
+	var x1 := centre.x + half.x
+	var z0 := centre.z - half.y
+	var z1 := centre.z + half.y
+	var y := centre.y - 0.05
+	if hole_z > z0 and hole_z < z1:
+		var hx0 := SHAFT_SIDE * SHAFT_X - 0.45
+		var hx1 := SHAFT_SIDE * SHAFT_X + 0.45
+		var hz0 := hole_z - 0.45
+		var hz1 := hole_z + 0.45
+		_floor_piece(x0, x1, z0, hz0, y)
+		_floor_piece(x0, x1, hz1, z1, y)
+		_floor_piece(x0, hx0, hz0, hz1, y)
+		_floor_piece(hx1, x1, hz0, hz1, y)
+	else:
+		_floor_piece(x0, x1, z0, z1, y)
+	# Rails: collision all round, drawn as a top bar.
+	for sx: float in [x0, x1]:
+		_b.box(Vector3(sx, centre.y + 0.5, centre.z), Vector3(0.05, 1.0, 2.0 * half.y), &"", true)
+		_b.strut(Vector3(sx, centre.y + 1.0, z0), Vector3(sx, centre.y + 1.0, z1), 0.05, &"gunmetal")
+	for sz: float in [z0, z1]:
+		_b.box(Vector3(centre.x, centre.y + 0.5, sz), Vector3(2.0 * half.x, 1.0, 0.05), &"", true)
+		_b.strut(Vector3(x0, centre.y + 1.0, sz), Vector3(x1, centre.y + 1.0, sz), 0.05, &"gunmetal")
+
+
+func _floor_piece(x0: float, x1: float, z0: float, z1: float, y: float) -> void:
+	if x1 - x0 < 0.01 or z1 - z0 < 0.01:
+		return
+	_b.box(Vector3((x0 + x1) * 0.5, y, (z0 + z1) * 0.5), Vector3(x1 - x0, 0.1, z1 - z0), &"plank")

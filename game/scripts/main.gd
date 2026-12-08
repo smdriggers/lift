@@ -408,8 +408,8 @@ func _report_after(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 	var p := game.players.get_node_or_null(str(multiplayer.get_unique_id())) as Player
 	if p != null:
-		print("REPORT pos=(%.2f, %.2f, %.2f) on_floor=%s keel_floor_here=%.2f car_floor=%.2f hatch_z=[%.2f, %.2f]" % [
-			p.position.x, p.position.y, p.position.z, p.is_on_floor(), ShipDims.keel_floor_y(p.position.z),
+		print("REPORT ladders=%d pos=(%.2f, %.2f, %.2f) on_floor=%s keel_floor_here=%.2f car_floor=%.2f hatch_z=[%.2f, %.2f]" % [
+			p.ladder_count(), p.position.x, p.position.y, p.position.z, p.is_on_floor(), ShipDims.keel_floor_y(p.position.z),
 			game.ship.car_floor_y, game.ship.hatch_z0, game.ship.hatch_z1])
 	get_tree().quit()
 

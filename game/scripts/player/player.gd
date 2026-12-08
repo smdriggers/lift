@@ -237,7 +237,15 @@ func _climb(input: Vector2, wish: Vector3, speed: float, looking_down: bool) -> 
 	var vertical := -input.y * climb_speed
 	if looking_down:
 		vertical = -vertical
-	velocity = Vector3(wish.x * speed * 0.5, vertical, wish.z * speed * 0.5)
+	var horizontal := Vector3(wish.x, 0.0, wish.z) * speed * 0.5
+	# Pushing towards the rungs only climbs, unless we're at the top and stepping off.
+	var facing := _ladder_facing()
+	var area := _ladders[_ladders.size() - 1]
+	var near_top := position.y >= float(area.get_meta(&"top", INF)) - 1.15
+	var along := horizontal.dot(facing)
+	if along > 0.0 and not near_top:
+		horizontal -= facing * along
+	velocity = Vector3(horizontal.x, vertical, horizontal.z)
 	if Input.is_action_just_pressed("jump"):
 		velocity = -_ladder_facing() * 2.0 + Vector3.UP
 
@@ -255,6 +263,10 @@ func _ladder_facing() -> Vector3:
 func ladder_entered(area: Area3D) -> void:
 	if not _ladders.has(area):
 		_ladders.append(area)
+
+
+func ladder_count() -> int:
+	return _ladders.size()
 
 
 func ladder_exited(area: Area3D) -> void:
