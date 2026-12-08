@@ -104,7 +104,7 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 | **Top turret** | Top of the envelope | 1 turret gun; reached by a tall ladder up from the keel | Decided |
 | **Nose turret** | Nose of the envelope | 1 turret gun; reached by catwalks inside the hull | Decided |
 | **Tail turret** | Rear of the envelope | 1 turret gun; reached by catwalks inside the hull | Decided |
-| **Gas cells ×~20** | Above the keel | Patchable fabric, a vent valve on top of each cell | Decided |
+| **Gas cells ×~20** | Above the keel | Patchable fabric, a vent valve on top of each cell. Reached from the keel now; later also from side and dorsal catwalks (5.3) | Decided (access: Proposed) |
 
 There are no dedicated gun gondolas. **[Decided]** (deprecated)
 
@@ -114,6 +114,11 @@ There are no dedicated gun gondolas. **[Decided]** (deprecated)
 - Internal catwalks run the length of the ship. External catwalks lead out to the engine gondolas.
 - A ladder or shaft connects the control car to the keel.
 - A tall ladder leads from the keel to the top turret.
+- **[Proposed, future]** Gas-cell access catwalks, so crew can reach all around the cells rather than only their undersides:
+  - A **dorsal catwalk** along the top of the ship, under the envelope, above the cells.
+  - **Side catwalks** along both flanks at about mid-height, between the cells and the envelope.
+  - Ladders join them to the keel at intervals.
+  - These are future work. Until then the keel is the only way to reach a cell (see 6.4).
 
 ### 5.4 Mood along the ship [Decided]
 Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in in the middle (comms: leather seats, canvas bunk, overhead pipes). Raw and industrial at the engines. See `zeppelin-blender-brief.md`.
@@ -146,7 +151,9 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
 ### 6.4 Gas cell damage [Decided]
 - Gas cells take damage as holes. Patching works like boarding up holes in Sea of Thieves.
 - **[Proposed]** Each hole leaks at a rate set by its size. A patch stops the leak but doesn't restore lost gas. Gas can only be refilled between missions.
-- **[Proposed]** Hits close together enlarge one hole rather than making many. Each hole is patched from the keel walkway, at the underside of its cell, since crew can't climb girders to the hull skin.
+- **[Proposed]** Hits close together enlarge one hole rather than making many.
+- **[Proposed]** A hole stays where it was hit: top, side or bottom of the cell. It's patched from the nearest catwalk (keel, side or dorsal, 5.3), so leaks are spread around the ship and a crew has to move to reach them. Holes high on the ship take longer to reach. That's part of the difficulty.
+- **Prototype stopgap (M2):** only the keel exists, so every hole's patch point is moved to the underside of its cell, above the keel walkway. All leaks end up on the keel line. This goes away once the side and dorsal catwalks exist.
 
 ### 6.5 Fog floor [Decided in concept; details Proposed]
 - Below the islands is a fog layer you can't see through.

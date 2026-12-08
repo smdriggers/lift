@@ -159,6 +159,7 @@ Keep simulation logic in plain classes (`RefCounted` / static functions in `scri
 - Hits are resolved against `Hitbox` areas tagged with a component id: a gas cell, an engine, a turret, a control surface or a crew member.
 - `DamageModel` turns a hit into a state change, such as adding a hole to a cell or reducing an engine's health, and raises an `Events` signal.
 - Patching and repair are `Interactable`s that appear at each damage site.
+- **Gas-cell holes [Proposed]:** a hole sits at its true hit position. Its patch point is the nearest spot reachable from a catwalk (keel now; side and dorsal catwalks later, DESIGN.md §5.3).
 - **Death [Decided]:** an AI crew member who dies is removed from the roster for good. A player who dies respawns at the `SPAWN_keel_central` marker amidships after a tunable delay.
 
 ### 4.10 World [Proposed]
@@ -219,7 +220,7 @@ Taken from `zeppelin-blender-brief.md`:
 | **M0** | Foundations | Godot project in `game/`, version pinned. Ship-fixed frame spike: walk around a grey-box keel and control car while the ship flies and turns through a test sky. Two peers on LAN walking together. Unit tests running. **Done (2026-12-07), see §9.** |
 | **M1** | Anti-aircraft slice | Control car blockout with helm and telegraphs; one turret with physics ballistics (lead + drop, ship velocity inherited); fighters doing strafe runs; plane damage and kills; tracers; a basic HUD. **Is shooting planes fun?** **Done (2026-12-08), see §10.** |
 | **M2** | Buoyancy & damage | `BuoyancySim` + `ShipMotion` fully wired. Venting, ballast and gauges. Gas cell holes and patching. Fog floor countdown and ship loss. **Done (2026-12-08), see §11.** |
-| **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. |
+| **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. Later, timing not set: side and dorsal gas-cell catwalks (DESIGN.md §5.3). |
 | **M4** | AI crew | Navmesh, crew orders over comms, AI at the engines, AI gunners, patching and resupply tasks. Solo play is viable. |
 | **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. |
 | **M6** | Campaign shell | Mission data, briefing, debrief, upgrades, save and load, crew roster. |
@@ -361,7 +362,9 @@ Branch `m2-buoyancy-damage`. Still grey-box; every number is a starting tunable 
 - In 2 minutes of autogun combat the ship takes about 30 holes leaking about 10 kg/s and sinks at about 2 m/s unless someone patches or drops ballast.
 
 **M2 shortcuts to revisit**
-- Patch points are reached from the keel only. Holes in the ends of the ship, beyond the keel, are clamped to the keel's ends.
+- **All patch points are on the keel line**, a stopgap. Every hole is moved to the underside of its cell above the keel walkway, and holes beyond the keel's ends are clamped to those ends. The target design (DESIGN.md §5.3 and §6.4) keeps each hole where it was hit and adds side and dorsal catwalks to reach it. When that's built:
+  - `GasDamage.patch_point_for()` picks the nearest catwalk point to the hit.
+  - `BuoyancySim` already stores the true hit position per hole.
 - Ballast and gas have no trim effect: dropping a bag forward doesn't pitch the ship.
 - The bridge has no dedicated trim or lift gauge beyond the four dials on the gas-valve panel.
 - Holes don't affect other systems yet: no damage to engines, turrets or control surfaces (DESIGN.md §8).
