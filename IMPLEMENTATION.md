@@ -419,10 +419,17 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
   - The dorsal catwalk runs the keel's length inside the envelope, 2.2 m under the top of the hull, 2.2 m wide and railed. Each ring ladder comes up through a hole in it.
   - The gas cells are drawn smaller to make room: a 1.6 m gap at each ring, and their tops just under the catwalk. Gas volumes are unchanged.
 - **Hole patch points** (DESIGN.md §6.4 [Decided], `GasDamage.patch_for`): hits more than 0.55 of the hull radius below the axis are patched from the keel as before. Hits above that band go on top of the cell, beside the dorsal catwalk. Hits between go on the cell's end face beside the nearer ring ladder, at about the height of the hit. If neither ring has a ladder, the hole falls back to the keel. In a 2-minute fight: 27 keel, 23 ladder and 6 dorsal holes.
+- **Control surfaces** (`ControlSurfaceSim`, `ControlSurfaceData`, `ControlSurfaces`), from DESIGN.md §8 [Proposed]:
+  - Four cruciform tail fins from z 78 to 96, each with a 3.5 m hinged surface that deflects with the rudder or elevator the ship is actually getting. Top and bottom carry the rudder, the sides the elevator. They're grey-box boxes outside the hull, drawn with fog like the envelope.
+  - A round that hits a fin costs its surface 5 health. Authority (the share of the wheel's input that reaches `ShipMotion`) falls from 100% to 30% as health drops, then to nothing when the surface is shot away.
+  - Repair from inside the hull: hold E at the rudder or elevator cable quadrant, at the aft end of the keel on the port side. 3 s per step, +25 health.
+  - The HUD status lists both surfaces.
 - **Ladders:** pushing towards the rungs only climbs, so you can't drift off a ladder that has nothing behind it. At the top you step off. Ladders up from the keel sit beside the walkway (x = 0.75), and the keel's side wall is cut to 0.8 m there.
 
 **Verified**
-- 58 unit tests pass.
+- 61 unit tests pass.
+- Controls: 22 rounds down through the top fin shot the rudder away (the autopilot's 0.6 rudder became 0), leaving the elevator untouched. Repaired at the cable quadrant, the full 0.6 came back.
+- In a 2-minute fight from the tail turret the fins took no damage: they're thin and mostly seen edge-on. Tunable through `ControlSurfaceData.damage_per_hit`.
 - Holes: a flank hit and a top hit were patched from ring ladder 9 and from the dorsal catwalk. This test is host-only: clients can't create holes, and the client's patch path is covered by the damage test.
 - Climbs: ring ladder 9 from the keel onto the dorsal catwalk, and the dorsal-gun ladder onto its platform. All four gondola walks still reach the gondolas.
 - Engine: 12 rounds fired up into gondola 2 took it to 52% health (71% power) without touching the others. Set alight, it burned; the player put it out and repaired it to 100% from the engine block.
@@ -444,6 +451,7 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 - Known quirk, not caused by M3: walking forward along the keel into the turret-pit hatch from aft drops you onto its ladder, where you hang near the top until you step off.
 
 ### M3 commands
+- Control surfaces: `$GODOT --headless --path game -- --solo --no-enemies --autotest-controls`.
 - Holes on cell faces and tops: `$GODOT --headless --path game -- --solo --no-enemies --autotest-holes`.
 - Views: `dorsal` (on the dorsal catwalk amidships) and `dorsal_gun_ladder`. `top_ladder` is now the foot of ring ladder 9.
 - Jams: `$GODOT --headless --path game -- --solo --no-enemies --autotest-jam`. Turret damage and repair: `--autotest-turret`. Both also work as a client joining a host.

@@ -18,6 +18,7 @@ var projectiles: ProjectileManager
 var fx: WorldFx
 var gas_damage: GasDamage
 var engine_damage: EngineDamage
+var control_surfaces: ControlSurfaces
 var waves: WaveDirector
 var hud: Hud
 var environment: Environment
@@ -92,6 +93,11 @@ func _ready() -> void:
 	engine_damage.name = "EngineDamage"
 	engine_damage.setup(self)
 	add_child(engine_damage)
+	control_surfaces = ControlSurfaces.new()
+	control_surfaces.name = "ControlSurfaces"
+	control_surfaces.setup(self)
+	add_child(control_surfaces)
+	ship_controller.surfaces = control_surfaces.sim
 	projectiles = ProjectileManager.new()
 	projectiles.name = "Projectiles"
 	add_child(projectiles)
@@ -281,7 +287,7 @@ func status_text() -> String:
 		sc.speed(), int(sc.heading_deg()), int(sc.net_throttle * 100.0),
 		int(sc.net_rudder * 100.0), int(sc.net_elevator * 100.0), "ON (P)" if sc.net_autopilot else "OFF (P)"])
 	lines.append("Lift  " + sc.buoyancy_text())
-	lines.append("Engines  " + engine_damage.status_text())
+	lines.append("Engines  " + engine_damage.status_text() + "     Controls  " + control_surfaces.status_text())
 	lines.append("Wave %d   fighters %d   kills %d   hull hits taken %d" % [waves.net_wave, waves.net_alive, net_kills, net_ship_hits])
 	return "\n".join(lines)
 

@@ -25,6 +25,7 @@ extends Node
 ##   --autotest-crew                      shoot the chin-turret gunner; check death and keel respawn
 ##   --no-standins                        uncrewed engine gondolas hold their throttle
 ##   --autotest-engine                    shoot gondola 2, set its engine alight, put it out and repair it
+##   --autotest-controls                  shoot away the rudder, check the helm stops working, repair it in the keel
 ##   --autotest-holes                     hole a cell's flank and top; patch from a ring ladder and the dorsal catwalk
 ##   --autotest-jam                       jam the chin gun on its first shot, check it won't fire, clear it
 ##   --autotest-turret                    shoot out the top turret, check it won't fire, repair it at the mount
@@ -123,6 +124,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_gondola()
 	if _args.has("autotest-turret"):
 		_autotest_turret()
+	if _args.has("autotest-controls"):
+		_autotest_controls()
 	if _args.has("autotest-holes"):
 		_autotest_holes()
 	if _args.has("autotest-jam"):
@@ -220,6 +223,7 @@ func _autotest_gunnery(seconds: float) -> void:
 	var kinds := [0, 0, 0]
 	for k: int in game.gas_damage.net_kind:
 		kinds[k] += 1
+	print("  controls %s" % game.control_surfaces.status_text())
 	print("  %s\n  engines %s\n  guns %s\n  holes by patch point: keel %d  ladders %d  dorsal %d" % [
 		game.ship_controller.buoyancy_text(), game.engine_damage.status_text(), "  ".join(guns), kinds[0], kinds[1], kinds[2]])
 	get_tree().quit(0 if ok else 1)
@@ -327,6 +331,46 @@ func _autotest_turret() -> void:
 	var ok := disabled and wont_fire and focused and repaired
 	print("TURRET_TEST %s disabled after %d rounds=%s won't fire=%s repair focused=%s repaired=%s (health %.0f)" % [
 		"PASS" if ok else "FAIL", hits, disabled, wont_fire, focused, repaired, gun.health])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_controls() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var cs := game.control_surfaces
+	var p := game.local_player()
+	# The autopilot holds 0.6 rudder.
+	var rudder0 := sc.motion.rudder
+	# Rounds straight down through the top fin until the rudder is shot away.
+	var top := Vector3(0.0, ShipDims.AXIS_Y + ControlSurfaces.fin_offset(), (ControlSurfaces.FIN_Z0 + ControlSurfaces.FIN_Z1) * 0.5)
+	var rounds := ceili(cs.data.max_health / cs.data.damage_per_hit) + 2
+	for k: int in rounds:
+		var pose := sc.display_pose
+		var from := ShipFrame.ship_to_world_point(pose, top + Vector3(0.0, 20.0, float(k % 5) - 2.0))
+		game.projectiles.fire(from, pose.basis * Vector3.DOWN * 500.0 + sc.net_velocity, ProjectileManager.TEAM_ENEMY, false, 1.0, 0.0, 1.0)
+		await get_tree().physics_frame
+	await get_tree().create_timer(0.5).timeout
+	var shot_away := cs.health_fraction(ControlSurfaceSim.RUDDER) <= 0.0 and cs.health_fraction(ControlSurfaceSim.ELEVATOR) == 1.0
+	var rudder_dead := sc.motion.rudder
+	# Repair at the rudder cable quadrant, from the keel walkway.
+	var point := ControlSurfaces.repair_point(ControlSurfaceSim.RUDDER)
+	p.position = Vector3(0.1, ShipDims.keel_floor_y(point.z) + 0.05, point.z)
+	p.velocity = Vector3.ZERO
+	for k: int in 3:
+		var d := point - (p.position + Vector3(0.0, p.head.position.y, 0.0))
+		p.rotation.y = atan2(-d.x, -d.z)
+		p.head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+		await get_tree().physics_frame
+	var focused := p.focus_hold == cs and p.focus_hold_id == ControlSurfaceSim.RUDDER
+	p.debug_hold_interact = true
+	var steps := ceili(cs.data.max_health / cs.data.repair_amount) + 1
+	await get_tree().create_timer(steps * (cs.data.repair_time + 0.1)).timeout
+	p.debug_hold_interact = false
+	await get_tree().create_timer(0.2).timeout
+	var repaired := cs.health_fraction(ControlSurfaceSim.RUDDER) > 0.999 and absf(sc.motion.rudder - rudder0) < 0.001
+	var ok := rudder0 > 0.1 and shot_away and absf(rudder_dead) < 0.001 and focused and repaired
+	print("CONTROLS_TEST %s rudder %.2f -> shot away=%s (%.2f) repair focused=%s repaired=%s (%.2f)" % [
+		"PASS" if ok else "FAIL", rudder0, shot_away, rudder_dead, focused, repaired, sc.motion.rudder])
 	get_tree().quit(0 if ok else 1)
 
 

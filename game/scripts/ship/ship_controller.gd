@@ -27,6 +27,8 @@ var lowest_points: PackedVector3Array = PackedVector3Array([Vector3.ZERO])
 
 var motion: ShipMotion
 var engines: EngineSim
+## Rudder and elevator damage (host): scales the helm and elevator wheel. Set by Game.
+var surfaces: ControlSurfaceSim
 ## Host only: the authoritative buoyancy state.
 var buoyancy: BuoyancySim
 ## Host only: the fog-floor countdown.
@@ -141,6 +143,9 @@ func _physics_process(delta: float) -> void:
 		motion.elevator = 0.5 * sin(_time * 0.04)
 	elif elevator_wheel != null:
 		motion.elevator = elevator_wheel.value
+	if surfaces != null:
+		motion.rudder *= surfaces.authority(ControlSurfaceSim.RUDDER)
+		motion.elevator *= surfaces.authority(ControlSurfaceSim.ELEVATOR)
 
 	buoyancy.vent_open = gas_valves.value if gas_valves != null else 0.0
 	buoyancy.step(delta, motion.position.y, _mean_abs_throttle())

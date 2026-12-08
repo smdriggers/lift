@@ -113,9 +113,17 @@ func _physics_process(delta: float) -> void:
 			var hit := _ship_hit(pose, p0, r.pos)
 			var gondola := _gondola_hit(pose, p0, r.pos)
 			var mount := _turret_hit(pose, p0, r.pos)
+			var fin := game.control_surfaces.hit_test(ShipFrame.world_to_ship_point(pose, p0), ShipFrame.world_to_ship_point(pose, r.pos))
 			var hull_t := _hull_t if hit != Vector3.INF else 2.0
 			var gondola_t := gondola.y if gondola.x >= 0.0 else 2.0
-			if mount != null and _mount_t <= hull_t and _mount_t <= gondola_t:
+			if fin.x >= 0.0 and fin.y <= hull_t and fin.y <= gondola_t and (mount == null or fin.y <= _mount_t):
+				var fp := p0.lerp(r.pos, fin.y)
+				game.fx.spark(fp)
+				if server:
+					game.control_surfaces.register_hit(int(fin.x))
+					game.net_ship_hits += 1
+				dead = true
+			elif mount != null and _mount_t <= hull_t and _mount_t <= gondola_t:
 				var mp := p0.lerp(r.pos, _mount_t)
 				game.fx.spark(mp)
 				if server:
