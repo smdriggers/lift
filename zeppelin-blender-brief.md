@@ -64,7 +64,8 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 ### 4. Magazine and bomb bay — amidships
 - A room in the keel corridor, inside the envelope (not a gondola). Its floor/belly opens to drop ordnance.
 - **Layout** (`refs/bomb-bay-sketch.png`): the keel catwalk runs through the middle. A tall bomb rack stands each side of it, port and starboard, on the hull bottom, holding the bombs stacked horizontally in two columns on a hold/release mechanism. Under each rack is its own pair of bomb-bay doors in the hull underside.
-- **Bombs:** after the 1916 Zeppelin high-explosive bomb (`refs/zeppelin-bomb-1916.webp`): pear-shaped cast body, ring tail, carrying shackle.
+- **Bombs:** the standard bomb is a WW2-style general-purpose bomb, as in the inset photo of `refs/bomb-bay-sketch.png`: a cylindrical body with a rounded nose, a box-fin tail, olive paint with yellow bands, and lugs for the rack.
+- **Advanced bomb (later):** after the 1916 Zeppelin high-explosive bomb (`refs/zeppelin-bomb-1916.webp`): a pear-shaped cast body, a ring tail and a carrying shackle.
 - Detailed layout is still to be designed. Block it out as a simple keel room with bomb-bay doors in the hull underside for now.
 
 ### 5. Turrets

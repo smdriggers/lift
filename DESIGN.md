@@ -218,7 +218,8 @@ One invented design:
 - **[Proposed]**, my reading of the sketch, to confirm:
   - Bombs hang horizontally, nose forward, stacked in two columns about four high per rack (eight a side), as in the sketch's inset photo.
   - Each side's doors are a pair hinged at their outer edges that swing down and open, clamshell style (the dashed lines).
-  - The bombs look like the 1916 Zeppelin high-explosive bomb (`refs/zeppelin-bomb-1916.webp`): a pear-shaped body with a ring tail and a carrying shackle.
+- **[Decided]** The standard bomb is WW2-style, as in the sketch's inset photo: a cylindrical general-purpose bomb with a rounded nose, a box-fin tail and painted bands, hung horizontally on the rack.
+- **[Decided]** The pear-shaped 1916 Zeppelin bomb (`refs/zeppelin-bomb-1916.webp`: cast body, ring tail, carrying shackle) comes later as an advanced bomb type.
 - Dropping bombs lightens the ship (6.2).
 - **[Proposed]**
   - A bombsight station in the bomb-bay floor: the bomb aimer guides the ship over the target by calling corrections to the bridge.
