@@ -34,6 +34,15 @@ extends Resource
 @export var pitch_max_deg: float = 15.0
 
 
+## The engine-gondola gun: fires out of a side window, so it only covers that side.
+static func window_gun() -> GunData:
+	var g := GunData.new()
+	g.yaw_limit_deg = 75.0
+	g.pitch_min_deg = -60.0
+	g.pitch_max_deg = 35.0
+	return g
+
+
 static func enemy_fighter_gun() -> GunData:
 	var g := GunData.new()
 	g.muzzle_velocity = 600.0

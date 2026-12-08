@@ -50,10 +50,13 @@ var _muzzle: Node3D
 var _camera: Camera3D
 
 
-static func make(p_name: String, p_display: String) -> TurretStation:
+static func make(p_name: String, p_display: String, p_gun: GunData = null) -> TurretStation:
 	var s := TurretStation.new()
 	s.name = p_name
 	s.display_name = p_display
+	if p_gun != null:
+		s.gun = p_gun
+		s._jam = GunJamSim.new(p_gun)
 	return s
 
 

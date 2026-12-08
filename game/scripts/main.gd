@@ -378,7 +378,7 @@ func _autotest_engine() -> void:
 	var p := game.local_player()
 	var side: float = (ShipGreybox.ENGINE_GONDOLAS[i] as Vector2).x
 	var block := ed.engine_block_centre(i)
-	var feet := Vector3(block.x - side * 1.15, c.y - ShipGreybox.GONDOLA_HALF.y + 0.02, block.z)
+	var feet := Vector3(block.x - side * 0.95, c.y - ShipGreybox.GONDOLA_HALF.y + 0.02, block.z)
 	p.position = feet
 	p.velocity = Vector3.ZERO
 	p.rotation.y = -side * PI * 0.5

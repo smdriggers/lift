@@ -99,32 +99,29 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 | **Control car: bridge** | Front gondola, forward room | Helm (rudder) wheel, elevator (altitude) wheel, gas-venting control, ballast release, engine telegraphs, compass, speaking tubes | Decided (ballast release here: Proposed) |
 | **Control car: nav & comms** | Front gondola, separate room aft of the bridge | Chart tables, radio operator's desk and set, gauge panel, pigeon crate | Decided |
 | **Chin turret** | Pokes out of the keel forward of and above the control gondola | 1 turret gun | Decided |
-| **Keel corridor** | Full length, bottom of hull | Main walkway, tanks, ballast bags, berths, quarters | Decided |
+| **Keel corridor** | Full length, bottom of hull | Main walkway, tanks, ballast bags, berths, quarters. Crew quarters are open bays beside the walkway inside the keel frame: cots, folding tables, and hammocks slung parallel to the walkway along its side (`refs/keel-crew-quarters.jpg`) | Decided |
 | **Magazine & bomb bay** | Amidships, a room in the keel inside the envelope (not a gondola) | Bomb racks, bomb-bay doors in the hull underside, ammo stores | Decided |
-| **Engine gondolas ×4** | Two per side, staggered so none sits in another's prop wash | Two engines each driving one propeller through a shared gearbox; per-engine clutch, throttle and tachometer; telegraph repeater with reply handle; 1 aft turret | Decided |
-| **Top turret** | Top of the envelope | 1 turret gun; reached by a tall ladder up from the keel | Decided |
+| **Engine gondolas ×4** | Two per side, staggered so none sits in another's prop wash | Two engines, one either side of a centre aisle, driving one propeller through a shared gearbox; per-engine clutch, throttle and tachometer; telegraph repeater with reply handle overhead; 1 gun inside, firing out of an open side window (`refs/engine-gondola-interior.jpg`, `refs/engine-gondola-gunner-illustration.jpg`) | Decided |
+| **Dorsal gun / observation point** | Top of the envelope, at the forward end of the dorsal catwalk | 1 turret gun on a railed platform; reached along the dorsal catwalk and up a short ladder through the envelope | Decided |
 | **Nose turret** | Nose of the envelope | 1 turret gun; reached by catwalks inside the hull | Decided |
 | **Tail turret** | Rear of the envelope | 1 turret gun; reached by catwalks inside the hull | Decided |
-| **Gas cells ×~20** | Above the keel | Patchable fabric, a vent valve on top of each cell. Reached from the keel now; later also from side and dorsal catwalks (5.3) | Decided (access: Proposed) |
+| **Gas cells ×~20** | Above the keel | Patchable fabric, a vent valve on top of each cell. Reached from the keel (undersides), the ring ladders (end faces) and the dorsal catwalk (tops), 5.3 | Decided |
 
 There are no dedicated gun gondolas. **[Decided]** (deprecated)
 
 **Prototype layout [Proposed]** (M3 grey-box):
-- **Engine gondolas:** the engine controls (repeater and reply handle) are at the forward wall. The aft gun is on the gondola roof, reached by a ladder through a roof hatch. A door amidships on the inboard side opens onto the catwalk.
+- **Engine gondolas:** the engine controls (repeater and reply handle) are at the forward wall. The two engines sit aft of amidships, either side of the centre aisle. The gun is in the forward half, at an open window in the outboard wall, so it covers that side of the ship. A door amidships on the inboard side opens onto the catwalk. The gun keeps the turret gun's model for now. **[Decided]**
 - **Nose and tail turrets:** each sits on a platform inside its hull tip and fires through an open gun port where the envelope stops just short of the tip.
-- **Top turret:** a railed platform on the hull's back, at a frame ring, with its ladder running up between two gas cells.
+- **Dorsal gun:** a railed platform on the hull's back at the forward end of the dorsal catwalk, reached by a short ladder up from the catwalk.
 
-**Gun count:** 8 turret guns (chin, top, nose, tail, and one on each of the 4 engine gondolas).
+**Gun count:** 8 guns (chin, dorsal, nose, tail, and one inside each of the 4 engine gondolas).
 
 ### 5.3 Traversal [Decided]
 - Internal catwalks run the length of the ship. External catwalks lead out to the engine gondolas.
 - A ladder or shaft connects the control car to the keel.
-- A tall ladder leads from the keel to the top turret.
-- **[Proposed, future]** Gas-cell access catwalks, so crew can reach all around the cells rather than only their undersides:
-  - A **dorsal catwalk** along the top of the ship, under the envelope, above the cells.
-  - **Side catwalks** along both flanks at about mid-height, between the cells and the envelope.
-  - Ladders join them to the keel at intervals.
-  - These are future work. Until then the keel is the only way to reach a cell (see 6.4).
+- **Ring ladders [Decided]:** a ladder runs up at each frame ring, in the gap between two gas cells, from the keel to the dorsal catwalk (`refs/hull-ring-ladders.jpg`). From a ladder you can reach the end faces of the cells either side of it, at any height.
+- **Dorsal catwalk [Decided]:** runs along the top of the ship inside the envelope, above the cells. It goes forward to the observation point and dorsal gun, which sit on top of the envelope up a short ladder.
+- **[Proposed, future]** **Side catwalks** along both flanks at about mid-height, between the cells and the envelope.
 
 ### 5.4 Mood along the ship [Decided]
 Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in in the middle (comms: leather seats, canvas bunk, overhead pipes). Raw and industrial at the engines. See `zeppelin-blender-brief.md`.
@@ -158,8 +155,10 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
 - Gas cells take damage as holes. Patching works like boarding up holes in Sea of Thieves.
 - **[Proposed]** Each hole leaks at a rate set by its size. A patch stops the leak but doesn't restore lost gas. Gas can only be refilled between missions.
 - **[Proposed]** Hits close together enlarge one hole rather than making many.
-- **[Proposed]** A hole stays where it was hit: top, side or bottom of the cell. It's patched from the nearest catwalk (keel, side or dorsal, 5.3), so leaks are spread around the ship and a crew has to move to reach them. Holes high on the ship take longer to reach. That's part of the difficulty.
-- **Prototype stopgap (M2):** only the keel exists, so every hole's patch point is moved to the underside of its cell, above the keel walkway. All leaks end up on the keel line. This goes away once the side and dorsal catwalks exist.
+- **[Decided]** A hole stays roughly where it was hit, so leaks are spread around the ship and a crew has to move to reach them. Holes high on the ship take longer to reach. That's part of the difficulty.
+  - **Bottom of the cell:** patched from the keel walkway.
+  - **Sides:** the hole is on the cell's interior end face, next to the nearest ring ladder, at about the height of the hit. Patched from the ladder.
+  - **Top:** patched from the dorsal catwalk.
 
 ### 6.5 Fog floor [Decided in concept; details Proposed]
 - Below the islands is a fog layer you can't see through.

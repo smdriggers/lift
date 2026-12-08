@@ -159,7 +159,7 @@ Keep simulation logic in plain classes (`RefCounted` / static functions in `scri
 - Hits are resolved against `Hitbox` areas tagged with a component id: a gas cell, an engine, a turret, a control surface or a crew member.
 - `DamageModel` turns a hit into a state change, such as adding a hole to a cell or reducing an engine's health, and raises an `Events` signal.
 - Patching and repair are `Interactable`s that appear at each damage site.
-- **Gas-cell holes [Proposed]:** a hole sits at its true hit position. Its patch point is the nearest spot reachable from a catwalk (keel now; side and dorsal catwalks later, DESIGN.md §5.3).
+- **Gas-cell holes [Decided]:** a hole sits near its true hit position. Its patch point is reachable from the keel (cell bottoms), a ring ladder (cell end faces) or the dorsal catwalk (cell tops), DESIGN.md §5.3 and §6.4.
 - **Death [Decided]:** an AI crew member who dies is removed from the roster for good. A player who dies respawns at the `SPAWN_keel_central` marker amidships after a tunable delay.
 
 ### 4.10 World [Proposed]
@@ -220,7 +220,7 @@ Taken from `zeppelin-blender-brief.md`:
 | **M0** | Foundations | Godot project in `game/`, version pinned. Ship-fixed frame spike: walk around a grey-box keel and control car while the ship flies and turns through a test sky. Two peers on LAN walking together. Unit tests running. **Done (2026-12-07), see §9.** |
 | **M1** | Anti-aircraft slice | Control car blockout with helm and telegraphs; one turret with physics ballistics (lead + drop, ship velocity inherited); fighters doing strafe runs; plane damage and kills; tracers; a basic HUD. **Is shooting planes fun?** **Done (2026-12-08), see §10.** |
 | **M2** | Buoyancy & damage | `BuoyancySim` + `ShipMotion` fully wired. Venting, ballast and gauges. Gas cell holes and patching. Fog floor countdown and ship loss. **Done (2026-12-08), see §11.** |
-| **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. Later, timing not set: side and dorsal gas-cell catwalks (DESIGN.md §5.3). **In progress, see §12.** |
+| **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. Ring ladders and the dorsal catwalk to the dorsal gun. Later, timing not set: side catwalks (DESIGN.md §5.3). **In progress, see §12.** |
 | **M4** | AI crew | Navmesh, crew orders over comms, AI at the engines, AI gunners, patching and resupply tasks. Solo play is viable. |
 | **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. |
 | **M6** | Campaign shell | Mission data, briefing, debrief, upgrades, save and load, crew roster. |
@@ -432,7 +432,7 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 **Still to do for M3**
 - The girder and walkway kit, and keel bays with their contents (tanks, berths, ballast bags) along the full length.
 - The bomb bay room. Its layout is **[Open]**, waiting on the user's sketches.
-- The side and dorsal gas-cell catwalks: later, timing not set (DESIGN.md §5.3).
+- Side catwalks: later, timing not set (DESIGN.md §5.3).
 - Gondola walls, glass and rails are grey-box. Players can fall off the open aft end of a gondola roof, and the fall kills them.
 - Known quirk, not caused by M3: walking forward along the keel into the turret-pit hatch from aft drops you onto its ladder, where you hang near the top until you step off.
 

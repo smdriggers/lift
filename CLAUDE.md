@@ -20,7 +20,8 @@ Docs mark items **[Decided]**, **[Proposed]** or **[Open]**.
 - **Scale:** full Shenandoah scale: 207 m long, 24 m in diameter. You can't climb girders; movement is on walkways, ladders and floors only.
 - **Control car:** front gondola. The bridge is forward, with nav/comms in a separate room aft of it in the same gondola.
 - **Chin turret:** pokes out of the keel forward of and above the control car.
-- **Engine gondolas:** four, two per side, each with an aft gun.
+- **Engine gondolas:** four, two per side. Each has two engines either side of a centre aisle, and a gun inside firing from an open side window.
+- **Gas-cell access:** ladders at every frame ring from the keel to a dorsal catwalk inside the envelope. The dorsal catwalk leads forward to the observation point and dorsal gun. Holes are patched from the keel, the ladders or the dorsal catwalk.
 - **Gun gondolas:** none. Dedicated gun gondolas are deprecated.
 - **Bomb bay:** a room in the keel (not a gondola). Its doors open in the hull underside.
 - **Combat:** the first milestone is anti-aircraft, using **physics ballistics**: simulated projectiles, leading, bullet drop, and ship velocity inherited by the bullets. Airship vs. airship comes later.

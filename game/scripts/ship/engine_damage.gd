@@ -17,8 +17,8 @@ var sim: EngineDamageSim
 var net_health: PackedFloat32Array = PackedFloat32Array()
 var net_burning: PackedByteArray = PackedByteArray()
 
-var _fires: Array[CPUParticles3D] = []
-var _smokes: Array[CPUParticles3D] = []
+var _fires: Array[Node3D] = []
+var _smokes: Array[Node3D] = []
 var _lights: Array[OmniLight3D] = []
 var _time: float = 0.0
 
@@ -46,43 +46,46 @@ func _ready() -> void:
 		_build_engine(i)
 
 
-## Ship-space centre of gondola i's engine block (matches ShipGreybox._build_engine_gondolas).
+## Ship-space centre of gondola i's outboard engine block.
 func engine_block_centre(i: int) -> Vector3:
-	var c := game.ship.gondola_centre(i)
-	var side: float = (ShipGreybox.ENGINE_GONDOLAS[i] as Vector2).x
-	return Vector3(c.x + side * 0.55, c.y - ShipGreybox.GONDOLA_HALF.y + 0.6, c.z + 0.2)
+	return game.ship.engine_blocks(i)[1]
 
 
 func _build_engine(i: int) -> void:
-	var p := engine_block_centre(i)
-	# Hold-E target: the whole engine block.
-	var area := Area3D.new()
-	area.name = "EngineBlock_%d" % i
-	area.collision_layer = Station.INTERACT_LAYER
-	area.collision_mask = 0
-	area.monitoring = false
-	area.set_meta(&"hold", self)
-	area.set_meta(&"hold_id", i)
-	area.position = p
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(1.1, 1.3, 3.1)
-	cs.shape = box
-	area.add_child(cs)
-	add_child(area)
-	# Fire on top of the block, smoke from a damaged engine, and the fire's glow.
-	var fire := _particles(Vector3(0.8, 0.1, 2.6), FIRE_COLOR * 1.6, 0.6, 1.2, 40, true)
-	fire.position = p + Vector3(0.0, 0.65, 0.0)
-	add_child(fire)
-	_fires.append(fire)
-	var smoke := _particles(Vector3(0.8, 0.1, 2.0), Color(0.12, 0.11, 0.1, 0.7), 2.5, 0.9, 24, false)
-	smoke.position = p + Vector3(0.0, 0.7, 0.0)
-	add_child(smoke)
-	_smokes.append(smoke)
+	# Both engines share one health (the gondola's power plant); either block is a hold-E target.
+	var fire_root := Node3D.new()
+	var smoke_root := Node3D.new()
+	add_child(fire_root)
+	add_child(smoke_root)
+	var blocks := game.ship.engine_blocks(i)
+	for k: int in blocks.size():
+		var p: Vector3 = blocks[k]
+		var area := Area3D.new()
+		area.name = "EngineBlock_%d_%d" % [i, k]
+		area.collision_layer = Station.INTERACT_LAYER
+		area.collision_mask = 0
+		area.monitoring = false
+		area.set_meta(&"hold", self)
+		area.set_meta(&"hold_id", i)
+		area.position = p
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = ShipGreybox.ENGINE_BLOCK_SIZE + Vector3(0.1, 0.1, 0.1)
+		cs.shape = box
+		area.add_child(cs)
+		add_child(area)
+		var fire := _particles(Vector3(0.5, 0.1, 2.4), FIRE_COLOR * 1.6, 0.6, 1.2, 30, true)
+		fire.position = p + Vector3(0.0, 0.6, 0.0)
+		fire_root.add_child(fire)
+		var smoke := _particles(Vector3(0.5, 0.1, 2.0), Color(0.12, 0.11, 0.1, 0.7), 2.5, 0.9, 18, false)
+		smoke.position = p + Vector3(0.0, 0.65, 0.0)
+		smoke_root.add_child(smoke)
+	_fires.append(fire_root)
+	_smokes.append(smoke_root)
 	var light := OmniLight3D.new()
 	light.light_color = FIRE_COLOR
 	light.omni_range = 4.0
-	light.position = p + Vector3(0.0, 1.0, 0.0)
+	light.position = (blocks[0] + blocks[1]) * 0.5 + Vector3(0.0, 1.0, 0.0)
 	light.visible = false
 	add_child(light)
 	_lights.append(light)
@@ -221,8 +224,10 @@ func _process(delta: float) -> void:
 	_time += delta
 	for i: int in _fires.size():
 		var burning := is_burning(i)
-		_fires[i].emitting = burning
-		_smokes[i].emitting = burning or health_fraction(i) < 0.5
+		for ps: Node in _fires[i].get_children():
+			(ps as CPUParticles3D).emitting = burning
+		for ps: Node in _smokes[i].get_children():
+			(ps as CPUParticles3D).emitting = burning or health_fraction(i) < 0.5
 		_lights[i].visible = burning
 		if burning:
 			_lights[i].light_energy = 1.0 + 0.3 * sin(_time * 23.0 + float(i)) + 0.2 * sin(_time * 7.0)

@@ -45,6 +45,9 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 ### 2. Keel corridor
 - A walkway one perforated-metal plank wide, with girders on both sides and gas cell fabric pressing in. There are no proper railings.
 - Repeating bays. Build one bay as a module.
+- **Crew quarters:** open bays beside the walkway inside the keel frame, with no walls: metal-frame cots, folding tables, and hammocks slung parallel to the walkway along its side. Tanks hang from the girders in the bays nearby. See `refs/keel-crew-quarters.jpg`.
+- **Ring ladders:** a ladder at every frame ring runs from the keel, in the gap between two gas cells, up to the dorsal catwalk. See `refs/hull-ring-ladders.jpg`.
+- **Dorsal catwalk:** a walkway along the top of the ship inside the envelope, above the cells, leading forward to the observation point and dorsal gun.
 
 ### 3. Engine gondola (x4)
 - **Two engines per gondola,** side by side, with a narrow center walkway between them.
@@ -52,7 +55,7 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 - Lattice girder walls and ribs, and a band of windows along the upper walls and across the front.
 - **Engines:** inline engines with exhaust pipes curving up through the roof. Use blocky stand-ins first.
 - Engine telegraph dials overhead, with a reply handle for acknowledging orders. Also hand levers (a throttle for each engine), a tachometer for each engine, small fuel/oil canisters, a plain metal seat, and brass and copper fittings.
-- **Aft gun position:** one turret gun mount at the aft end of every engine gondola, covering the belly of the ship.
+- **Gun position:** one machine gun inside every engine gondola, at an open window in the outboard wall, with the gunner standing in the aisle. See `refs/engine-gondola-gunner-illustration.jpg`. The game uses the turret gun's model there for now.
 - **Size:** cramped. Gauge it from the engine-room reference photo.
 - Four in total, two on each side of the hull. The positions are staggered along the hull so that no gondola sits in another's prop wash.
 - Reached by external catwalks.
@@ -62,8 +65,8 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 - Detailed layout is still to be designed. Block it out as a simple keel room with bomb-bay doors in the hull underside for now.
 
 ### 5. Turrets
-- **On the envelope:** turrets on the top, at the nose and at the rear of the envelope. Each is reached by catwalks inside the hull. The top turret is reached by a tall ladder up from the keel.
-- **Engine gondolas:** one gun at the aft of each (see above).
+- **On the envelope:** a dorsal gun and observation point on top, plus guns at the nose and at the rear of the envelope. The dorsal gun is at the forward end of the dorsal catwalk, up a short ladder. The nose and tail guns are reached from the ends of the keel.
+- **Engine gondolas:** one gun inside each, at a side window (see above).
 - Dedicated gun gondolas are deprecated.
 - **Chin turret:** one turret forward of and above the bridge, poking down out of the keel just above the control gondola.
 
