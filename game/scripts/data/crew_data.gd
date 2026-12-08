@@ -12,6 +12,8 @@ extends Resource
 @export var jump_time: float = 0.45
 @export var jump_height: float = 0.35
 @export var max_health: float = 100.0
+## Seconds a killed bot's body stays before it's removed.
+@export var body_time: float = 8.0
 @export var hit_radius: float = 0.32
 
 ## AI gunners (DESIGN.md §4.4): engage fighters inside this range, m; aim at a point off the

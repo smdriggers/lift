@@ -33,6 +33,7 @@ extends Node
 ##   --autotest-walk                      crew bots walk, hop and climb from the keel to five stations and crew them
 ##   --autotest-comms                     order crew from the comms panel: a move to a free post, then a swap
 ##   --autotest-dc                        the riggers patch keel, ladder and dorsal holes, put out a fire, mend engine and rudder
+##   --autotest-botdeath                  shoot the chin-turret bot: it dies for good, frees its post, is listed lost
 ##   --autotest-nav                       crew nav graph: every station reachable, floor under every walked edge
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
 ##   --quit-after=S
@@ -131,6 +132,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_comms()
 	if _args.has("autotest-dc"):
 		_autotest_dc()
+	if _args.has("autotest-botdeath"):
+		_autotest_botdeath()
 	if _args.has("autotest-nav"):
 		_autotest_nav()
 	if _args.has("autotest-gondola"):
@@ -687,6 +690,38 @@ func _autotest_dc() -> void:
 	print("DC_TEST %s riggers=%d hole kinds=%s all fixed=%s in %.0f s (sim)  holes open=%d  engine 2 burning=%s %.2f  rudder %.2f  claims left=%d\n  %s" % [
 		"PASS" if ok else "FAIL", riggers, kinds, done, sim_s, gd.open_count(), game.engine_damage.is_burning(1),
 		game.engine_damage.health_fraction(1), game.control_surfaces.health_fraction(ControlSurfaceSim.RUDDER), game.job_claims.size(), "\n  ".join(tasks)])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_botdeath() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var turret := game.ship.stations["ChinTurret"] as TurretStation
+	var sc := game.ship_controller
+	var bot := game.bot_for_occupant(turret.occupant)
+	var crew0 := game.bots().size()
+	if bot == null:
+		print("BOTDEATH_TEST FAIL no bot at the chin turret")
+		get_tree().quit(1)
+		return
+	var bot_name := bot.crew_name
+	var shots := 0
+	while not bot.is_dead() and shots < 60:
+		var target := ShipFrame.ship_to_world_point(sc.display_pose, bot.position + Vector3(0.0, 1.0, 0.0))
+		var from := ShipFrame.ship_to_world_point(sc.display_pose, bot.position + Vector3(0.0, -4.0, -80.0))
+		var vel := (target - from).normalized() * 600.0 + sc.net_velocity
+		game.projectiles.fire(from, vel, ProjectileManager.TEAM_ENEMY, true, 8.0, 0.0, 2.0)
+		shots += 1
+		await get_tree().create_timer(0.1).timeout
+	await get_tree().create_timer(0.3).timeout
+	var died := bot.is_dead()
+	var freed := turret.occupant == 0
+	var listed := game.net_crew_lost.has(bot_name)
+	await get_tree().create_timer(bot.data.body_time + 1.0).timeout
+	var gone := not is_instance_valid(bot) or bot.is_queued_for_deletion()
+	var crew1 := game.bots().size()
+	var ok := died and freed and listed and gone and crew1 == crew0 - 1
+	print("BOTDEATH_TEST %s %s died_after=%d rounds post_freed=%s listed_lost=%s body_removed=%s crew %d->%d" % [
+		"PASS" if ok else "FAIL", bot_name, shots, freed, listed, gone, crew0, crew1])
 	get_tree().quit(0 if ok else 1)
 
 

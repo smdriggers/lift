@@ -21,11 +21,23 @@ var net_yaw: float = 0.0
 var net_climbing: bool = false
 ## What the bot is doing, for the HUD and the bridge's crew panel.
 var net_task: String = "idle"
+var health: float = 100.0
+## Killed: gone for good (DESIGN.md §4.5 [Decided]). The body lies a few seconds, then despawns.
+var net_dead: bool = false:
+	set(value):
+		if value and not net_dead and _body != null:
+			_body.rotation.x = PI * 0.5
+			_body.position = Vector3(0.0, 0.3, 0.0)
+			for c: Node in get_children():
+				if c is MeshInstance3D and c != _body:
+					(c as MeshInstance3D).visible = false
+		net_dead = value
 
 ## Host: the station it's heading to (or holding).
 var target_station: Station = null
 var walker: CrewWalker
 var _body: MeshInstance3D
+var _body_time: float = 0.0
 
 
 ## Called by the spawner on every peer before the node enters the tree.
@@ -46,7 +58,8 @@ func setup(p_game: Game, id: int, pos: Vector3) -> void:
 		cfg.add_property(path)
 		cfg.property_set_spawn(path, true)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
-	for prop: String in ["net_climbing", "net_task"]:
+	health = data.max_health
+	for prop: String in ["net_climbing", "net_task", "health", "net_dead"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
 		cfg.property_set_spawn(path, true)
@@ -90,6 +103,29 @@ func _build_visual() -> void:
 ## The id this bot uses as a station occupant.
 func occupant_id() -> int:
 	return -bot_id
+
+
+func is_dead() -> bool:
+	return net_dead
+
+
+## Host: take damage. Returns true if this killed the bot.
+func apply_damage(amount: float) -> bool:
+	if net_dead or not multiplayer.is_server():
+		return false
+	health = maxf(health - amount, 0.0)
+	if health > 0.0:
+		return false
+	_leave_station()
+	_end_damage_control()
+	target_station = null
+	walker.set_path(position, game.nav.g, PackedInt64Array())
+	net_task = "killed"
+	net_dead = true
+	var lost := game.net_crew_lost.duplicate()
+	lost.append(crew_name)
+	game.net_crew_lost = lost
+	return true
 
 
 ## Ship-space centres of the body's hit spheres (matches Player.hit_centres).
@@ -259,6 +295,11 @@ func moving() -> bool:
 
 func _physics_process(delta: float) -> void:
 	if not multiplayer.is_server():
+		return
+	if net_dead:
+		_body_time += delta
+		if _body_time >= data.body_time:
+			queue_free()
 		return
 	if not walker.done():
 		walker.advance(delta)

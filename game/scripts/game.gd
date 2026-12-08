@@ -50,6 +50,8 @@ var combat_enabled: bool = true
 # Replicated host -> clients.
 var net_kills: int = 0
 var net_ship_hits: int = 0
+## Names of AI crew killed this sortie (they don't come back: DESIGN.md §4.5).
+var net_crew_lost: PackedStringArray = PackedStringArray()
 
 var _next_spawn_index: int = 0
 
@@ -146,7 +148,7 @@ func _ready() -> void:
 	add_child(waves)
 
 	var cfg := SceneReplicationConfig.new()
-	for prop: String in ["net_kills", "net_ship_hits"]:
+	for prop: String in ["net_kills", "net_ship_hits", "net_crew_lost"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -292,7 +294,7 @@ func bots() -> Array[CrewBot]:
 	var out: Array[CrewBot] = []
 	for child: Node in crew.get_children():
 		var b := child as CrewBot
-		if b != null and not b.is_queued_for_deletion():
+		if b != null and not b.is_queued_for_deletion() and not b.is_dead():
 			out.append(b)
 	return out
 
@@ -369,7 +371,8 @@ func status_text() -> String:
 	# in `-s` test/tool runs, where autoloads are not loaded.
 	var net := get_node_or_null("/root/Net")
 	var mode := str(net.get("mode")) if net != null else "offline"
-	lines.append("LIFT  M3 prototype   [%s]   players aboard: %d" % [mode.to_upper(), players.get_child_count()])
+	lines.append("LIFT  M4 prototype   [%s]   players aboard: %d   AI crew: %d   lost: %s" % [mode.to_upper(), players.get_child_count(),
+		bots().size(), ", ".join(net_crew_lost) if not net_crew_lost.is_empty() else "none"])
 	lines.append("Ship  %.1f m/s   hdg %03d   engines %d%%   rudder %+d%%   elevator %+d%%   autopilot %s" % [
 		sc.speed(), int(sc.heading_deg()), int(sc.net_throttle * 100.0),
 		int(sc.net_rudder * 100.0), int(sc.net_elevator * 100.0), "ON (P)" if sc.net_autopilot else "OFF (P)"])
