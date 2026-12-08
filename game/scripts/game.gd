@@ -17,6 +17,7 @@ var enemy_spawner: MultiplayerSpawner
 var projectiles: ProjectileManager
 var fx: WorldFx
 var gas_damage: GasDamage
+var engine_damage: EngineDamage
 var waves: WaveDirector
 var hud: Hud
 var environment: Environment
@@ -87,6 +88,10 @@ func _ready() -> void:
 	gas_damage.name = "GasDamage"
 	gas_damage.game = self
 	add_child(gas_damage)
+	engine_damage = EngineDamage.new()
+	engine_damage.name = "EngineDamage"
+	engine_damage.setup(self)
+	add_child(engine_damage)
 	projectiles = ProjectileManager.new()
 	projectiles.name = "Projectiles"
 	add_child(projectiles)
@@ -245,6 +250,12 @@ func register_ship_hit(hit_world: Vector3) -> void:
 	gas_damage.register_hit(ShipFrame.world_to_ship_point(ship_controller.display_pose, hit_world))
 
 
+## Host: an enemy round hit engine gondola i at world position `hit_world`.
+func register_gondola_hit(i: int, _hit_world: Vector3) -> void:
+	net_ship_hits += 1
+	engine_damage.register_hit(i)
+
+
 # --- Debug / HUD ------------------------------------------------------------------
 
 ## Debug: a fixed camera outside the hull, in ship space.
@@ -270,6 +281,7 @@ func status_text() -> String:
 		sc.speed(), int(sc.heading_deg()), int(sc.net_throttle * 100.0),
 		int(sc.net_rudder * 100.0), int(sc.net_elevator * 100.0), "ON (P)" if sc.net_autopilot else "OFF (P)"])
 	lines.append("Lift  " + sc.buoyancy_text())
+	lines.append("Engines  " + engine_damage.status_text())
 	lines.append("Wave %d   fighters %d   kills %d   hull hits taken %d" % [waves.net_wave, waves.net_alive, net_kills, net_ship_hits])
 	return "\n".join(lines)
 

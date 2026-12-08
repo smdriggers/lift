@@ -110,6 +110,24 @@ func _server_patch(id: int) -> void:
 	net_open = open
 
 
+# --- Hold-E job (see Player._update_hold) ---
+
+func hold_available(id: int) -> bool:
+	return id >= 0 and id < net_open.size() and net_open[id] != 0
+
+
+func hold_time(_id: int) -> float:
+	return game.ship_controller.buoyancy_data.patch_time
+
+
+func hold_prompt(id: int) -> String:
+	return "patch the hole in gas cell %d" % (cell_of(id) + 1)
+
+
+func hold_done(id: int) -> void:
+	request_patch(id)
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	while _visuals.size() < net_points.size():
@@ -145,7 +163,8 @@ func _add_visual(id: int) -> void:
 	area.collision_layer = Station.INTERACT_LAYER
 	area.collision_mask = 0
 	area.monitoring = false
-	area.set_meta(&"hole", id)
+	area.set_meta(&"hold", self)
+	area.set_meta(&"hold_id", id)
 	area.position = net_points[id] + Vector3(0.0, -0.15, 0.0)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()

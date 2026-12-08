@@ -158,7 +158,10 @@ func _physics_process(delta: float) -> void:
 	net_elevator = motion.elevator
 	net_autopilot = autopilot
 	net_engine_acks = engines.acks.duplicate()
-	net_engine_throttles = engines.throttles.duplicate()
+	var thr := engines.throttles.duplicate()
+	for i: int in thr.size():
+		thr[i] *= engines.power[i]
+	net_engine_throttles = thr
 
 
 func _process(delta: float) -> void:

@@ -19,10 +19,12 @@ extends Node
 ##   --autotest-damage                    hole the gas cells, then patch them from the keel
 ##                                        (as a client: patch the holes the host made)
 ##   --debug-holes                        host: hole the gas cells after 1 s
+##   --debug-engine-fire                  host: set engine 1 on fire after 1 s
 ##   --start-altitude=M --fog-countdown=S override the start altitude and fog clock
 ##   --autotest-fog                       sink into the fog floor; check countdown and loss
 ##   --autotest-crew                      shoot the chin-turret gunner; check death and keel respawn
 ##   --no-standins                        uncrewed engine gondolas hold their throttle
+##   --autotest-engine                    shoot gondola 2, set its engine alight, put it out and repair it
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
 ##   --quit-after=S
 
@@ -116,10 +118,14 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_buoyancy()
 	if _args.has("autotest-gondola"):
 		_autotest_gondola()
+	if _args.has("autotest-engine"):
+		_autotest_engine()
 	if _args.has("autotest-crew"):
 		_autotest_crew()
 	if _args.has("autotest-fog"):
 		_autotest_fog()
+	if _args.has("debug-engine-fire") and multiplayer.is_server():
+		get_tree().create_timer(1.0).timeout.connect(func() -> void: game.engine_damage.sim.ignite(0))
 	if _args.has("debug-holes"):
 		_debug_holes_soon()
 	if _args.has("autotest-damage"):
@@ -198,7 +204,7 @@ func _autotest_gunnery(seconds: float) -> void:
 	var ok := game.net_kills >= 1
 	print("GUNNERY_TEST %s kills=%d waves=%d hull_hits=%d rounds_in_flight=%d" % [
 		"PASS" if ok else "FAIL", game.net_kills, game.waves.net_wave, game.net_ship_hits, game.projectiles.count()])
-	print("  %s" % game.ship_controller.buoyancy_text())
+	print("  %s\n  engines %s" % [game.ship_controller.buoyancy_text(), game.engine_damage.status_text()])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -259,6 +265,55 @@ func _autotest_buoyancy() -> void:
 ## Walk from the keel down the catwalk into gondola 1, take its engine controls, have the
 ## bridge ring FLANK on the port telegraph, and check: the stand-in crewed port gondola (3) answers by itself, ours
 ## doesn't until we move the reply handle, then its throttle follows.
+func _autotest_engine() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var ed := game.engine_damage
+	var i := 1
+	ed.sim.data.fire_chance_per_hit = 0.0
+	# Enemy rounds fired straight up at gondola i from below.
+	var c := game.ship.gondola_centre(i)
+	var pose := sc.display_pose
+	for k: int in 12:
+		var from := ShipFrame.ship_to_world_point(pose, c + Vector3(0.0, -25.0, float(k % 3) - 1.0))
+		var vel := pose.basis * Vector3.UP * 500.0 + sc.net_velocity
+		game.projectiles.fire(from, vel, ProjectileManager.TEAM_ENEMY, false, 1.0, 0.0, 1.0)
+		await get_tree().physics_frame
+	await get_tree().create_timer(0.5).timeout
+	var after_hits := ed.health_fraction(i)
+	var power_hit := sc.engines.power[i]
+	var others_ok := ed.health_fraction(0) == 1.0 and ed.health_fraction(2) == 1.0
+	# Set it alight and let it burn a while.
+	ed.sim.ignite(i)
+	await get_tree().create_timer(3.0).timeout
+	var burned := ed.is_burning(i) and ed.health_fraction(i) < after_hits - 0.05
+	# Put it out and repair it from the inboard side of the engine block.
+	var p := game.local_player()
+	var side: float = (ShipGreybox.ENGINE_GONDOLAS[i] as Vector2).x
+	var block := ed.engine_block_centre(i)
+	var feet := Vector3(block.x - side * 1.15, c.y - ShipGreybox.GONDOLA_HALF.y + 0.02, block.z)
+	p.position = feet
+	p.velocity = Vector3.ZERO
+	p.rotation.y = -side * PI * 0.5
+	var eye := feet + Vector3(0.0, p.head.position.y, 0.0)
+	p.head.rotation.x = atan2(block.y - eye.y, absf(block.x - eye.x))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var focused := p.focus_hold == ed and p.focus_hold_id == i
+	p.debug_hold_interact = true
+	await get_tree().create_timer(ed.data.extinguish_time + 0.5).timeout
+	var out := not ed.is_burning(i)
+	var steps := ceili(ed.data.max_health / ed.data.repair_amount) + 1
+	await get_tree().create_timer(steps * (ed.data.repair_time + 0.1)).timeout
+	p.debug_hold_interact = false
+	await get_tree().create_timer(0.2).timeout
+	var repaired := ed.health_fraction(i) > 0.999 and sc.engines.power[i] > 0.999
+	var ok := after_hits < 1.0 and power_hit < 1.0 and others_ok and burned and focused and out and repaired
+	print("ENGINE_TEST %s health after hits %.2f (power %.2f) others untouched=%s burned=%s focused=%s fire out=%s repaired=%s (%.2f)" % [
+		"PASS" if ok else "FAIL", after_hits, power_hit, others_ok, burned, focused, out, repaired, ed.health_fraction(i)])
+	get_tree().quit(0 if ok else 1)
+
+
 func _autotest_gondola() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var st := game.ship.stations

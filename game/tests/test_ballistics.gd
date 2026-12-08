@@ -82,3 +82,12 @@ func test_dispersion_stays_in_cone() -> void:
 	for i: int in 200:
 		var d := Ballistics.disperse(Vector3.FORWARD, 0.5, rng)
 		check(rad_to_deg(d.angle_to(Vector3.FORWARD)) <= 0.5001, "inside cone")
+
+
+func test_segment_box() -> void:
+	var c := Vector3(0.0, 0.0, 10.0)
+	var h := Vector3(1.0, 1.0, 2.0)
+	check_near(Ballistics.segment_box_t(Vector3.ZERO, Vector3(0.0, 0.0, 16.0), c, h), 0.5, 0.0001, "enters the near face halfway along")
+	check(Ballistics.segment_box_t(Vector3(3.0, 0.0, 0.0), Vector3(3.0, 0.0, 20.0), c, h) < 0.0, "a parallel miss")
+	check(Ballistics.segment_box_t(Vector3.ZERO, Vector3(0.0, 0.0, 5.0), c, h) < 0.0, "stops short")
+	check_near(Ballistics.segment_box_t(c, c + Vector3(5.0, 0.0, 0.0), c, h), 0.0, 0.0001, "starts inside")

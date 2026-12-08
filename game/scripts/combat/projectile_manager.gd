@@ -29,6 +29,9 @@ class Round:
 var game: Game
 var _rounds: Array[Round] = []
 var _tracers: MultiMesh
+var _hull_t: float = 1.0
+## Ship-space centres of the engine gondolas (half extents ShipGreybox.GONDOLA_HALF).
+var _gondola_boxes: PackedVector3Array = PackedVector3Array()
 
 
 func setup(p_game: Game) -> void:
@@ -106,7 +109,14 @@ func _physics_process(delta: float) -> void:
 					break
 		elif not dead and r.team == TEAM_ENEMY:
 			var hit := _ship_hit(pose, p0, r.pos)
-			if hit != Vector3.INF:
+			var gondola := _gondola_hit(pose, p0, r.pos)
+			if gondola.x >= 0.0 and (hit == Vector3.INF or gondola.y <= _hull_t):
+				var gp := p0.lerp(r.pos, gondola.y)
+				game.fx.spark(gp)
+				if server:
+					game.register_gondola_hit(int(gondola.x), gp)
+				dead = true
+			elif hit != Vector3.INF:
 				game.fx.spark(hit)
 				if server:
 					game.register_ship_hit(hit)
@@ -124,7 +134,23 @@ func _physics_process(delta: float) -> void:
 		i -= 1
 
 
-## First point of the segment inside the hull or control car, or Vector3.INF.
+## Which engine gondola the segment hits first, and where along it: (index, t), or (-1, -1).
+func _gondola_hit(pose: Transform3D, a_world: Vector3, b_world: Vector3) -> Vector2:
+	if _gondola_boxes.is_empty():
+		for i: int in ShipGreybox.ENGINE_GONDOLAS.size():
+			_gondola_boxes.append(game.ship.gondola_centre(i))
+	var a := ShipFrame.world_to_ship_point(pose, a_world)
+	var b := ShipFrame.world_to_ship_point(pose, b_world)
+	var best := Vector2(-1.0, -1.0)
+	for i: int in _gondola_boxes.size():
+		var t := Ballistics.segment_box_t(a, b, _gondola_boxes[i], ShipGreybox.GONDOLA_HALF)
+		if t >= 0.0 and (best.x < 0.0 or t < best.y):
+			best = Vector2(float(i), t)
+	return best
+
+
+## First point of the segment inside the hull or control car, or Vector3.INF. Sets _hull_t to
+## how far along the segment that is.
 func _ship_hit(pose: Transform3D, a_world: Vector3, b_world: Vector3) -> Vector3:
 	var a := ShipFrame.world_to_ship_point(pose, a_world)
 	var b := ShipFrame.world_to_ship_point(pose, b_world)
@@ -135,6 +161,7 @@ func _ship_hit(pose: Transform3D, a_world: Vector3, b_world: Vector3) -> Vector3
 	for s: int in range(1, steps + 1):
 		var q := a.lerp(b, float(s) / float(steps))
 		if absf(q.z) < ShipDims.LENGTH * 0.5 and Vector2(q.x, q.y - ShipDims.AXIS_Y).length() < ShipDims.hull_radius(q.z):
+			_hull_t = float(s) / float(steps)
 			return ShipFrame.ship_to_world_point(pose, q)
 	return Vector3.INF
 

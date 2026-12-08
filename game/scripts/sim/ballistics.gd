@@ -30,6 +30,32 @@ static func segment_hits_sphere(a: Vector3, b: Vector3, centre: Vector3, radius:
 	return (a + ab * t).distance_squared_to(centre) <= radius * radius
 
 
+## Where the segment a->b first enters the axis-aligned box centred on `centre` with half extents
+## `half`, as a fraction 0..1 along the segment. 0 if a starts inside; -1 if it misses.
+static func segment_box_t(a: Vector3, b: Vector3, centre: Vector3, half: Vector3) -> float:
+	var t0 := 0.0
+	var t1 := 1.0
+	var d := b - a
+	for k: int in 3:
+		var lo := centre[k] - half[k]
+		var hi := centre[k] + half[k]
+		if absf(d[k]) < 1e-9:
+			if a[k] < lo or a[k] > hi:
+				return -1.0
+			continue
+		var ta := (lo - a[k]) / d[k]
+		var tb := (hi - a[k]) / d[k]
+		if ta > tb:
+			var tmp := ta
+			ta = tb
+			tb = tmp
+		t0 = maxf(t0, ta)
+		t1 = minf(t1, tb)
+		if t0 > t1:
+			return -1.0
+	return t0
+
+
 ## Aim direction to hit a moving target. Accounts for the shooter's velocity (inherited by the
 ## round), target motion, gravity drop and drag slowdown. Used by AI gunners, enemy fighters
 ## and the optional lead-assist reticle.

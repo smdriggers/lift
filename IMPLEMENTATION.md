@@ -401,10 +401,20 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
   - **Four gondola roof guns:** reached from inside each gondola.
   - **Top:** a 24 m ladder from the keel, up frame ring 9 between two gas cells, to a railed platform on the hull's back.
   - **Nose and tail:** short ladders from the ends of the keel to platforms inside the hull tips. The envelope stops 2 m short of each tip, leaving round **gun ports**.
+- **Hold-E jobs:** one interaction for every repair. A collider carries meta `hold` (a node with `hold_available`, `hold_time`, `hold_prompt` and `hold_done`) and `hold_id`. The player holds E on it until the time runs out, and the HUD shows the prompt and a progress bar. Gas-cell patching now uses it.
+- **Engine damage** (`EngineDamageSim`, `EngineDamageData`, `EngineDamage`), from DESIGN.md §8 [Proposed]:
+  - Enemy rounds that hit a gondola's box damage its engine (4 per hit). The box is checked before the hull, so the nearer of the two takes the round.
+  - Power falls from 100% to 40% as health drops, then the engine stops at zero. EngineSim thrust is throttle × power, and the tachometer shows it.
+  - Below 60% health, each hit has a 12% chance of starting a fire. Fire costs 3 health a second until it is put out, or until the engine burns out.
+  - At the engine block: hold E for 3 s to put out a fire, then 3 s per repair step (+25 health). No repair while it burns.
+  - **Deviation from DESIGN.md §8:** there's no extinguisher or repair kit to carry yet. Both are a hold-E at the engine until crew items exist.
+  - Fire shows as particles, smoke and a flickering light in the gondola. The HUD status lists each engine's health and any fire.
 - **Ladders:** pushing towards the rungs only climbs, so you can't drift off a ladder that has nothing behind it. At the top you step off. Ladders up from the keel sit beside the walkway (x = 0.75), and the keel's side wall is cut to 0.8 m there.
 
 **Verified**
-- 45 unit tests pass.
+- 52 unit tests pass.
+- Engine: 12 rounds fired up into gondola 2 took it to 52% health (71% power) without touching the others. Set alight, it burned; the player put it out and repaired it to 100% from the engine block.
+- In a 2-minute chin-turret fight the engines ended at 100/80/100/88%.
 - Crew: the chin-turret gunner, solo and as a network client, was killed by 14 rounds, lost the station, and respawned on the keel at full health.
 - Gondola: walked from the keel down the catwalk into gondola 1 and took the engine controls. The stand-in at gondola 3 answered FLANK by itself; ours waited until the reply handle moved, then spooled to full throttle.
 - Climbs: autowalk climbs the top, nose and tail ladders onto their platforms.
@@ -419,6 +429,7 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 - Known quirk, not caused by M3: walking forward along the keel into the turret-pit hatch from aft drops you onto its ladder, where you hang near the top until you step off.
 
 ### M3 commands
+- Engine damage loop: `$GODOT --headless --path game -- --solo --no-enemies --autotest-engine`. `--debug-engine-fire` sets engine 1 alight after 1 s (pair it with `--view=gondola_0`).
 - Crew death: `$GODOT --headless --path game -- --solo --no-enemies --autotest-crew`. It also works as a client joining a host.
 - Gondola loop: `$GODOT --headless --path game -- --solo --no-enemies --autotest-gondola`. Add `--no-standins` to play with the full "uncrewed gondolas hold" rule.
 - Stations: `--station=` takes `Engine_0..3`, `GondolaGun_0..3`, `TopTurret`, `NoseTurret` or `TailTurret`.

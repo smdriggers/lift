@@ -34,10 +34,12 @@ var body_mesh: MeshInstance3D
 var station: Station = null
 ## The station under the crosshair, if any (local player only).
 var focus: Station = null
-## The gas-cell hole under the crosshair, or -1 (local player only).
-var focus_hole: int = -1
-## Seconds E has been held on focus_hole.
-var patch_progress: float = 0.0
+## The hold-E job under the crosshair (a gas-cell hole, an engine fire...), or null (local player only).
+## Colliders carry meta "hold" (a node with hold_prompt/hold_time/hold_done/hold_available) and "hold_id".
+var focus_hold: Node = null
+var focus_hold_id: int = -1
+## Seconds E has been held on the focused job.
+var hold_progress: float = 0.0
 ## Debug: behave as if E were held (autotests).
 var debug_hold_interact: bool = false
 var _ladders: Array[Area3D] = []
@@ -161,15 +163,15 @@ func _physics_process(delta: float) -> void:
 		return
 	if vitals.dead:
 		focus = null
-		focus_hole = -1
-		patch_progress = 0.0
+		focus_hold = null
+		hold_progress = 0.0
 		return
 	if station != null:
 		focus = null
 		station.local_physics(delta)
 		return
 	_update_focus()
-	_update_patching(delta)
+	_update_hold(delta)
 
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if debug_autowalk:
@@ -201,36 +203,51 @@ func _physics_process(delta: float) -> void:
 
 func _update_focus() -> void:
 	focus = null
-	focus_hole = -1
+	var prev_hold := focus_hold
+	var prev_id := focus_hold_id
+	focus_hold = null
+	focus_hold_id = -1
 	var from := camera.global_position
 	var to := from - camera.global_transform.basis.z * INTERACT_RANGE
 	var query := PhysicsRayQueryParameters3D.create(from, to, Station.INTERACT_LAYER)
 	query.collide_with_areas = true
 	query.collide_with_bodies = false
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return
-	var collider := hit["collider"] as Node
-	if collider != null and collider.has_meta(&"station"):
-		var s := collider.get_meta(&"station") as Station
-		if s != null and s.occupant == 0:
-			focus = s
-	elif collider != null and collider.has_meta(&"hole"):
-		focus_hole = int(collider.get_meta(&"hole"))
+	if not hit.is_empty():
+		var collider := hit["collider"] as Node
+		if collider != null and collider.has_meta(&"station"):
+			var s := collider.get_meta(&"station") as Station
+			if s != null and s.occupant == 0:
+				focus = s
+		elif collider != null and collider.has_meta(&"hold"):
+			var h := collider.get_meta(&"hold") as Node
+			var id := int(collider.get_meta(&"hold_id", 0))
+			if h != null and h.call(&"hold_available", id):
+				focus_hold = h
+				focus_hold_id = id
+	if focus_hold != prev_hold or focus_hold_id != prev_id:
+		hold_progress = 0.0
 
 
-## Hold E on a hole to patch it (DESIGN.md §6.4).
-func _update_patching(delta: float) -> void:
+## Hold E on a job (patch a hole, fight a fire, repair an engine) until it's done.
+func _update_hold(delta: float) -> void:
 	var holding := Input.is_action_pressed("interact") or debug_hold_interact
-	if focus_hole < 0 or not holding:
-		patch_progress = 0.0
+	if focus_hold == null or not holding:
+		hold_progress = 0.0
 		return
-	patch_progress += delta
-	var g := get_tree().get_first_node_in_group("game") as Game
-	if g != null and patch_progress >= g.ship_controller.buoyancy_data.patch_time:
-		g.gas_damage.request_patch(focus_hole)
-		patch_progress = 0.0
+	hold_progress += delta
+	if hold_progress >= float(focus_hold.call(&"hold_time", focus_hold_id)):
+		focus_hold.call(&"hold_done", focus_hold_id)
+		hold_progress = 0.0
 
+
+## HUD text for the focused job: its prompt and a progress bar.
+func hold_text() -> String:
+	if focus_hold == null:
+		return ""
+	var t := maxf(float(focus_hold.call(&"hold_time", focus_hold_id)), 0.01)
+	var bar := int(clampf(hold_progress / t, 0.0, 1.0) * 20.0)
+	return "Hold E  %s   [%s%s]" % [focus_hold.call(&"hold_prompt", focus_hold_id), "#".repeat(bar), "-".repeat(20 - bar)]
 
 ## On a ladder: W climbs (or descends when looking down), S does the opposite. No gravity.
 func _climb(input: Vector2, wish: Vector3, speed: float, looking_down: bool) -> void:
