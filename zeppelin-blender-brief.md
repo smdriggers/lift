@@ -35,7 +35,8 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 ## Spaces
 
 ### 1. Control car (bridge + navigation + comms) — front gondola
-- A glazed nose with wraparound windows and glazed ceiling panels. This is the main view out and where the window-rain shader will be applied, so the glass must be separate meshes with their own material.
+- A streamlined, Airstream-like car: the lower edges curve round into the belly and the nose is rounded in plan. The bridge is glazed floor to ceiling, and the glass wraps round the curved lower edges and the nose so the crew can see down past their feet. Glazed ceiling panels over the front of the bridge. The Godot grey-box (`ShipGreybox._build_car_shell`) sets the sizes: 0.75 m lower radius, belly 0.35 m under the floor, nose rounded over 1.6 m to 55% width.
+- The glazed bridge is the main view out and where the window-rain shader will be applied, so the glass must be separate meshes with their own material.
 - Two rooms in one gondola: the bridge (helm and navigating) forward, and a separate nav/comms room aft of it.
 - A ladder or shaft in the room leads up to the keel.
 - **Fixtures:** a helm wheel, a separate side-facing elevator wheel for altitude, the gas-venting control (lever or similar), speaking tubes with horn mouthpieces, engine telegraph dials, a compass, fold-down chart tables, a radio operator's desk with a radio set and headphones, and curtained side windows.
@@ -45,6 +46,10 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 ### 2. Keel corridor
 - A walkway one perforated-metal plank wide, with girders on both sides and gas cell fabric pressing in. There are no proper railings.
 - Repeating bays. Build one bay as a module.
+- **Crew quarters:** open bays beside the walkway inside the keel frame, with no walls: metal-frame cots, folding tables, and hammocks slung parallel to the walkway along its side. Tanks hang from the girders in the bays nearby. See `refs/keel-crew-quarters.jpg`.
+- **Floor hatches:** the shafts down to the control car and the chin turret open beside the walkway on the starboard side, never across it, with the ladder rails standing up out of the hatch.
+- **Ring ladders:** a ladder at every frame ring runs from the keel, in the gap between two gas cells, up to the dorsal catwalk. See `refs/hull-ring-ladders.jpg`.
+- **Dorsal catwalk:** a walkway along the top of the ship inside the envelope, above the cells, leading forward to the observation point and dorsal gun.
 
 ### 3. Engine gondola (x4)
 - **Two engines per gondola,** side by side, with a narrow center walkway between them.
@@ -52,18 +57,22 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 - Lattice girder walls and ribs, and a band of windows along the upper walls and across the front.
 - **Engines:** inline engines with exhaust pipes curving up through the roof. Use blocky stand-ins first.
 - Engine telegraph dials overhead, with a reply handle for acknowledging orders. Also hand levers (a throttle for each engine), a tachometer for each engine, small fuel/oil canisters, a plain metal seat, and brass and copper fittings.
-- **Aft gun position:** one turret gun mount at the aft end of every engine gondola, covering the belly of the ship.
+- **Gun position:** one machine gun inside every engine gondola, at an open window in the outboard wall, with the gunner standing in the aisle. See `refs/engine-gondola-gunner-illustration.jpg`. The game uses the turret gun's model there for now.
 - **Size:** cramped. Gauge it from the engine-room reference photo.
 - Four in total, two on each side of the hull. The positions are staggered along the hull so that no gondola sits in another's prop wash.
 - Reached by external catwalks.
 
 ### 4. Magazine and bomb bay — amidships
 - A room in the keel corridor, inside the envelope (not a gondola). Its floor/belly opens to drop ordnance.
-- Detailed layout is still to be designed. Block it out as a simple keel room with bomb-bay doors in the hull underside for now.
+- **Layout** (`refs/bomb-bay-sketch.png`): the keel catwalk runs through the middle. Two bomb racks stand each side of it, port and starboard, one behind the other, on the hull bottom right behind the catwalk railings, so crew squeeze through between them: four racks in all. Each holds six bombs horizontally, two columns of three in a staggered stack (the outer column half a row higher, so the bombs nest), on a hold/release mechanism, for 24 bombs in the ship. Under the whole bay is one big pair of clamshell doors in the hull underside, spanning both racks and the catwalk and hinged at their outer edges. With them open, the catwalk crosses directly over open sky.
+- **Bombs:** the standard bomb is a WW2-style general-purpose bomb, as in the inset photo of `refs/bomb-bay-sketch.png`: a cylindrical body with a rounded nose, a box-fin tail, olive paint with yellow bands, and lugs for the rack.
+- **Advanced bomb (later):** after the 1916 Zeppelin high-explosive bomb (`refs/zeppelin-bomb-1916.webp`): a pear-shaped cast body, a ring tail and a carrying shackle.
+- The grey-box in Godot (`BombBay`, IMPLEMENTATION.md §14) sets the sizes: the bay is centred 5 m forward of amidships, with doors 4.2 m along the ship by 3.1 m across. Racks are about 1.1 m long, with bomb columns 0.64 and 0.92 m out from the centreline. The catwalk railings are 0.37 m out. Inner-column rows sit 0.2, 0.6 and 1.0 m above the keel floor, and the outer column 0.2 m higher. The bomb is 1.2 m long and 0.28 m across. The catwalk is railed across the bay, and the release panel stands at the bay's forward end.
 
 ### 5. Turrets
-- **On the envelope:** turrets on the top, at the nose and at the rear of the envelope. Each is reached by catwalks inside the hull. The top turret is reached by a tall ladder up from the keel.
-- **Engine gondolas:** one gun at the aft of each (see above).
+- **On the envelope:** a dorsal gun and observation point on top, plus guns at the nose and at the rear of the envelope. The dorsal gun is at the forward end of the dorsal catwalk, up a short ladder. The nose and tail guns are reached from the ends of the keel.
+- **Dorsal platform look** (`refs/dorsal-platform-photo.webp`): a flat deck of corrugated grating let into the top of the envelope near the nose, rails on thin stanchions with wire, canvas windbreak flaps laced to the envelope either side, curved ring seats around the gun mounts, and the access hatch with its ladder at the platform's aft end.
+- **Engine gondolas:** one gun inside each, at a side window (see above).
 - Dedicated gun gondolas are deprecated.
 - **Chin turret:** one turret forward of and above the bridge, poking down out of the keel just above the control gondola.
 
@@ -79,7 +88,7 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 5. Everything else.
 
 ## Not decided yet
-- The detailed magazine/bomb bay layout.
+- The magazine (ammo stores) layout.
 
 ## Reference images
 See the `refs` folder in this repo.

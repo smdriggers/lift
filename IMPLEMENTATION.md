@@ -137,12 +137,13 @@ Keep simulation logic in plain classes (`RefCounted` / static functions in `scri
 - The gondola's `EngineStation` shows the order, and its occupant acknowledges it with the reply handle and sets each engine's throttle and clutch.
 - **An unmanned gondola holds its last throttle setting** and doesn't respond to new orders. This rule is from the design, so the sim has to enforce it.
 
-### 4.6 AI crew [Proposed]
-- A `NavigationRegion3D` baked over the walkable surfaces in ship space. Ladders are `NavigationLink3D`s. The ship never moves in ship space, so the navmesh is baked once.
-- An AI crew member is a `CharacterBody3D` with a small state machine: `Idle → MovingToStation → Operating`, plus `MovingToTask → Performing` for patching and resupply runs.
-- **Orders:** `CrewOrders.assign(crew_id, station_id | task)`, sent over the network, with authority on the host.
-- **AI gunner:** solves the intercept (lead plus drop) analytically, then adds error scaled by skill.
-- **AI at the engines:** follows telegraph orders after a short reaction delay.
+### 4.6 AI crew [Proposed, built in M4: see §13]
+- ~~A `NavigationRegion3D` baked over the walkable surfaces in ship space. Ladders are `NavigationLink3D`s.~~ **Deviation (M4):** a **waypoint graph** (`ShipNavGraph`, AStar3D, Node-free and unit-tested) instead of a navmesh. The walkable ship is narrow planks, long vertical ladders and hatches, which a graph describes exactly; a navmesh would fight the 0.7 m plank and the ladders. `ShipNavBuilder` builds it once from the same numbers `ShipGreybox` builds with, and `--autotest-nav` checks it against the real colliders (floor under every walked edge, no wall across one).
+- Edges are WALK, CLIMB (ladders) or JUMP (a short gap to hop). Nothing uses JUMP since the keel hatches moved beside the walkway (§13).
+- An AI crew member (`CrewBot`) is a host-simulated kinematic `Node3D` moved along the graph by `CrewWalker` (Node-free), not a `CharacterBody3D`. Its pose replicates; clients smooth it.
+- **Orders:** the comms panel (`CommsStation`) submits `{bot, post}` to the host, which carries it out. Bots take stations as occupant `-bot_id` (players use their positive peer id).
+- **AI gunner:** the turret's own gun loop runs on the host with AI inputs: the analytic lead (`Ballistics.lead_direction`) plus a random aim error re-rolled every 2 s (`CrewData.gunner_*`).
+- **AI at the engines:** a bot-crewed gondola answers the telegraph after `EngineSim.ack_delay`, as the M3 stand-ins did.
 
 ### 4.7 Enemy aircraft [Proposed]
 - An enemy plane is a `Node3D` in world space, moved by a simple arcade flight model (speed, turn rate, climb rate), not a full aerodynamic sim.
@@ -151,18 +152,20 @@ Keep simulation logic in plain classes (`RefCounted` / static functions in `scri
 - **Spawning:** a `WaveDirector` driven by mission data resources.
 
 ### 4.8 Bomb bay [Proposed]
-- Each bomb is a rigid body once it's dropped (few are in the air at once, and they don't need swept hits).
-- Racks hold bombs. Release removes their mass from `BuoyancySim` straight away.
-- The bomb-bay doors are an animated part of the hull with collision updated to match.
+- ~~Each bomb is a rigid body once it's dropped (few are in the air at once, and they don't need swept hits).~~ **Built differently (M5):** a dropped bomb is a light record in WORLD space, like a round (gravity plus quadratic drag), flown by every peer from the host's release RPC. It hits island tops or the fog floor with a swept test. A rigid body would need the physics world to move with the ship-fixed frame.
+- Racks hold bombs (`BombBaySim`, Node-free). Release removes their mass from `BuoyancySim` straight away.
+- The bomb-bay doors are an animated part of the hull. ~~With collision updated to match.~~ They have no collision: the catwalk is railed across the bay, so nobody can reach them.
 
 ### 4.9 Damage
 - Hits are resolved against `Hitbox` areas tagged with a component id: a gas cell, an engine, a turret, a control surface or a crew member.
 - `DamageModel` turns a hit into a state change, such as adding a hole to a cell or reducing an engine's health, and raises an `Events` signal.
 - Patching and repair are `Interactable`s that appear at each damage site.
+- **Gas-cell holes [Decided]:** a hole sits near its true hit position. Its patch point is reachable from the keel (cell bottoms), a ring ladder (cell end faces) or the dorsal catwalk (cell tops), DESIGN.md §5.3 and §6.4.
 - **Death [Decided]:** an AI crew member who dies is removed from the roster for good. A player who dies respawns at the `SPAWN_keel_central` marker amidships after a tunable delay.
 
 ### 4.10 World [Proposed]
-- **Sky:** a procedural sky plus volumetric clouds. Choose between Godot volumetric fog and a cloud shader during M1.
+- **Fog and the ship:** environment fog is for the world outside. Anything aboard the ship uses materials with fog disabled, so the interior never fogs over. New ship materials must do the same.
+- **Sky:** a procedural sky plus volumetric clouds. Choose between Godot volumetric fog and a cloud shader before the M7 art pass (deferred from M1; the test sky is enough for greybox milestones).
 - **Islands:** imported meshes placed in world space. For distant islands, swap in impostors or reduced LODs.
 - **Fog floor:** an altitude plane drawn with a fog volume and shader. `FogFloor` checks the ship's lowest point against the plane and drives the countdown.
 - **Window rain:** a `window_rain.gdshader` applied to the glass meshes in the control car.
@@ -216,11 +219,11 @@ Taken from `zeppelin-blender-brief.md`:
 | # | Name | Goal / exit criteria |
 |---|---|---|
 | **M0** | Foundations | Godot project in `game/`, version pinned. Ship-fixed frame spike: walk around a grey-box keel and control car while the ship flies and turns through a test sky. Two peers on LAN walking together. Unit tests running. **Done (2026-12-07), see §9.** |
-| **M1** | Anti-aircraft slice | Control car blockout with helm and telegraphs; one turret with physics ballistics (lead + drop, ship velocity inherited); fighters doing strafe runs; plane damage and kills; tracers; a basic HUD. **Is shooting planes fun?** |
-| **M2** | Buoyancy & damage | `BuoyancySim` + `ShipMotion` fully wired. Venting, ballast and gauges. Gas cell holes and patching. Fog floor countdown and ship loss. |
-| **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. |
-| **M4** | AI crew | Navmesh, crew orders over comms, AI at the engines, AI gunners, patching and resupply tasks. Solo play is viable. |
-| **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. |
+| **M1** | Anti-aircraft slice | Control car blockout with helm and telegraphs; one turret with physics ballistics (lead + drop, ship velocity inherited); fighters doing strafe runs; plane damage and kills; tracers; a basic HUD. **Is shooting planes fun?** **Done (2026-12-08), see §10.** |
+| **M2** | Buoyancy & damage | `BuoyancySim` + `ShipMotion` fully wired. Venting, ballast and gauges. Gas cell holes and patching. Fog floor countdown and ship loss. **Done (2026-12-08), see §11.** |
+| **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. Ring ladders and the dorsal catwalk to the dorsal gun. Later, timing not set: side catwalks (DESIGN.md §5.3). **In progress, see §12.** |
+| **M4** | AI crew | ~~Navmesh~~ Waypoint nav graph, crew orders over comms, AI at the engines, AI gunners, patching and resupply tasks. Solo play is viable. **In progress, see §13.** |
+| **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. **In progress, see §14:** bay, racks, doors and release done; bombsight and ground targets to come. |
 | **M6** | Campaign shell | Mission data, briefing, debrief, upgrades, save and load, crew roster. |
 | **M7** | Art pass | Final modelling and materials for the control car, engine gondolas and keel. Lighting, rain shader, audio. |
 | **M8** | Airship combat | Heavy guns and enemy airships (design first). |
@@ -244,7 +247,7 @@ Get each milestone playable before starting the next. Work out the remaining M0 
 
 ---
 
-## 9. M0 status (2026-12-07)
+## 9. M0 status (2026-12-07) — complete
 
 Branch `m0-foundations`. Everything here is a grey-box spike.
 
@@ -286,3 +289,286 @@ Run these from the repo root. `$GODOT` is `C:/Users/smdri/Downloads/Godot_v4.7.2
   - Host: `$GODOT --headless --path game -- --host --bind=127.0.0.1 --autotest-host=10`
   - Client: `$GODOT --headless --path game -- --join=127.0.0.1 --autotest-net=7 --autowalk`
 - Screenshot: `... -- --solo --view=bridge --autotest-shot=C:/path/shot.png`
+
+---
+
+## 10. M1 status (2026-12-08)
+
+Branch `m1-anti-aircraft`. Everything is still grey-box, and the numbers are first-pass tuning.
+
+**Built**
+- **Stations** (`scripts/stations/`): a base `Station` with replicated occupancy and state. The occupant's input goes to the host through `submit()`. Press E to take or leave a station.
+  - **Bridge:** helm wheel (A/D, C centres), elevator wheel (W/S), and port and starboard engine telegraphs (W/S step the order, and a needle shows the gondola's acknowledgement).
+  - **Chin turret:** reached by its own ladder from the keel. The mouse aims and the mount slews at a limited rate. LMB fires, RMB zooms, R reloads. There's a 100-round box and the gun overheats.
+- **`EngineSim`** (`scripts/sim/`): the telegraph order, then the gondola's acknowledgement after a delay, then the throttle ramps. Until AI crew arrive in M3/M4 every gondola counts as crewed by a stand-in. Autopilot (P) flies the ship until someone takes the helm.
+- **`Ballistics`** (`scripts/sim/`): quadratic drag, gravity, swept hit tests and a lead solver. Rounds inherit the ship's velocity.
+- **`ProjectileManager`:** the firing peer simulates its round and broadcasts it, and every peer simulates every round for tracers. Hits are applied only on the host. Enemy rounds hit-test the hull in ship space.
+- **`Fighter` and `WaveDirector`:** fighters make approach, attack and break runs, lead their shots, and have hit parts (engine, pilot, wings). Engine hits can set them on fire. Wave N sends N+1 fighters, up to 6.
+- **FX and HUD:** tracers and puffs (smoke, sparks, flashes, explosions) drawn with MultiMesh. The HUD shows a ring sight, hit and kill markers, and an optional lead-assist diamond (L).
+- **Data:** `GunData` holds the gun numbers, including the enemy fighter gun.
+
+**Verified**
+- 29 unit tests pass.
+- Solo autogun: 3 kills in 90 s.
+- Networked: a client crewing the turret gets kills on the host's fighters, and the host sees them.
+- Bridge: the telegraphs reach full ahead with all four gondolas acknowledging, the ship accelerates from 0.2 to 18.7 m/s, and the helm turns it 18° to starboard.
+- Screenshots of the bridge, the turret sight, the turret pit and the outside view look correct.
+
+**M1 shortcuts to revisit**
+- Hull hits are only counted. There's no ship damage model yet (M2).
+- Gondola crew are stand-ins. "Uncrewed gondolas ignore the telegraph" is implemented in `EngineSim` but unused until there's crew.
+- The sky is still the M0 test sky. The volumetric cloud decision (§4.10) is deferred to the art pass.
+- Players can't be hurt yet.
+
+### M1 commands
+In addition to the M0 commands:
+- Crew the turret: `$GODOT --path game -- --solo --station=ChinTurret`. The other stations are `Helm`, `Elevator`, `Telegraph_Port` and `Telegraph_Starboard`. `--view=turret` frames the turret pit.
+- No fighters: add `--no-enemies`.
+- Gunnery autotest: `$GODOT --headless --path game -- --solo --station=ChinTurret --autogun --autotest-gunnery=90`
+- Bridge autotest: `$GODOT --headless --path game -- --solo --autotest-bridge`
+- Networked gunnery: the host runs `--host --bind=127.0.0.1 --autotest-host=60` and the client runs `--join=127.0.0.1 --station=ChinTurret --autogun --autotest-gunnery=50`
+
+---
+
+## 11. M2 status (2026-12-08)
+
+Branch `m2-buoyancy-damage`. Still grey-box; every number is a starting tunable in a `Resource`.
+
+**Built**
+- **`BuoyancySim`** (`scripts/sim/`, unit-tested): 20 gas cells sized from the hull and scaled to the Shenandoah's 59,500 m³.
+  - Gas is tracked per cell as *standard volume* (sea-level m³), so its lift is constant until the cells are full. Above that, the **pressure height**, the cells vent automatically: a soft ceiling.
+  - Masses: structure, crew, ammo, fuel (burned with throttle), ordnance, and 8 × 900 kg water-ballast bags.
+  - Gas valves, hole leaks (rate × hole area × fill), patching.
+  - The ground crew's **weigh-off** makes the ship neutral at its start altitude (600 m, 91% full, pressure height about 1,540 m).
+  - Gas is stored in float64: in float32, per-tick leaks next to a cell's 2,900 m³ lost about 10% to rounding.
+- **Vertical motion:** `ShipMotion` turns net static lift into a buoyant climb or sink against strong quadratic drag and a 40 t added air mass. One ballast bag's worth of lift climbs at about 2.8 m/s after half a minute. The elevator's pitch-along-the-nose climb (M0) is kept on top as the dynamic-lift term.
+- **Bridge, starboard side:**
+  - `GasValveStation`: a W/S lever, plus a gauge panel with altimeter, variometer, static lift and gas.
+  - `BallastStation`: A/D choose a bag, W drops it, and a water level shows for each bag.
+- **Gas cell damage:** enemy rounds that hit the envelope hole the cell they strike (`GasDamage`, host-authoritative, replicated). A hit within 4 m of an open hole in the same cell enlarges that hole instead of making a new one.
+- **Patching:** every hole has a **patch point on the underside of its cell, reachable from the keel walkway** (see DESIGN.md §6.4). Hold E on it for 2.5 s. A patch stops the leak, but lost gas stays lost.
+- **Fog floor:**
+  - `FogFloorSim` (unit-tested) checks the greybox's lowest points against the fog. The 60 s clock runs down in the fog and recovers at 1 s/s once clear.
+  - At zero the ship is lost and the host stops the waves. What happens next is still **[Open]**.
+  - Inside the fog, visibility closes in. The HUD shows the countdown and the loss banner.
+  - Fog applies **outside the ship only**. Ship materials (`GreyboxBuilder.make_material`, which defaults to `fog = false`) ignore fog, so gondolas, the keel and the stations stay readable in the fog band and inside the fog floor. World materials (islands, clouds, fighters), the hull envelope, the glass, tracers and effects still fog. Gauge captions use `TextMesh`, not `Label3D`, so they can opt out too.
+- **HUD:** a "Lift" line showing altitude, climb, static lift, gas, ballast, pressure height, leaks and fog clearance.
+
+**Verified**
+- 43 unit tests pass.
+- Buoyancy: dropping two bags gave +1,805 kg of static lift and a 3.5 m/s climb. Fifteen seconds of venting took off 687 kg, against an expected 689.
+- Damage: three envelope hits made two holes, which leaked. Patching them from the keel, through the real look-and-hold-E path, stopped the leak. It works solo and as a client patching holes the host made.
+- Fog: the ship sank into the fog, was lost when its clock ran out, and the waves stopped.
+- M1 regressions still pass: gunnery, bridge, and LAN join and walk.
+- In 2 minutes of autogun combat the ship takes about 30 holes leaking about 10 kg/s and sinks at about 2 m/s unless someone patches or drops ballast.
+
+**M2 shortcuts to revisit**
+- ~~**All patch points are on the keel line**~~ (fixed in M3: ring ladders and the dorsal catwalk, §12). Was a stopgap. Every hole is moved to the underside of its cell above the keel walkway, and holes beyond the keel's ends are clamped to those ends. The target design (DESIGN.md §5.3 and §6.4) keeps each hole where it was hit and adds side and dorsal catwalks to reach it. When that's built:
+  - `GasDamage.patch_point_for()` picks the nearest catwalk point to the hit.
+  - `BuoyancySim` already stores the true hit position per hole.
+- ~~Ballast and gas have no trim effect~~: done in M3 (§12, trim).
+- The bridge has no dedicated trim or lift gauge beyond the four dials on the gas-valve panel.
+- ~~Holes don't affect other systems yet~~: engines, turrets and control surfaces take damage since M3 (§12).
+- The fog floor is a flat plane at y = 0 with a density ramp: no volumetric fog, no ambience change.
+
+### M2 commands
+- Buoyancy autotest: `$GODOT --headless --path game -- --solo --no-enemies --autotest-buoyancy`
+- Damage autotest: `$GODOT --headless --path game -- --solo --no-enemies --autotest-damage`. As a networked client, the host adds `--debug-holes`.
+- Fog autotest: `$GODOT --headless --path game -- --solo --start-altitude=40 --fog-countdown=10 --autotest-fog`
+- Views: `bridge_stbd` (gas valves and ballast) and `keel_mid` (where `--debug-holes` puts its holes). For example: `-- --solo --no-enemies --debug-holes --view=keel_mid --pitch=40`
+- Start near the fog: `--start-altitude=60`
+
+---
+
+## 12. M3 status (2026-12-08, in progress)
+
+Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the full ship come first; the girder kit and the art come later.
+
+**Built**
+- **Crew health** (`PlayerVitals`, `PlayerData`):
+  - Health is host-authoritative, on its own synchronizer owned by the host.
+  - Enemy rounds hit crew outside the hull: the control car, turrets, gondolas and catwalks. Inside the hull, the envelope stops the round first.
+  - A killed crew member drops their station, sees a countdown, and respawns at full health on the keel amidships after 8 s (DESIGN.md §4.4 [Decided]).
+- **Engine gondolas** are walkable rooms:
+  - Reached through a door in the keel's side wall and down a railed external catwalk.
+  - Inside: the **`EngineStation`** forward; the gun at an open window in the outboard wall (forward half, `GunData.window_gun()`: ±75° of yaw, so it only covers its own side); two engine blocks aft of the door either side of a 1 m centre aisle. Both blocks share one engine health in `EngineDamageSim`, and either one takes the hold-E jobs.
+  - The `EngineStation` has a telegraph repeater showing the bridge's order, a reply handle (W/S) and a tachometer.
+- **Telegraph loop with crew** (`EngineSim` crew modes):
+  - A gondola a player is crewing answers only when they move its reply handle.
+  - ~~A gondola nobody is crewing uses a **stand-in** that answers by itself after the delay.~~ Replaced in M4: AI crew answer after the delay, and an uncrewed gondola holds its throttle (§13).
+  - ~~With `--no-standins`, an uncrewed gondola holds its last throttle.~~ The flag is gone; that is now always the rule.
+- **All 8 guns are crewable** (`TurretStation`):
+  - **Chin:** M1.
+  - **Four gondola window guns:** inside each gondola.
+  - **Dorsal gun (`TopTurret`):** a railed platform on the hull's back at the forward end of the dorsal catwalk, up a short ladder from the catwalk.
+  - **Nose and tail:** short ladders from the ends of the keel to platforms inside the hull tips. The envelope stops 2 m short of each tip, leaving round **gun ports**.
+- **Hold-E jobs:** one interaction for every repair. A collider carries meta `hold` (a node with `hold_available`, `hold_time`, `hold_prompt` and `hold_done`) and `hold_id`. The player holds E on it until the time runs out, and the HUD shows the prompt and a progress bar. Gas-cell patching now uses it.
+- **Engine damage** (`EngineDamageSim`, `EngineDamageData`, `EngineDamage`), from DESIGN.md §8 [Proposed]:
+  - Enemy rounds that hit a gondola's box damage its engine (4 per hit). The box is checked before the hull, so the nearer of the two takes the round.
+  - Power falls from 100% to 40% as health drops, then the engine stops at zero. EngineSim thrust is throttle × power, and the tachometer shows it.
+  - Below 60% health, each hit has a 12% chance of starting a fire. Fire costs 3 health a second until it is put out, or until the engine burns out.
+  - At the engine block: hold E for 3 s to put out a fire, then 3 s per repair step (+25 health). No repair while it burns.
+  - **Deviation from DESIGN.md §8:** there's no extinguisher or repair kit to carry yet. Both are a hold-E at the engine until crew items exist.
+  - Fire shows as particles, smoke and a flickering light in the gondola. The HUD status lists each engine's health and any fire.
+- **Turret jams** (`GunJamSim`, `GunData`), from DESIGN.md §8 [Proposed]:
+  - Each shot may jam the gun: 0.05% a shot when cold, rising with heat squared to 0.6% at full heat. That's a jam every few boxes of sustained fire.
+  - A jammed gun won't fire. The gunner holds R for 1.5 s to work the charging handle; letting go starts over.
+  - The jam is part of the turret's replicated state, so the next gunner inherits it.
+- **Turret damage:** enemy rounds within 0.35 m of a gun's receiver damage its mount (10 per hit). At zero the gun is disabled and won't fire. To repair it, leave the gun, look at it and hold E: 3 s per step, +34 health. A damaged, empty mount offers the repair instead of the station.
+- **Ring ladders and the dorsal catwalk** (DESIGN.md §5.3 [Decided]):
+  - A ladder at every frame ring inside the keel's length (17 of the 21 rings), from the keel up between two gas cells to the dorsal catwalk, about 21 m amidships. A ring is skipped where it would clash with a floor hatch. A ladder moves to the port side where a starboard gondola door is in the way.
+  - The dorsal catwalk runs the keel's length inside the envelope, 2.2 m under the top of the hull, 2.2 m wide and railed. Each ring ladder comes up through a hole in it.
+  - The gas cells are drawn smaller to make room: a 1.6 m gap at each ring, and their tops just under the catwalk. Gas volumes are unchanged.
+- **Hole patch points** (DESIGN.md §6.4 [Decided], `GasDamage.patch_for`): hits more than 0.55 of the hull radius below the axis are patched from the keel as before. Hits above that band go on top of the cell, beside the dorsal catwalk. Hits between go on the cell's end face beside the nearer ring ladder, at about the height of the hit. If neither ring has a ladder, the hole falls back to the keel. In a 2-minute fight: 27 keel, 23 ladder and 6 dorsal holes.
+- **Control surfaces** (`ControlSurfaceSim`, `ControlSurfaceData`, `ControlSurfaces`), from DESIGN.md §8 [Proposed]:
+  - Four cruciform tail fins from z 78 to 96, each with a 3.5 m hinged surface that deflects with the rudder or elevator the ship is actually getting. Top and bottom carry the rudder, the sides the elevator. They're grey-box boxes outside the hull, drawn with fog like the envelope.
+  - A round that hits a fin costs its surface 5 health. Authority (the share of the wheel's input that reaches `ShipMotion`) falls from 100% to 30% as health drops, then to nothing when the surface is shot away.
+  - Repair from inside the hull: hold E at the rudder or elevator cable quadrant, at the aft end of the keel on the port side. 3 s per step, +25 health.
+  - The HUD status lists both surfaces.
+- **Trim** (`BuoyancySim.trim_moment`, `trim_deg`; `ShipMotion.trim_pitch`), DESIGN.md §6.3 [Proposed]:
+  - Each gas cell's lift and each ballast bag's weight acts at its place along the ship. Other masses count as centred. The moment is measured from the weigh-off, so the ship starts level.
+  - 60,000 kg·m makes one degree of trim, capped at 12°. Trim adds to the elevator's target pitch, so with forward speed it also climbs or dives.
+  - The ballast bags hang at z −82, −72, −52, −42 (forward) and 42, 52, 72, 82 (aft). The ballast station labels each one fwd or aft.
+  - The gas-valve panel has a TRIM gauge (needle up = level, ±10° full scale), and the HUD shows trim from 0.5°.
+- **Keel bays** (`KeelBays`), grey-box contents open to the walkway (DESIGN.md §5.2):
+  - The eight water ballast bags hang at their `BuoyancyData` positions, on alternate sides. Each shrinks as it drains, so the crew can see which are spent.
+  - Fuel tanks hang in pairs in the bays just outside the keel's side walls, under the gas cells.
+  - Crew quarters from z 10.5 to 27.5: low cots or a folding table along both sides of the walkway, with hammocks slung above them parallel to it (`refs/keel-crew-quarters.jpg`).
+  - Nothing goes where it would block a door, ladder or hatch (`ShipGreybox.keel_side_clear`).
+- **Ladders:** pushing towards the rungs only climbs, so you can't drift off a ladder that has nothing behind it. At the top you step off. Ladders up from the keel sit beside the walkway (x = 0.75), and the keel's side wall is cut to 0.8 m there.
+
+**Verified**
+- 66 unit tests pass.
+- Controls: 22 rounds down through the top fin shot the rudder away (the autopilot's 0.6 rudder became 0), leaving the elevator untouched. Repaired at the cable quadrant, the full 0.6 came back.
+- In a 2-minute fight from the tail turret the fins took no damage: they're thin and mostly seen edge-on. Tunable through `ControlSurfaceData.damage_per_hit`.
+- Holes: a flank hit and a top hit were patched from ring ladder 9 and from the dorsal catwalk. This test is host-only: clients can't create holes, and the client's patch path is covered by the damage test.
+- Climbs: ring ladder 9 from the keel onto the dorsal catwalk, and the dorsal-gun ladder onto its platform. All four gondola walks still reach the gondolas.
+- Engine: 12 rounds fired up into gondola 2 took it to 52% health (71% power) without touching the others. Set alight, it burned; the player put it out and repaired it to 100% from the engine block.
+- Combat runs (2 minutes, solo, one gunner) ended with engines at 100/80/100/88% in one, and 48/92/OUT/96% in another, where an unattended fire burned engine 3 out. Nobody fights fires in solo play until the M4 AI crew, so this is harsh for now.
+- Jam: the chin gun jammed on its first shot, wouldn't fire, and fired again after 1.5 s of holding R. Passes solo and as a network client.
+- Turret: 12 rounds onto the top turret disabled it; a gunner couldn't fire it; repaired from the mount with hold-E. Passes solo and as a network client.
+- Turret mounts are small targets: in 90-second fights no gun took damage. Tunable through `mount_hit_radius`.
+- Crew: the chin-turret gunner, solo and as a network client, was killed by 14 rounds, lost the station, and respawned on the keel at full health.
+- Gondola: walked from the keel down the catwalk into gondola 1 and took the engine controls. The stand-in at gondola 3 answered FLANK by itself; ours waited until the reply handle moved, then spooled to full throttle.
+- Climbs: autowalk climbs the top, nose and tail ladders onto their platforms.
+- Gunnery autotest passes from the chin, a gondola roof gun, and the top, nose and tail turrets.
+- All M1 and M2 autotests and the LAN test still pass.
+
+**Still to do for M3**
+- The girder and walkway kit (the art pass). Keel bay contents are grey-box: more bay types (food and ammo lockers, water tanks, the speaking tube) can follow the same pattern.
+- ~~The bomb bay room. Its layout is **[Open]**, waiting on the user's sketches.~~ Built in M5 (§14).
+- Side catwalks: later, timing not set (DESIGN.md §5.3).
+- Gondola walls, glass and rails are grey-box.
+- ~~Known quirk: walking forward along the keel into the turret-pit hatch drops you onto its ladder.~~ Fixed in M4: the hatches sit beside the walkway (§13).
+
+### M3 commands
+- Trim: `$GODOT --headless --path game -- --solo --no-enemies --autotest-trim`. Dropping the four forward bags trims the ship 3.7° nose up.
+- Control surfaces: `$GODOT --headless --path game -- --solo --no-enemies --autotest-controls`.
+- Holes on cell faces and tops: `$GODOT --headless --path game -- --solo --no-enemies --autotest-holes`.
+- Views: `dorsal` (on the dorsal catwalk amidships), `dorsal_gun_ladder`, `quarters` (looking forward along the crew quarters) and `ballast_fwd`. `top_ladder` is now the foot of ring ladder 9.
+- Jams: `$GODOT --headless --path game -- --solo --no-enemies --autotest-jam`. Turret damage and repair: `--autotest-turret`. Both also work as a client joining a host.
+- Engine damage loop: `$GODOT --headless --path game -- --solo --no-enemies --autotest-engine`. `--debug-engine-fire` sets engine 1 alight after 1 s (pair it with `--view=gondola_0`).
+- Crew death: `$GODOT --headless --path game -- --solo --no-enemies --autotest-crew`. It also works as a client joining a host.
+- Gondola loop: `$GODOT --headless --path game -- --solo --no-enemies --autotest-gondola`. Since M4 the "stand-in" at gondola 3 is the AI engineer.
+- Stations: `--station=` takes `Engine_0..3`, `GondolaGun_0..3`, `TopTurret`, `NoseTurret` or `TailTurret`.
+- Views:
+  - `gondola_N`: inside gondola N.
+  - `gondola_walk_N`: on the keel at the catwalk door.
+  - `top_ladder`, `nose_ladder`, `tail_ladder`: at the foot of each turret ladder.
+- Check a climb with `--view=top_ladder --autowalk --report-after=22`.
+
+---
+
+## 13. M4 status (2026-12-08, in progress)
+
+Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESIGN.md §4.2 and §4.4.
+
+**Built**
+- **Keel hatches moved beside the walkway** (user decision, 2026-12-08): the control-car and chin-turret hatches were centred on the keel and took the whole walkway, so the keel couldn't be walked without jumping them. Both now sit on the starboard side at x = 0.75, like the ring ladders, and the centre plank runs past them unbroken. The car's roof hatch, shaft and ladder moved with them (the pigeon crate went to port), and so did the turret pit's. The keel's sloped wall is cut low over each hatch and for 1 m aft of it, where a climber steps off, since there's no headroom that far out otherwise. Each hatch ladder's grab zone is a 0.35 m slot beside its rungs, so you take it already under the opening.
+- **Nav graph** (`ShipNavGraph`, `ShipNavBuilder`; see §4.6 for the deviation from a navmesh): 321 points covering the keel, the control car (through the roof hatch and the partition door), the turret pit, the four gondola catwalks and aisles, the nose and tail ladders and platforms, all 17 ring ladders, the dorsal catwalk and the dorsal-gun ladder. Every station's stand point hangs off it. `attach_point` splits an edge to stop part-way, for example halfway up a ring ladder to patch a cell face.
+- **Crew bots** (`CrewBot`, `CrewWalker`, `CrewData`): host-simulated, run at 4.5 m/s on errands (a player sprints at 6), climb at 1.6 m/s like players. Named, in khaki overalls and a peaked cap. Spawned through a `MultiplayerSpawner` like the fighters.
+- **Default solo crew** (`CrewData.default_posts`) [Proposed], at their posts when the host starts: four engineers (one per gondola), two gunners (chin and dorsal), a helmsman, an elevator man, a bomb aimer and three riggers on damage control: twelve in all (M5). `--no-crew` starts with none.
+- **Stand-ins removed** (DESIGN.md §4.4): a gondola with a bot answers after the delay, with a player only when they move the reply handle, and with nobody it holds its throttle.
+- **Taking over from a bot:** E on a bot-crewed station takes it ("Take over ..."). The bot steps aside to the nearest nav point, stands by, and retakes the post when you leave: it keeps its job until moved.
+- **AI gunners:** see §4.6. A bot at a shot-out mount repairs it itself at a player's pace; a player can lend a hand on a bot-crewed mount.
+- **Comms panel** (`CommsStation`) at the radio desk in nav/comms: W/S picks a crew member, A/D a post (every station, "damage control", or "stand by on the keel"), Space sends. The HUD draws the roster with each bot's task. Sending a bot to a post another bot holds swaps the two.
+- **Damage control** (`Game.damage_jobs`, `CrewBot._dc_step`): every hold-E job system lists its jobs and where a worker stands (`bot_jobs()`). A bot on damage control takes the most urgent unclaimed job (fires, then gas leaks, engine repair, control cables, empty gun mounts; nearest first), walks there and works it for the same hold time a player would. Claims stop two bots taking one job. With nothing to do it stands by on the keel.
+- **Speaking tubes** (`CommsStation.make_tube`): the same order panel at six more points: the bridge (port side by the partition, replacing the decorative horn), four along the keel on the port side (z −47, −1.5, 32, 62; the amidships one moved from −5 when the bomb bay went in) and one on the dorsal catwalk (z −5). Each is a brass horn on a pipe hung from the girders, over the walkway. Comms points aren't posts, so bots can't be sent to them.
+- **Bridge standing orders and the AI helmsman** (`HelmsmanSim`, `WheelStation.order`): the panel has two more rows under the crew, a course for the helm (A/D in 10° steps) and an altitude for the elevator (50 m steps). Each wheel keeps its standing order, replicated. An AI at the helm steers for the course and an AI at the elevator wheel holds the altitude, turning the wheel no faster than a player can. An AI that takes a wheel with no order holds what the ship is doing. A player or bot at the helm switches the autopilot off as before.
+- **Bot deaths** (DESIGN.md §4.5 [Decided]): bots have 100 health and enemy rounds hit them like players (crew outside the hull). A killed bot drops its post and job, lies for 8 s, then is removed for good. The HUD status counts AI crew and lists the lost. There's no replacement yet: the roster is M6.
+
+**Verified**
+- 78 unit tests pass (nav graph, walker, helmsman: holds a new heading within 2° and climbs 100 m without overshooting 15 m).
+- Nav: all 19 stations reachable from the keel spawn; floor under every walked edge; no walls across any. The longest trip (tail to nose turret) is 113 m.
+- Walk: five bots sent from amidships reached and crewed the nose turret, the dorsal gun, gondola 4's engine, the helm and the tail turret (slowest trip 32 s).
+- Comms: the chin gunner went to the free nose turret; the gondola 2 engineer sent to the dorsal gun swapped with its gunner.
+- Damage control: the two riggers patched a keel, a ladder-face and a dorsal hole, put out an engine fire, then repaired the engine and the rudder, in 57 s of game time.
+- Bot death: 14 rounds killed the chin gunner, which freed the turret, was listed lost and was removed. The crew went from 8 to 7.
+- In a 90 s fight the two bot gunners alone shot down 2 fighters. The two riggers can't keep up with heavy damage (32 of 47 holes still open after 90 s), so solo play wants the player's help or more riggers.
+- Network: a joining client sees all 8 bots, 6 at their posts. All M1 to M3 autotests pass. `--autotest-damage` and `--autotest-walk` now need `--no-crew`, since the riggers patch the test's holes and the default crew holds the walk test's posts.
+
+**Still to do for M4**
+- Resupply tasks (DESIGN.md §4.4 [Proposed]): there's no ammo supply to fetch yet.
+- The default solo crew has no helmsman: the autopilot circles until you take the helm or send someone there.
+- AI gunners all have the same skill.
+- A bot killed on a ladder stays where it died; no falling.
+
+### M4 commands
+- Nav graph check: `$GODOT --headless --path game -- --solo --no-enemies --autotest-nav`.
+- Hatch ladders: `--solo --no-enemies --no-crew --view=ladder_base --autowalk --report-after=8` climbs from the car onto the keel; `--view=turret_ladder` does the same from the chin-turret tub.
+- Bots walking to stations: `--solo --no-enemies --no-crew --autotest-walk`.
+- Comms orders: `--solo --no-enemies --autotest-comms`. See the panel with `--solo --view=nav --station=Comms`.
+- Damage control: `--solo --no-enemies --autotest-dc`.
+- Bot death: `--solo --no-enemies --autotest-botdeath`.
+- Speaking tube and helmsman: `--solo --no-enemies --autotest-helm`. From the amidships keel tube the riggers were sent to the helm and elevator (manned 18 s later), then a 60° turn and an 80 m climb were ordered; the ship settled on both by itself. See a tube with `--view=keel_mid --station=Tube_Keel_2`.
+- `--no-crew` starts with no AI aboard (every station free). `--station=Comms` takes the comms panel.
+
+## 14. M5 status (2026-12-08, in progress)
+
+**Built**
+- **Bomb bay** (`BombBay`, DESIGN.md §7.5): amidships in the keel, centred at z −5, just forward of the spawn point.
+  - The keel catwalk runs straight through. Over the bay it loses its floor covers and side walls (and the keel frames, except at the bay's ends) and is railed at the plank's edges.
+  - Four racks, two a side one behind the other, stand on the hull bottom right behind the railings, inside the keel's triangle. They're solid, and the catwalk between them is 0.69 m clear, so crew squeeze through. Each holds six WW2-style bombs (rounded nose, box fins, yellow band), two columns of three, nose forward. The stack is staggered: the outer column sits 0.2 m (half a row) higher, so the bombs nest.
+  - One pair of clamshell doors (4.2 × 3.1 m, two of the envelope's panels across) fills a hole cut in the envelope. They're hinged at their outer edges and swing down 95° in 3 s. The frame's bottom longitudinal over the opening is left out.
+- **Rack state** (`BombBaySim`, `BombData`): 24 slots, a door position, and a queue for sticks. Bombs leave bottom row first, alternating port and starboard, 0.35 s apart in a stick. Nothing releases unless the doors are fully open; closing them cancels the rest of a stick.
+- **Bomb release panel** (`BombReleaseStation`, the station "BombRelease"): on the catwalk just forward of the doors.
+  - S works the door lever; A/D choose Single, Stick of 6 or Salvo; W releases.
+  - A lamp per bomb shows what's aboard.
+  - The host owns the sim and replicates the loaded slots and the lever.
+  - It isn't a comms post: there's no AI bomb aimer yet.
+- **Weight:** the ship is weighed off with a full load (24 × 113 kg = 2.7 t, `BuoyancySim.ordnance_mass`, placed at the bay for trim). Each bomb's weight leaves the moment it drops.
+- **Falling bombs:** the host broadcasts each drop (slot, world position, ship velocity). Every peer flies the bomb, nose following its velocity, until it strikes an island top (`TestWorld.island_tops`) or the fog floor, where it bursts (`WorldFx.bomb_burst`).
+- **Bombsight** (`BombsightStation`, `BombsightSim`): on the catwalk just aft of the doors, starboard side.
+  - Its view is an eyepiece (`assets/shaders/bombsight_lens.gdshader`): the screen is black but for a round lens. Barrel distortion bunches the view toward the rim, the rim darkens, and dark graduated crosshairs are etched across the middle (ticks every tenth of the radius, long ones every half).
+  - The sight camera hangs under the hull (25° field of view) and swings so the crosshairs sit where a bomb let go now would land, with forward kept at the top. The landing point is the first island top under the ship the bomb would fall inside, else the fog floor.
+  - `BombsightSim.predict_impact` steps the same gravity-and-drag model as the falling bombs, from the next bomb's slot with the ship's velocity.
+  - W drops one bomb, S a stick, Space works the doors, all through the release panel's rules. It isn't a comms post.
+- **Target rings** (`TestWorld.targets`, `Game.net_targets_struck`, DESIGN.md §7.5): four concentric red-and-white discs, 30 m radius (`BombData.target_radius`), on every island. The test sky now has just five islands (was 70), all 600 m to 4 km from the start, and their buildings stand clear of the rings. The host checks each bomb's landing point against the rings and replicates which are struck; struck rings turn black and the status line counts them.
+- **AI bomb aimer** (`BombsightStation._physics_process`, `BombData` aimer settings): a bot at the sight opens the doors when an unstruck ring comes within 1.5 km and shuts them when none is left. It only moves the lever when that changes, so a player at the release panel can still override it. It drops one bomb when the crosshairs are within 60% of a ring's radius of its centre, then leaves that ring alone until the bomb has landed plus 2 s. The bombsight is now a comms post; the release panel still isn't.
+- **Twelve crew:** the default crew gains a helmsman, an elevator man, the bomb aimer and a third rigger. With a helmsman aboard the autopilot is off from the start and the ship holds its heading. `--autotest-bombs`, `--autotest-bombsight`, `--autotest-target` and `--autotest-controls` now need `--no-crew` (the aimer works the doors; the controls test needs the autopilot's rudder).
+- **Differential thrust** (`EngineSim.differential`, `ShipMotion.differential`): the thrust split between port and starboard gondolas (-1..1) adds a turn rate of up to `ShipData.max_differential_yaw_rate_deg` (3°/s) at any speed, building up with `differential_yaw_response` (0.5/s). Before this only the summed throttle reached the motion, so splitting the engines did nothing. Checked by `--solo --no-enemies --autotest-pivot` (port Astern, starboard Flank: 34° to port in 20 s).
+- **Debug keys** (`DebugTools`, `scripts/ui/debug_tools.gd`), listed on the status line: F1 turns enemy fighters on/off (host only; off also clears the sky), F2 is an outside orbit camera in ship space (mouse orbits, wheel zooms, the player stands still meanwhile), F3 hides the HUD. `--debug-orbit` starts in the orbit view; `--autotest-debug` checks all three.
+- **Streamlined control car** (`ShipGreybox._build_car_shell`): a generated shell replaces the box walls.
+  - In cross-section the straight sides curve round (0.75 m radius) into a flat belly 0.35 m under the floor. The nose is rounded in plan over 1.6 m, down to 55% of the width at a flat glazed tip.
+  - The bridge is glass all round (mesh `Bridge_glass`), floor to ceiling, round the curved lower edges, across the nose and over the forward 2 m of roof. Brass mullions follow the curve about every metre.
+  - Nav/comms is metal (`ControlCarShell`) with its band of windows. The floor narrows through the nose. Collision is invisible walls following the plan, plus a roof over the glazed part.
+  - `--camera=car` looks at it from off the port bow.
+- The amidships keel speaking tube moved from z −5 to −1.5, out of the bay.
+
+**Verified**
+- 91 unit tests pass (8 for the racks and doors, 1 for dropping ordnance, 4 for the landing-point prediction).
+- Bombs: shut doors held a release. The doors opened in 3 s. A single and then a stick of six dropped, and ordnance aboard went 2712 → 2599 → 1921 kg. All 7 bombs burst in the fog floor about 10 s after release, from 600 m. The doors then shut.
+- Every M1 to M4 autotest and the LAN test still pass.
+
+**Still to do for M5**
+- ~~Bombsight station~~ (done: reticle only, DESIGN.md §7.5); ~~ground targets~~ (target rings for now; mission targets with M6); ~~an AI bomb aimer~~ (done).
+- Reloading the racks from the magazine; the magazine itself.
+- Falling bombs only hit island tops and the fog floor, not island sides or buildings, and do no damage yet.
+
+### M5 commands
+- Bombs: `$GODOT --headless --path game -- --solo --no-enemies --autotest-bombs`.
+- Bombsight: `--solo --no-enemies --autotest-bombsight`. From the sight: doors opened, one bomb dropped from 600 m, and it landed 0.01 m from the reticle 11.3 s later. Over an island (`--debug-over-island` parks the ship 400 m above the nearest one) it landed on the island top, 0.01 m from the crosshairs. Look through it with `--station=Bombsight --debug-bay-doors`.
+- AI bomb aimer: `--solo --no-enemies --autotest-aimer`. With the ship parked over ring 0, the default crew's aimer opened the doors and struck the ring with one bomb.
+- Target rings: `--solo --no-enemies --autotest-target`. The ship was lined up from the bombsight 400 m over ring 0 and dropped one bomb, which landed 0.1 m from the ring's centre and struck it (1/5). `--debug-over-island` now parks the ship over ring 0's island.
+- Views: `--view=bomb_bay` (forward end of the catwalk, looking aft) and `--view=bomb_bay_port` (facing the port racks). `--camera=bay` is a fixed camera under the bay. `--debug-bay-doors` opens the doors after 0.5 s. Take the panel with `--station=BombRelease`.
+

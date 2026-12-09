@@ -18,24 +18,72 @@ const CAR_HALF_WIDTH := 1.6
 const CAR_HALF_LENGTH := 4.5
 const CAR_HEIGHT := 2.4
 const CAR_GAP := 1.5            # hull bottom to control-car roof
+## Streamlined car: the belly sits this far under the floor, the lower edges curve round with
+## this radius, and the nose is rounded in plan over CAR_NOSE_LENGTH down to CAR_NOSE_TIP of
+## the full width.
+const CAR_BELLY_DEPTH := 0.35
+const CAR_LOWER_RADIUS := 0.75
+const CAR_NOSE_LENGTH := 1.6
+const CAR_NOSE_TIP := 0.55
 const WALL := 0.1
 const PARTITION_OFFSET := -0.5  # relative to car centre; the bridge is forward of it
 const DOOR_HALF_WIDTH := 0.45
-const HATCH_HALF_WIDTH := 0.5
+const HATCH_HALF_WIDTH := 0.4
+## The floor hatches (control car, chin turret) sit beside the walkway on the starboard side,
+## like the ring ladders, so the centre plank runs past them unbroken.
+const HATCH_X := 0.75
+## Depth of a hatch ladder's grab zone, measured from its rungs.
+const LADDER_GRAB_DEPTH := 0.35
 const HATCH_Z0 := 3.3           # relative to car centre
 const HATCH_Z1 := 4.4
 
-const FRAME_RINGS := 21
+const TURRET_OFFSET := -9.5     # chin turret pit centre, relative to car centre
+const TURRET_DEPTH := 2.7       # keel floor to turret-pit floor
+const TUB_RADIUS := 1.7
+const TUB_WALL := 1.05
+
 const RING_SIDES := 20
+const GONDOLA_DOOR_HALF := 0.6    # half-width of the keel door and catwalk landing, along z
+const GONDOLA_HALF := Vector3(1.4, 1.3, 4.25)
+const GONDOLA_GUN_Z := -1.9       # gun window centre, relative to gondola centre
+const GONDOLA_WINDOW_HALF := 0.7
+const ENGINE_BLOCK_SIZE := Vector3(0.6, 1.1, 2.8)
+const CATWALK_HALF_WIDTH := 0.4
+## Ladders up from the keel sit beside the walkway on this side, at this x.
+const SHAFT_SIDE := 1.0
+const SHAFT_X := 0.75
+const SHAFT_WALL_HEIGHT := 0.8
+## The top turret's ladder runs up frame ring 9, between two gas cells.
+## The ring nearest amidships-forward with a ladder; used for the top_ladder debug view.
+const VIEW_LADDER_RING := 9
+const END_PLATFORM_Y_ABOVE_KEEL := 3.05
+## The envelope stops this far short of the nose and tail tips, leaving round gun ports for
+## the nose and tail turrets.
+const GUN_PORT_INSET := 2.0
 const ENGINE_GONDOLAS := [Vector2(-1.0, -30.0), Vector2(1.0, -20.0), Vector2(-1.0, 35.0), Vector2(1.0, 45.0)]
 
 var car_z: float
 var car_floor_y: float
 var hatch_z0: float
 var hatch_z1: float
+var turret_z: float
+var turret_floor_y: float
+## Operable stations by name: Helm, Elevator, Telegraph_Port, Telegraph_Starboard, ChinTurret.
+var stations: Dictionary = {}
 
 var _b: GreyboxBuilder
 var _ladder_count: int = 0
+var _hatches: Array[Vector2] = [] # (z_fwd, z_aft) openings in the keel floor
+var _side_doors: Array[Vector3] = [] # (z_fwd, z_aft, side) openings in the keel's side walls
+var _shafts: Array[Vector3] = [] # (z_fwd, z_aft, side) keel side walls cut low for a ladder
+## The bomb bay's door opening along the keel (z_fwd, z_aft): no keel floor covers or side walls,
+## the catwalk railed instead.
+var _bay: Vector2 = Vector2(BombBay.BAY_Z - BombBay.DOOR_HALF_Z, BombBay.BAY_Z + BombBay.DOOR_HALF_Z)
+var bomb_bay: BombBay
+## Ring ladders from the keel to the dorsal catwalk: (z, side) — side is the keel side (x sign).
+var ring_ladders: Array[Vector2] = []
+## Where the short ladder from the dorsal catwalk up to the dorsal gun stands.
+var dorsal_gun_z: float = 0.0
 
 
 func _ready() -> void:
@@ -43,15 +91,41 @@ func _ready() -> void:
 	hatch_z0 = car_z + HATCH_Z0
 	hatch_z1 = car_z + HATCH_Z1
 	car_floor_y = ShipDims.keel_floor_y(car_z) - ShipDims.KEEL_FLOOR_OFFSET - CAR_GAP - WALL - CAR_HEIGHT
+	turret_z = car_z + TURRET_OFFSET
+	turret_floor_y = ShipDims.keel_floor_y(turret_z) - TURRET_DEPTH
+	_hatches = [Vector2(hatch_z0, hatch_z1), Vector2(turret_z + 0.5, turret_z + 1.5)]
+	for g: Vector2 in ENGINE_GONDOLAS:
+		_side_doors.append(Vector3(g.y - GONDOLA_DOOR_HALF, g.y + GONDOLA_DOOR_HALF, g.x))
+	var ext := ShipDims.keel_extent()
+	for zc: float in [ext.x + 0.4, ext.y - 0.4]:
+		_shafts.append(Vector3(zc - 0.5, zc + 0.5, SHAFT_SIDE))
+	# The keel's sloped wall is cut low over each hatch and the landing aft of it (where a
+	# climber steps off), or there'd be no headroom that far out from the centreline.
+	for hz: Vector2 in _hatches:
+		_shafts.append(Vector3(hz.x - 0.2, hz.y + 1.0, signf(HATCH_X)))
+	_plan_ring_ladders(ext)
+	for rl: Vector2 in ring_ladders:
+		_shafts.append(Vector3(rl.x - 0.5, rl.x + 0.5, rl.y))
+	dorsal_gun_z = ext.x + 2.5
 	_b = GreyboxBuilder.new(self)
 	_define_materials()
 	_build_envelope()
 	_build_frame_and_gas_cells()
 	_build_keel()
 	_build_control_car()
-	_build_chin_turret()
+	_build_turret_pit()
 	_build_engine_gondolas()
+	_build_hull_turrets()
+	_build_dorsal()
+	_build_speaking_tubes()
+	_build_bomb_bay()
 	_b.finish()
+
+
+func _add_station(s: Station, xf: Transform3D) -> void:
+	s.transform = xf
+	add_child(s)
+	stations[String(s.name)] = s
 
 
 # --- Public -------------------------------------------------------------------
@@ -62,19 +136,85 @@ func spawn_point(index: int) -> Vector3:
 	return Vector3(0.0, ShipDims.keel_floor_y(z) + 0.05, z)
 
 
+## Ship-space points at the very bottom of the ship (control car, under the engine
+## gondolas, and fore and aft), checked against the fog floor.
+func lowest_points() -> PackedVector3Array:
+	var min_y := 0.0
+	for n: Node in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var box := mi.global_transform * mi.get_aabb()
+		min_y = minf(min_y, box.position.y)
+	return PackedVector3Array([Vector3(0.0, min_y, car_z), Vector3(0.0, min_y, -60.0), Vector3(0.0, min_y, 60.0)])
+
+
 ## Named debug viewpoints (feet position + facing) for testing and screenshots.
 func debug_view(view: String) -> Transform3D:
 	match view:
 		"bridge":
 			return Transform3D(Basis.IDENTITY, Vector3(0.0, car_floor_y + 0.02, car_z + PARTITION_OFFSET - 1.0))
+		"gondola_walk_0", "gondola_walk_1", "gondola_walk_2", "gondola_walk_3":
+			# On the keel at a gondola door, facing out along the catwalk.
+			var gi := int(view.right(1))
+			var g: Vector2 = ENGINE_GONDOLAS[gi]
+			return Transform3D(Basis(Vector3.UP, -g.x * PI * 0.5), Vector3(g.x * 0.2, ShipDims.keel_floor_y(g.y) + 0.05, g.y))
+		"gondola_0", "gondola_1", "gondola_2", "gondola_3":
+			# Inside a gondola, in the aisle between the engines, looking forward.
+			var gi := int(view.right(1))
+			var c := gondola_centre(gi)
+			return Transform3D(Basis.IDENTITY, Vector3(c.x, c.y - GONDOLA_HALF.y + 0.05, c.z + 2.5))
+		"top_ladder", "nose_ladder", "tail_ladder":
+			# At the foot of a ladder, facing the rungs. top_ladder is a ring ladder up to the dorsal catwalk.
+			var ext := ShipDims.keel_extent()
+			var zl := ShipDims.frame_z(VIEW_LADDER_RING)
+			var x := SHAFT_SIDE * SHAFT_X
+			var yaw := PI
+			if view == "nose_ladder":
+				zl = ext.x + 0.4
+				yaw = 0.0
+			elif view == "tail_ladder":
+				zl = ext.y - 0.4
+			else:
+				for rl: Vector2 in ring_ladders:
+					if absf(rl.x - zl) < 0.1:
+						x = rl.y * SHAFT_X
+			return Transform3D(Basis(Vector3.UP, yaw), Vector3(x, ShipDims.keel_floor_y(zl) + 0.05, zl))
+		"dorsal":
+			# On the dorsal catwalk amidships, looking forward.
+			return Transform3D(Basis.IDENTITY, Vector3(-0.4, ShipDims.dorsal_floor_y(2.0) + 0.05, 2.0))
+		"dorsal_gun_ladder":
+			# On the dorsal catwalk at the foot of the ladder up to the dorsal gun.
+			return Transform3D(Basis(Vector3.UP, PI), Vector3(SHAFT_X, ShipDims.dorsal_floor_y(dorsal_gun_z) + 0.05, dorsal_gun_z))
+		"quarters":
+			# On the keel aft of the crew quarters, looking forward along them.
+			return Transform3D(Basis.IDENTITY, Vector3(0.0, ShipDims.keel_floor_y(29.5) + 0.05, 29.5))
+		"ballast_fwd":
+			# On the keel aft of the forward ballast bags, looking forward.
+			return Transform3D(Basis.IDENTITY, Vector3(0.0, ShipDims.keel_floor_y(-38.0) + 0.05, -38.0))
+		"keel_mid":
+			return Transform3D(Basis.IDENTITY, Vector3(0.0, ShipDims.keel_floor_y(7.5) + 0.05, 7.5))
+		"bridge_stbd":
+			var zf := car_z - CAR_HALF_LENGTH
+			return Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-0.6, car_floor_y + 0.02, zf + 2.75))
 		"nav":
 			return Transform3D(Basis.IDENTITY, Vector3(0.0, car_floor_y + 0.02, car_z + 2.6))
 		"ladder":
 			var z := hatch_z1 + 1.6
 			return Transform3D(Basis.IDENTITY, Vector3(0.0, ShipDims.keel_floor_y(z) + 0.05, z))
+		"turret":
+			return Transform3D(Basis.IDENTITY, Vector3(0.0, turret_floor_y + 0.02, turret_z + 0.45))
+		"turret_ladder":
+			# In the turret tub, forward of its ladder, facing aft toward the rungs.
+			return Transform3D(Basis(Vector3.UP, PI), Vector3(HATCH_X, turret_floor_y + 0.02, turret_z + 0.55))
 		"ladder_base":
 			# In the car just forward of the hatch, facing aft toward the ladder.
-			return Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, car_floor_y + 0.02, hatch_z0 - 0.5))
+			return Transform3D(Basis(Vector3.UP, PI), Vector3(HATCH_X, car_floor_y + 0.02, hatch_z0 - 0.5))
+		"bomb_bay":
+			# On the catwalk at the forward end of the bomb bay, looking aft down the bay.
+			var zb := BombBay.BAY_Z - BombBay.DOOR_HALF_Z + 0.3
+			return Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, ShipDims.keel_floor_y(zb) + 0.05, zb))
+		"bomb_bay_port":
+			# Mid-bay on the catwalk, facing the port racks.
+			return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.0, ShipDims.keel_floor_y(BombBay.BAY_Z) + 0.05, BombBay.BAY_Z + 0.4))
 		"keel_aft":
 			return Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.05, -4.0))
 	return Transform3D(Basis.IDENTITY, spawn_point(0))
@@ -96,7 +236,7 @@ func _define_materials() -> void:
 	_b.material(&"gondola", GreyboxBuilder.make_material(Color(0.6, 0.62, 0.64), 0.5, 0.5))
 	_b.material(&"prop", GreyboxBuilder.make_material(Color(0.12, 0.12, 0.12), 0.2, 0.6))
 	_b.material(&"gascell", GreyboxBuilder.make_material(Color(0.74, 0.68, 0.56), 0.0, 1.0))
-	var envelope := GreyboxBuilder.make_material(Color(0.72, 0.73, 0.74), 0.3, 0.55)
+	var envelope := GreyboxBuilder.make_material(Color(0.72, 0.73, 0.74), 0.3, 0.55, true)
 	envelope.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_b.material(&"envelope", envelope)
 	# M_Glass: the window-rain shader replaces this later (zeppelin-blender-brief.md §1).
@@ -116,13 +256,24 @@ func _build_envelope() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n_long := 96
 	var n_around := 48
-	var half := ShipDims.LENGTH * 0.5
-	for i: int in n_long:
-		var z0 := -half + ShipDims.LENGTH * float(i) / n_long
-		var z1 := -half + ShipDims.LENGTH * float(i + 1) / n_long
+	var half := ShipDims.LENGTH * 0.5 - GUN_PORT_INSET
+	var zl: Array[float] = [_bay.x, _bay.y]
+	for i: int in n_long + 1:
+		var z := -half + 2.0 * half * float(i) / n_long
+		if absf(z - _bay.x) > 0.3 and absf(z - _bay.y) > 0.3:
+			zl.append(z)
+	zl.sort()
+	for i: int in zl.size() - 1:
+		var z0 := zl[i]
+		var z1 := zl[i + 1]
+		var in_bay := z0 >= _bay.x - 0.001 and z1 <= _bay.y + 0.001
 		for j: int in n_around:
 			var a0 := TAU * float(j) / n_around
 			var a1 := TAU * float(j + 1) / n_around
+			# The bomb-bay doors fill the hull underside here.
+			var am := (a0 + a1) * 0.5
+			if in_bay and sin(am) < 0.0 and absf(ShipDims.hull_radius(z0) * cos(am)) < BombBay.DOOR_HALF_X:
+				continue
 			_hull_vertex(st, z0, a0)
 			_hull_vertex(st, z1, a0)
 			_hull_vertex(st, z1, a1)
@@ -130,6 +281,13 @@ func _build_envelope() -> void:
 			_hull_vertex(st, z1, a1)
 			_hull_vertex(st, z0, a1)
 	_b.mesh(st.commit(), Transform3D.IDENTITY, &"envelope", "Envelope")
+	# Brass rims round the gun ports.
+	for end: float in [-1.0, 1.0]:
+		var rim := TorusMesh.new()
+		var r := ShipDims.hull_radius(end * half)
+		rim.inner_radius = r - 0.08
+		rim.outer_radius = r + 0.08
+		_b.mesh(rim, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, ShipDims.AXIS_Y, end * half)), &"brass")
 
 
 func _hull_vertex(st: SurfaceTool, z: float, a: float) -> void:
@@ -140,11 +298,10 @@ func _hull_vertex(st: SurfaceTool, z: float, a: float) -> void:
 
 
 func _build_frame_and_gas_cells() -> void:
-	var z_start := -ShipDims.LENGTH * 0.5 + 8.0
-	var spacing := (ShipDims.LENGTH - 16.0) / float(FRAME_RINGS - 1)
+	var spacing := ShipDims.frame_spacing()
 	var prev: Array[Vector3] = []
-	for i: int in FRAME_RINGS:
-		var z := z_start + spacing * i
+	for i: int in ShipDims.FRAME_RINGS:
+		var z := ShipDims.frame_z(i)
 		var r := ShipDims.hull_radius(z) - 0.25
 		var pts: Array[Vector3] = []
 		for k: int in RING_SIDES:
@@ -155,19 +312,22 @@ func _build_frame_and_gas_cells() -> void:
 			_b.strut(pts[k], pts[(k + 1) % RING_SIDES], 0.22, &"girder")
 		if not prev.is_empty():
 			for k: int in range(0, RING_SIDES, 2):
+				# None across the bomb-bay door opening.
+				if prev[k].z < _bay.x and pts[k].z > _bay.y and pts[k].y < ShipDims.AXIS_Y and absf(pts[k].x) < BombBay.DOOR_HALF_X:
+					continue
 				_b.strut(prev[k], pts[k], 0.16, &"girder")
 		prev = pts
-		if i < FRAME_RINGS - 1:
-			var zm := z + spacing * 0.5
-			var cell_r := ShipDims.hull_radius(zm) - 1.8
+		if i < ShipDims.GAS_CELL_COUNT:
+			var zm := ShipDims.gas_cell_z(i)
+			var cell_r := ShipDims.gas_cell_radius(i)
 			if cell_r > 1.0:
 				var cyl := CylinderMesh.new()
 				cyl.top_radius = cell_r
 				cyl.bottom_radius = cell_r
-				cyl.height = spacing - 0.6
+				cyl.height = spacing - ShipDims.CELL_GAP
 				cyl.radial_segments = 24
 				cyl.rings = 1
-				var xf := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, ShipDims.AXIS_Y + 1.5, zm))
+				var xf := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, ShipDims.gas_cell_axis_y(i), zm))
 				_b.mesh(cyl, xf, &"gascell", "GasCell_%02d" % i)
 
 
@@ -178,12 +338,24 @@ func _build_keel() -> void:
 	var zs: Array[float] = []
 	var z := ext.x
 	while z < ext.y - 0.5:
-		if z < hatch_z0 - 0.5 or z > hatch_z1 + 0.5:
+		var clear := true
+		for hz: Vector2 in _hatches:
+			if z > hz.x - 0.5 and z < hz.y + 0.5:
+				clear = false
+		if clear:
 			zs.append(z)
 		z += BAY_LENGTH
 	zs.append(ext.y)
-	zs.append(hatch_z0)
-	zs.append(hatch_z1)
+	for hz: Vector2 in _hatches:
+		zs.append(hz.x)
+		zs.append(hz.y)
+	zs.append(_bay.x)
+	zs.append(_bay.y)
+	for d: Vector3 in _side_doors + _shafts:
+		if d.x > ext.x and d.x < ext.y:
+			zs.append(d.x)
+		if d.y > ext.x and d.y < ext.y:
+			zs.append(d.y)
 	zs.sort()
 
 	var wall_len := Vector2(KEEL_HALF_WIDTH, KEEL_HEIGHT).length()
@@ -191,29 +363,51 @@ func _build_keel() -> void:
 	for i: int in zs.size() - 1:
 		var za := zs[i]
 		var zb := zs[i + 1]
+		if zb - za < 0.01:
+			continue
 		var a := Vector3(0.0, ShipDims.keel_floor_y(za), za)
 		var b := Vector3(0.0, ShipDims.keel_floor_y(zb), zb)
 		var c := (a + b) * 0.5
 		var rot := GreyboxBuilder.basis_along(b - a)
 		var seg := (b - a).length()
 		var h := seg * 0.5
-		var is_hatch := is_equal_approx(za, hatch_z0) and is_equal_approx(zb, hatch_z1)
-		var inner := HATCH_HALF_WIDTH if is_hatch else PLANK_HALF_WIDTH
-
-		if not is_hatch:
-			_b.box(c + rot * Vector3(0.0, -0.025, 0.0), Vector3(PLANK_HALF_WIDTH * 2.0, 0.05, seg), &"plank", true, rot)
-		var cover_w := KEEL_HALF_WIDTH - inner
+		var is_hatch := false
+		for hz: Vector2 in _hatches:
+			if is_equal_approx(za, hz.x) and is_equal_approx(zb, hz.y):
+				is_hatch = true
+		_b.box(c + rot * Vector3(0.0, -0.025, 0.0), Vector3(PLANK_HALF_WIDTH * 2.0, 0.05, seg), &"plank", true, rot)
+		var bay := za >= _bay.x - 0.001 and zb <= _bay.y + 0.001
+		if bay:
+			_bay_catwalk(c, rot, seg)
 		for side: float in [-1.0, 1.0]:
+			if bay:
+				# Over the bomb bay the keel is open girderwork: no floor cover, no wall, and frames
+				# only at the bay's ends (the racks stand inside the keel's triangle).
+				if is_equal_approx(za, _bay.x):
+					_b.strut(c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, -h), c + rot * Vector3(0.0, KEEL_HEIGHT, -h), 0.1, &"girder")
+				if is_equal_approx(zb, _bay.y):
+					_b.strut(c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, h), c + rot * Vector3(0.0, KEEL_HEIGHT, h), 0.1, &"girder")
+				_b.strut(c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, -h), c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, h), 0.12, &"girder")
+				continue
+			# Over a hatch, the cover on its side starts beyond the opening.
+			var inner := HATCH_X + HATCH_HALF_WIDTH if is_hatch and side == signf(HATCH_X) else PLANK_HALF_WIDTH
+			var cover_w := KEEL_HALF_WIDTH - inner
 			_b.box(c + rot * Vector3(side * (inner + cover_w * 0.5), -0.03, 0.0), Vector3(cover_w, 0.06, seg), &"cover", true, rot)
-			# Sloped side wall of the triangular keel: collision only, girders drawn below.
-			var wall_rot := rot * Basis(Vector3.BACK, -side * wall_angle)
-			_b.box(c + rot * Vector3(side * KEEL_HALF_WIDTH * 0.5, KEEL_HEIGHT * 0.5, 0.0), Vector3(wall_len, 0.08, seg), &"", true, wall_rot)
 			var base_a := c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, -h)
 			var base_b := c + rot * Vector3(side * KEEL_HALF_WIDTH, 0.0, h)
 			var apex_a := c + rot * Vector3(0.0, KEEL_HEIGHT, -h)
 			var apex_b := c + rot * Vector3(0.0, KEEL_HEIGHT, h)
-			_b.strut(base_a, base_b, 0.12, &"girder")
 			_b.strut(base_a, apex_a, 0.1, &"girder")
+			if _is_side_door(za, zb, side):
+				# Door out to an engine-gondola catwalk: no wall, no floor girder, a door post aft.
+				_b.strut(base_b, apex_b, 0.1, &"girder")
+				continue
+			# Sloped side wall of the triangular keel: collision only, girders drawn below.
+			# Beside a ladder shaft it's cut low so climbers clear it.
+			var wall_rot := rot * Basis(Vector3.BACK, -side * wall_angle)
+			var f := SHAFT_WALL_HEIGHT / KEEL_HEIGHT if _in_shaft(za, zb, side) else 1.0
+			_b.box(c + rot * Vector3(side * KEEL_HALF_WIDTH * (1.0 - f * 0.5), KEEL_HEIGHT * f * 0.5, 0.0), Vector3(wall_len * f, 0.08, seg), &"", true, wall_rot)
+			_b.strut(base_a, base_b, 0.12, &"girder")
 			if i % 2 == 0:
 				_b.strut(base_a, apex_b, 0.07, &"girder")
 			else:
@@ -245,25 +439,30 @@ func _build_control_car() -> void:
 	var outer_w := 2.0 * (w + WALL)
 
 	# Floor: carpet runner on the bridge, riveted plates in nav/comms.
-	_b.box(Vector3(0.0, f - WALL * 0.5, (zf + zp) * 0.5), Vector3(outer_w, WALL, zp - zf), &"carpet")
-	_b.box(Vector3(0.0, f - WALL * 0.5, (zp + zr) * 0.5), Vector3(outer_w, WALL, zr - zp), &"plank")
+	# Floor plates stop short of the curved lower edges.
+	var floor_w := 2.0 * (w - 0.1)
+	# Through the rounded nose the floor narrows with it, in short slices.
+	var nose_end := zf + CAR_NOSE_LENGTH
+	var slices := 8
+	for k: int in slices:
+		var za := lerpf(zf, nose_end, float(k) / slices)
+		var zb := lerpf(zf, nose_end, float(k + 1) / slices)
+		var sw := 2.0 * (w * _car_width_scale(za, zf) - 0.1)
+		_b.box(Vector3(0.0, f - WALL * 0.5, (za + zb) * 0.5), Vector3(sw, WALL, zb - za), &"carpet")
+	_b.box(Vector3(0.0, f - WALL * 0.5, (nose_end + zp) * 0.5), Vector3(floor_w, WALL, zp - nose_end), &"carpet")
+	_b.box(Vector3(0.0, f - WALL * 0.5, (zp + zr) * 0.5), Vector3(floor_w, WALL, zr - zp), &"plank")
 
-	# Side walls: solid below and above a band of windows.
+	# The streamlined shell: the bridge is glazed floor to ceiling and the glass wraps round the
+	# curved lower edges and the nose, so the crew can see down past their feet while lining up
+	# a bombing run. Nav/comms is solid below and above a band of windows.
+	var glass_end := zf + 2.0
+	_build_car_shell(f, zf, zp, zr, glass_end)
 	for side: float in [-1.0, 1.0]:
 		var x := side * (w + WALL * 0.5)
-		var side_name := "Starboard" if side > 0.0 else "Port"
-		_b.box(Vector3(x, f + 0.5, car_z), Vector3(WALL, 1.0, zr - zf), &"car_wall")
-		_b.box(Vector3(x, f + 2.2, car_z), Vector3(WALL, 0.4, zr - zf), &"car_wall")
-		_glass_panel("Bridge_%s_glass" % side_name, Vector3(x, f + 1.5, (zf + zp) * 0.5), Vector3(WALL * 0.5, 1.0, zp - zf))
-		_glass_panel("NavComms_%s_glass" % side_name, Vector3(x, f + 1.5, (zp + zr) * 0.5), Vector3(WALL * 0.5, 1.0, zr - zp))
 		# Curtains, half drawn, in nav/comms.
 		_b.box(Vector3(x - side * 0.08, f + 1.55, zp + 0.5), Vector3(0.03, 0.95, 0.6), &"curtain", false)
 		_b.box(Vector3(x - side * 0.08, f + 1.55, zr - 1.6), Vector3(0.03, 0.95, 0.6), &"curtain", false)
 
-	# Glazed front.
-	_b.box(Vector3(0.0, f + 0.5, zf - WALL * 0.5), Vector3(outer_w, 1.0, WALL), &"car_wall")
-	_glass_panel("Bridge_Front_glass", Vector3(0.0, f + 1.5, zf - WALL * 0.5), Vector3(2.0 * w, 1.0, WALL * 0.5))
-	_b.box(Vector3(0.0, f + 2.2, zf - WALL * 0.5), Vector3(outer_w, 0.4, WALL), &"car_wall")
 	# Rear wall.
 	_b.box(Vector3(0.0, f + hgt * 0.5, zr + WALL * 0.5), Vector3(outer_w, hgt, WALL), &"car_wall")
 	# Partition between bridge and nav/comms, with a doorway.
@@ -272,15 +471,13 @@ func _build_control_car() -> void:
 		_b.box(Vector3(side * (DOOR_HALF_WIDTH + pw * 0.5), f + hgt * 0.5, zp), Vector3(pw, hgt, 0.08), &"car_wall")
 	_b.box(Vector3(0.0, f + 2.2, zp), Vector3(DOOR_HALF_WIDTH * 2.0, 0.4, 0.08), &"car_wall")
 
-	# Roof: glazed panels over the front of the bridge, hatch up to the keel at the rear.
+	# Roof: glazed over the front of the bridge (part of the shell), hatch up to the keel at the rear.
 	var ry := f + hgt + WALL * 0.5
-	var glass_end := zf + 2.0
-	_glass_panel("Bridge_Roof_glass", Vector3(0.0, ry, (zf + glass_end) * 0.5), Vector3(2.0 * w, WALL * 0.5, glass_end - zf))
 	_b.box(Vector3(0.0, ry, (glass_end + hatch_z0) * 0.5), Vector3(outer_w, WALL, hatch_z0 - glass_end), &"car_wall")
 	var hw := HATCH_HALF_WIDTH
-	var side_w := w + WALL - hw
-	for side: float in [-1.0, 1.0]:
-		_b.box(Vector3(side * (hw + side_w * 0.5), ry, (hatch_z0 + hatch_z1) * 0.5), Vector3(side_w, WALL, hatch_z1 - hatch_z0), &"car_wall")
+	var hx := HATCH_X
+	for span: Vector2 in [Vector2(-(w + WALL), hx - hw), Vector2(hx + hw, w + WALL)]:
+		_b.box(Vector3((span.x + span.y) * 0.5, ry, (hatch_z0 + hatch_z1) * 0.5), Vector3(span.y - span.x, WALL, hatch_z1 - hatch_z0), &"car_wall")
 	_b.box(Vector3(0.0, ry, (hatch_z1 + zr + WALL) * 0.5), Vector3(outer_w, WALL, zr + WALL - hatch_z1), &"car_wall")
 
 	# Shaft from the roof hatch up to the keel floor.
@@ -292,20 +489,22 @@ func _build_control_car() -> void:
 	var sh := y_top - y_bot
 	var hz := hatch_z1 - hatch_z0
 	for side: float in [-1.0, 1.0]:
-		_b.box(Vector3(side * (hw + 0.04), ym, (hatch_z0 + hatch_z1) * 0.5), Vector3(0.08, sh, hz + 0.16), &"car_wall")
-	_b.box(Vector3(0.0, ym, hatch_z0 - 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
-	_b.box(Vector3(0.0, ym, hatch_z1 + 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
+		_b.box(Vector3(hx + side * (hw + 0.04), ym, (hatch_z0 + hatch_z1) * 0.5), Vector3(0.08, sh, hz + 0.16), &"car_wall")
+	_b.box(Vector3(hx, ym, hatch_z0 - 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
+	_b.box(Vector3(hx, ym, hatch_z1 + 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
 
 	# Ladder on the aft side of the shaft, from the car floor to above the keel floor.
 	var ladder_z := hatch_z1 - 0.08
 	var ladder_top := keel_hi + 1.0
 	for side: float in [-1.0, 1.0]:
-		_b.strut(Vector3(side * 0.22, f, ladder_z), Vector3(side * 0.22, ladder_top, ladder_z), 0.05, &"brass")
+		_b.strut(Vector3(hx + side * 0.22, f, ladder_z), Vector3(hx + side * 0.22, ladder_top, ladder_z), 0.05, &"brass")
 	var rung_y := f + 0.3
 	while rung_y < ladder_top - 0.3:
-		_b.box(Vector3(0.0, rung_y, ladder_z), Vector3(0.44, 0.035, 0.035), &"brass", false)
+		_b.box(Vector3(hx, rung_y, ladder_z), Vector3(0.44, 0.035, 0.035), &"brass", false)
 		rung_y += 0.3
-	_add_ladder(Vector3(0.0, (f + ladder_top) * 0.5, (hatch_z0 + hatch_z1) * 0.5), Vector3(0.8, ladder_top - f, hz - 0.2), Vector3.BACK)
+	# The grab zone is a slot beside the rungs, so you take the ladder already under the opening
+	# rather than under the roof's lip.
+	_add_ladder(Vector3(hx, (f + ladder_top) * 0.5, ladder_z - LADDER_GRAB_DEPTH * 0.5), Vector3(0.7, ladder_top - f, LADDER_GRAB_DEPTH), Vector3.BACK)
 
 	_build_bridge_fixtures(f, zf, zp)
 	_build_navcomms_fixtures(f, zp, zr)
@@ -327,40 +526,32 @@ func _build_control_car() -> void:
 
 
 func _build_bridge_fixtures(f: float, zf: float, zp: float) -> void:
-	# Helm wheel (rudder) facing aft, front centre.
-	_b.box(Vector3(0.0, f + 0.5, zf + 0.9), Vector3(0.2, 1.0, 0.2), &"wood")
-	var helm := TorusMesh.new()
-	helm.inner_radius = 0.36
-	helm.outer_radius = 0.42
-	_b.mesh(helm, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, f + 1.15, zf + 0.75)), &"wood", "HelmWheel")
-	# Elevator wheel (altitude), port side, facing sideways.
-	_b.box(Vector3(-1.25, f + 0.5, zf + 2.4), Vector3(0.2, 1.0, 0.2), &"wood")
-	var elevator := TorusMesh.new()
-	elevator.inner_radius = 0.3
-	elevator.outer_radius = 0.36
-	_b.mesh(elevator, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-1.08, f + 1.1, zf + 2.4)), &"wood", "ElevatorWheel")
-	# Gas-venting control and ballast toggles, starboard side.
-	_b.box(Vector3(1.48, f + 1.2, zf + 2.2), Vector3(0.15, 0.6, 0.5), &"brass")
-	_b.strut(Vector3(1.38, f + 1.0, zf + 2.2), Vector3(1.2, f + 1.45, zf + 2.2), 0.05, &"gunmetal")
-	_b.box(Vector3(1.48, f + 1.2, zf + 3.0), Vector3(0.12, 0.4, 0.7), &"gunmetal")
-	# Engine telegraphs in the front corners.
-	for side: float in [-1.0, 1.0]:
-		_b.box(Vector3(side * 1.1, f + 0.55, zf + 0.45), Vector3(0.25, 1.1, 0.25), &"brass")
-		var dial := CylinderMesh.new()
-		dial.top_radius = 0.2
-		dial.bottom_radius = 0.2
-		dial.height = 0.06
-		_b.mesh(dial, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(side * 1.1, f + 1.25, zf + 0.5)), &"brass")
-	# Speaking-tube horn by the partition.
-	_b.strut(Vector3(-1.4, f + 2.3, zp - 0.2), Vector3(-1.4, f + 1.5, zp - 0.2), 0.06, &"brass")
+	# Helm wheel (rudder): front centre, facing aft.
+	_b.box(Vector3(0.0, f + 0.5, zf + 0.55), Vector3(0.2, 1.0, 0.2), &"wood")
+	_add_station(WheelStation.make_helm(), Transform3D(Basis.IDENTITY, Vector3(0.0, f, zf + 0.75)))
+	# Elevator wheel (altitude): port side, facing inboard; the operator faces port.
+	_b.box(Vector3(-1.34, f + 0.5, zf + 2.4), Vector3(0.2, 1.0, 0.2), &"wood")
+	_add_station(WheelStation.make_elevator(), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-1.12, f, zf + 2.4)))
+	# Gas valves (with the buoyancy gauges) and the ballast panel, starboard side, facing
+	# inboard; the operator faces starboard.
+	var face_stbd := Basis(Vector3.UP, -PI * 0.5)
+	_add_station(GasValveStation.make(), Transform3D(face_stbd, Vector3(1.32, f, zf + 2.2)))
+	_add_station(BallastStation.make(), Transform3D(face_stbd, Vector3(1.32, f, zf + 3.3)))
+	# Engine telegraphs in the front corners: one per side, each orders that side's gondolas.
+	for side: int in [-1, 1]:
+		_b.box(Vector3(float(side) * 1.1, f + 0.55, zf + 0.45), Vector3(0.25, 1.1, 0.25), &"", true)
+		_add_station(TelegraphStation.make(side), Transform3D(Basis.IDENTITY, Vector3(float(side) * 1.1, f, zf + 0.45)))
+	# Speaking tube by the partition, port side: crew orders from the bridge (DESIGN.md §4.4).
+	_add_station(CommsStation.make_tube("Tube_Bridge", "the bridge speaking tube"), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.9, f, zp - 0.4)))
 
 
 func _build_navcomms_fixtures(f: float, zp: float, zr: float) -> void:
 	# Fold-down chart table, starboard.
 	_b.box(Vector3(1.25, f + 0.9, zp + 1.4), Vector3(0.6, 0.05, 1.2), &"wood")
-	# Radio operator's desk and set, port.
+	# Radio operator's desk and set, port, with the internal comms panel (crew orders).
 	_b.box(Vector3(-1.25, f + 0.75, zp + 1.5), Vector3(0.6, 0.05, 1.4), &"wood")
 	_b.box(Vector3(-1.4, f + 1.08, zp + 1.5), Vector3(0.35, 0.6, 0.7), &"gunmetal")
+	_add_station(CommsStation.make(), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.95, f, zp + 1.5)))
 	# Leather seats on tubular frames.
 	for seat_x: float in [-0.75, 0.75]:
 		_b.box(Vector3(seat_x, f + 0.45, zp + 1.5), Vector3(0.45, 0.08, 0.45), &"leather")
@@ -374,7 +565,7 @@ func _build_navcomms_fixtures(f: float, zp: float, zr: float) -> void:
 	tank.height = 2.5
 	_b.mesh(tank, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(1.25, f + 2.15, zp + 2.2)), &"gondola")
 	# Carrier-pigeon crate.
-	_b.box(Vector3(1.2, f + 0.2, zr - 0.7), Vector3(0.5, 0.4, 0.6), &"wood")
+	_b.box(Vector3(-1.2, f + 0.2, zr - 0.7), Vector3(0.5, 0.4, 0.6), &"wood")
 
 
 func _glass_panel(node_name: String, centre: Vector3, size: Vector3) -> void:
@@ -393,6 +584,7 @@ func _add_ladder(centre: Vector3, size: Vector3, facing: Vector3) -> void:
 	area.monitorable = false
 	area.position = centre
 	area.set_meta(&"facing", facing)
+	area.set_meta(&"top", centre.y + size.y * 0.5)
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size
@@ -411,38 +603,528 @@ func _add_ladder(centre: Vector3, size: Vector3, facing: Vector3) -> void:
 
 # --- Visual-only exterior parts (walkable from M3) ----------------------------
 
-func _build_chin_turret() -> void:
-	# Pokes out of the keel forward of and above the control car (DESIGN.md §5.2).
-	var z := car_z - CAR_HALF_LENGTH - 5.0
-	var hull_y := ShipDims.keel_floor_y(z) - ShipDims.KEEL_FLOOR_OFFSET
-	var dome := SphereMesh.new()
-	dome.radius = 0.9
-	dome.height = 1.8
-	_b.mesh(dome, Transform3D(Basis.IDENTITY, Vector3(0.0, hull_y - 0.15, z)), &"gondola", "ChinTurret")
-	_b.strut(Vector3(0.0, hull_y - 0.45, z - 0.6), Vector3(0.0, hull_y - 0.75, z - 2.8), 0.16, &"gunmetal")
+## Chin turret: an open gun tub hanging out of the keel forward of and above the control car
+## (DESIGN.md §5.2). Reached by a ladder down through a hatch in the keel floor.
+func _build_turret_pit() -> void:
+	var y := turret_floor_y
+	var zc := turret_z + 0.2
+	var keel_y := ShipDims.keel_floor_y(turret_z)
+	var hull_y := keel_y - ShipDims.KEEL_FLOOR_OFFSET
+	var hz0 := turret_z + 0.5
+	var hz1 := turret_z + 1.5
+
+	# Tub floor (round visual, square collider kept inside by the wall) and waist-high wall.
+	var disc := CylinderMesh.new()
+	disc.top_radius = TUB_RADIUS
+	disc.bottom_radius = TUB_RADIUS
+	disc.height = 0.08
+	disc.radial_segments = 24
+	_b.mesh(disc, Transform3D(Basis.IDENTITY, Vector3(0.0, y - 0.04, zc)), &"plank", "TurretTubFloor")
+	_b.box(Vector3(0.0, y - 0.04, zc), Vector3(TUB_RADIUS * 2.0, 0.08, TUB_RADIUS * 2.0), &"", true)
+	var segs := 18
+	var seg_w := 2.0 * TUB_RADIUS * sin(PI / segs) + 0.06
+	for i: int in segs:
+		var a := TAU * (float(i) + 0.5) / segs
+		var c := Vector3(sin(a) * TUB_RADIUS, y + TUB_WALL * 0.5, zc + cos(a) * TUB_RADIUS)
+		_b.box(c, Vector3(seg_w, TUB_WALL, 0.08), &"gondola", true, Basis(Vector3.UP, a))
+	# Hangers from the tub rim up to the hull.
+	for a: float in [PI * 0.25, PI * 0.75, PI * 1.25, PI * 1.75]:
+		var rim := Vector3(sin(a) * TUB_RADIUS, y + TUB_WALL, zc + cos(a) * TUB_RADIUS)
+		_b.strut(rim, Vector3(sin(a) * 1.0, hull_y + 0.3, zc + cos(a) * 1.0), 0.08, &"girder")
+
+	# Short shaft through the hull bottom, and the ladder from the tub floor to the keel.
+	var hw := HATCH_HALF_WIDTH
+	var hx := HATCH_X
+	var y_top := minf(ShipDims.keel_floor_y(hz0), ShipDims.keel_floor_y(hz1)) - 0.06
+	var ym := (y_top + hull_y) * 0.5
+	var sh := maxf(y_top - hull_y, 0.1)
+	for side: float in [-1.0, 1.0]:
+		_b.box(Vector3(hx + side * (hw + 0.04), ym, (hz0 + hz1) * 0.5), Vector3(0.08, sh, hz1 - hz0 + 0.16), &"car_wall")
+	_b.box(Vector3(hx, ym, hz0 - 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
+	_b.box(Vector3(hx, ym, hz1 + 0.04), Vector3(2.0 * hw, sh, 0.08), &"car_wall")
+	var ladder_z := hz1 - 0.08
+	var ladder_top := maxf(ShipDims.keel_floor_y(hz0), ShipDims.keel_floor_y(hz1)) + 1.0
+	for side: float in [-1.0, 1.0]:
+		_b.strut(Vector3(hx + side * 0.22, y, ladder_z), Vector3(hx + side * 0.22, ladder_top, ladder_z), 0.05, &"brass")
+	var rung_y := y + 0.3
+	while rung_y < ladder_top - 0.3:
+		_b.box(Vector3(hx, rung_y, ladder_z), Vector3(0.44, 0.035, 0.035), &"brass", false)
+		rung_y += 0.3
+	_add_ladder(Vector3(hx, (y + ladder_top) * 0.5, ladder_z - LADDER_GRAB_DEPTH * 0.5), Vector3(0.7, ladder_top - y, LADDER_GRAB_DEPTH), Vector3.BACK)
+
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(1.0, 0.86, 0.62)
+	lamp.light_energy = 0.6
+	lamp.omni_range = 4.0
+	lamp.position = Vector3(0.0, hull_y - 0.2, zc)
+	add_child(lamp)
+
+	_add_station(TurretStation.make("ChinTurret", "the chin turret"), Transform3D(Basis.IDENTITY, Vector3(0.0, y, turret_z - 0.5)))
 
 
+## True if the keel's `side` (x sign) is free of doors, ladders and floor hatches between z0 and
+## z1, so bay contents can go there.
+func keel_side_clear(z0: float, z1: float, side: float) -> bool:
+	var ext := ShipDims.keel_extent()
+	if z0 < ext.x + 1.0 or z1 > ext.y - 1.0:
+		return false
+	if z1 > _bay.x - 1.0 and z0 < _bay.y + 1.0:
+		return false
+	for hz: Vector2 in _hatches:
+		if z1 > hz.x - 0.6 and z0 < hz.y + 0.6:
+			return false
+	for d: Vector3 in _side_doors + _shafts:
+		if z1 > d.x - 0.6 and z0 < d.y + 0.6 and signf(d.z) == signf(side):
+			return false
+	return true
+
+
+func _in_shaft(za: float, zb: float, side: float) -> bool:
+	for d: Vector3 in _shafts:
+		if za >= d.x - 0.001 and zb <= d.y + 0.001 and signf(d.z) == signf(side):
+			return true
+	return false
+
+
+func _is_side_door(za: float, zb: float, side: float) -> bool:
+	for d: Vector3 in _side_doors:
+		if za >= d.x - 0.001 and zb <= d.y + 0.001 and signf(d.z) == signf(side):
+			return true
+	return false
+
+
+## Centres of the two engine blocks in gondola i, inboard first (ship space).
+func engine_blocks(i: int) -> Array[Vector3]:
+	var c := gondola_centre(i)
+	var side: float = (ENGINE_GONDOLAS[i] as Vector2).x
+	var y := c.y - GONDOLA_HALF.y + ENGINE_BLOCK_SIZE.y * 0.5
+	var zc := c.z + 2.0
+	return [Vector3(c.x - side * 0.8, y, zc), Vector3(c.x + side * 0.8, y, zc)]
+
+
+## Centre of engine gondola i (ship space).
+func gondola_centre(i: int) -> Vector3:
+	var g: Vector2 = ENGINE_GONDOLAS[i]
+	var r := ShipDims.hull_radius(g.y)
+	var theta := deg_to_rad(52.0)
+	var attach := Vector3(g.x * r * cos(theta), ShipDims.AXIS_Y - r * sin(theta), g.y)
+	return attach + Vector3(g.x * 2.0, -3.6, 0.0)
+
+
+## Engine gondolas (DESIGN.md §5.2): a hollow room hung under the hull, reached from a door in
+## the keel's side wall down an external catwalk. Engine controls forward, a gun at an open
+## window in the outboard wall, and two engines aft of the door either side of a centre aisle.
 func _build_engine_gondolas() -> void:
-	var idx := 0
-	for g: Vector2 in ENGINE_GONDOLAS:
+	for idx: int in ENGINE_GONDOLAS.size():
+		var g: Vector2 = ENGINE_GONDOLAS[idx]
 		var side := g.x
 		var z := g.y
 		var r := ShipDims.hull_radius(z)
 		var theta := deg_to_rad(52.0)
 		var attach := Vector3(side * r * cos(theta), ShipDims.AXIS_Y - r * sin(theta), z)
-		var centre := attach + Vector3(side * 2.0, -3.6, 0.0)
-		_b.box(centre, Vector3(2.8, 2.6, 8.5), &"gondola", false)
-		_b.strut(attach + Vector3(0.0, 0.0, -3.0), centre + Vector3(0.0, 1.3, -3.0), 0.15, &"girder")
-		_b.strut(attach + Vector3(0.0, 0.0, 3.0), centre + Vector3(0.0, 1.3, 3.0), 0.15, &"girder")
+		var c := gondola_centre(idx)
+		var hw := GONDOLA_HALF.x
+		var hh := GONDOLA_HALF.y
+		var hl := GONDOLA_HALF.z
+		var floor_y := c.y - hh
+		var roof_y := c.y + hh
+		# Struts up to the hull.
+		_b.strut(attach + Vector3(0.0, 0.0, -3.0), Vector3(c.x, roof_y, z - 3.0), 0.15, &"girder")
+		_b.strut(attach + Vector3(0.0, 0.0, 3.0), Vector3(c.x, roof_y, z + 3.0), 0.15, &"girder")
+		# Floor and roof.
+		_b.box(Vector3(c.x, floor_y - 0.05, z), Vector3(2.0 * hw, 0.1, 2.0 * hl), &"plank")
+		_b.box(Vector3(c.x, roof_y + 0.05, z), Vector3(2.0 * hw, 0.1, 2.0 * hl), &"gondola")
+		# Outboard wall: solid to waist height, glass above, with an open window at the gun.
+		var xo := c.x + side * hw
+		var gz := z + GONDOLA_GUN_Z
+		_b.box(Vector3(xo, floor_y + 0.5, z), Vector3(WALL, 1.0, 2.0 * hl), &"gondola")
+		var w0 := gz - GONDOLA_WINDOW_HALF
+		var w1 := gz + GONDOLA_WINDOW_HALF
+		_glass_panel("EngineGondola_%d_glass" % idx, Vector3(xo, floor_y + 1.8, (z - hl + w0) * 0.5), Vector3(WALL * 0.5, 1.6, w0 - (z - hl)))
+		_glass_panel("EngineGondola_%d_glass_aft" % idx, Vector3(xo, floor_y + 1.8, (w1 + z + hl) * 0.5), Vector3(WALL * 0.5, 1.6, z + hl - w1))
+		_b.box(Vector3(xo, roof_y - 0.15, gz), Vector3(WALL, 0.3, w1 - w0), &"gondola")
+		# Inboard wall with the catwalk door amidships.
+		var xi := c.x - side * hw
+		var door := GONDOLA_DOOR_HALF
+		for sgn: float in [-1.0, 1.0]:
+			_b.box(Vector3(xi, c.y, z + sgn * (door + hl) * 0.5), Vector3(WALL, 2.0 * hh, hl - door), &"gondola")
+		_b.box(Vector3(xi, (floor_y + 2.3 + roof_y) * 0.5, z), Vector3(WALL, roof_y - floor_y - 2.3, 2.0 * door), &"gondola")
+		# End walls.
+		for sgn: float in [-1.0, 1.0]:
+			_b.box(Vector3(c.x, c.y, z + sgn * hl), Vector3(2.0 * hw, 2.0 * hh, WALL), &"gondola")
+		# Two engines either side of the centre aisle, on a shared gearbox at the aft wall.
+		for e: Vector3 in engine_blocks(idx):
+			_b.box(e, ENGINE_BLOCK_SIZE, &"gunmetal")
+		_b.box(Vector3(c.x, floor_y + 0.35, z + hl - 0.3), Vector3(2.0 * hw - 0.2, 0.7, 0.4), &"gunmetal")
+		# Pusher propeller aft.
 		var prop := CylinderMesh.new()
 		prop.top_radius = 2.3
 		prop.bottom_radius = 2.3
 		prop.height = 0.04
 		prop.radial_segments = 24
-		_b.mesh(prop, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), centre + Vector3(0.0, 0.0, 4.6)), &"prop", "EngineGondola_%d_Prop" % idx)
-		# Aft gun mount.
-		_b.strut(centre + Vector3(0.0, 0.6, 4.3), centre + Vector3(0.0, 0.8, 6.0), 0.12, &"gunmetal")
-		# External catwalk out from the keel (visual only until M3).
-		var keel_edge := Vector3(side * KEEL_HALF_WIDTH, ShipDims.keel_floor_y(z), z)
-		_b.strut(keel_edge, centre + Vector3(-side * 1.4, 1.3, 0.0), 0.35, &"plank")
-		idx += 1
+		_b.mesh(prop, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), c + Vector3(0.0, 0.0, hl + 0.6)), &"prop", "EngineGondola_%d_Prop" % idx)
+		# Catwalk from the keel door down to the gondola door, with hand rails.
+		var a := Vector3(side * KEEL_HALF_WIDTH, ShipDims.keel_floor_y(z), z)
+		var b := Vector3(xi, floor_y, z)
+		var d := b - a
+		var rot := GreyboxBuilder.basis_along(d)
+		var mid := (a + b) * 0.5
+		_b.box(mid + rot * Vector3(0.0, -0.03, 0.0), Vector3(2.0 * CATWALK_HALF_WIDTH, 0.06, d.length()), &"plank", true, rot)
+		for sgn: float in [-1.0, 1.0]:
+			var off := Vector3(0.0, 0.0, sgn * (CATWALK_HALF_WIDTH + 0.05))
+			_b.box(mid + off + Vector3(0.0, 0.55, 0.0), Vector3(0.05, 1.0, d.length()), &"", true, rot)
+			_b.strut(a + off + Vector3(0.0, 1.0, 0.0), b + off + Vector3(0.0, 1.0, 0.0), 0.05, &"gunmetal")
+		# Stations: engine controls at the forward wall; the aft gun on the roof, facing aft.
+		_add_station(EngineStation.make(idx), Transform3D(Basis.IDENTITY, Vector3(c.x, floor_y, z - hl + 0.3)))
+		# The gun faces out of the window; its gunner stands in the aisle.
+		var gun_xf := Transform3D(Basis(Vector3.UP, -side * PI * 0.5), Vector3(c.x + side * (hw - 0.5), floor_y, gz))
+		_add_station(TurretStation.make("GondolaGun_%d" % idx, "the gondola %d gun" % (idx + 1), GunData.window_gun()), gun_xf)
+
+
+# --- Hull turrets: top, nose and tail (DESIGN.md §5.2) ---------------------------
+
+func _build_hull_turrets() -> void:
+	var ext := ShipDims.keel_extent()
+	# Dorsal gun and observation point: on the hull's back at the forward end of the dorsal
+	# catwalk, up a short ladder through the envelope.
+	var zt := dorsal_gun_z
+	var y_top := ShipDims.AXIS_Y + ShipDims.hull_radius(zt) + 0.1
+	_shaft_ladder(zt, ShipDims.dorsal_floor_y(zt), y_top, Vector3.BACK)
+	_platform(Vector3(0.0, y_top, zt - 0.75), Vector2(1.3, 1.85), zt)
+	_add_station(TurretStation.make("TopTurret", "the dorsal gun"), Transform3D(Basis.IDENTITY, Vector3(0.0, y_top, zt - 1.6)))
+	# Nose and tail: a short ladder up from the end of the keel to a platform in the hull's tip.
+	for end: float in [-1.0, 1.0]:
+		var zl := (ext.x + 0.4) if end < 0.0 else (ext.y - 0.4)
+		var yk := ShipDims.keel_floor_y(zl)
+		var yp := yk + END_PLATFORM_Y_ABOVE_KEEL
+		var z_tip := end * (ShipDims.LENGTH * 0.5 - GUN_PORT_INSET - 0.15)
+		_shaft_ladder(zl, yk, yp, Vector3.FORWARD if end < 0.0 else Vector3.BACK)
+		var z0 := zl - end * 0.3
+		var half_len := absf(z_tip - z0) * 0.5 + 0.4
+		_platform(Vector3(0.0, yp, (z0 + z_tip) * 0.5 + end * 0.2), Vector2(1.2, half_len), zl)
+		var turret_name := "NoseTurret" if end < 0.0 else "TailTurret"
+		var basis := Basis.IDENTITY if end < 0.0 else Basis(Vector3.UP, PI)
+		_add_station(TurretStation.make(turret_name, "the %s turret" % ("nose" if end < 0.0 else "tail")), Transform3D(basis, Vector3(0.0, yp, z_tip)))
+
+
+## A ladder beside the keel walkway at z, from the keel floor (y0) to a platform at y1.
+## `facing` is the way a climber faces (towards the rungs); stepping off at the top moves that way.
+func _shaft_ladder(z: float, y0: float, y1: float, facing: Vector3, side: float = SHAFT_SIDE) -> void:
+	var x := side * SHAFT_X
+	var rung_z := z + facing.z * 0.3
+	var top := y1 + 1.0
+	for sgn: float in [-1.0, 1.0]:
+		_b.strut(Vector3(x + sgn * 0.22, y0, rung_z), Vector3(x + sgn * 0.22, top, rung_z), 0.05, &"brass")
+	var rung_y := y0 + 0.3
+	while rung_y < top - 0.3:
+		_b.box(Vector3(x, rung_y, rung_z), Vector3(0.44, 0.035, 0.035), &"brass", false)
+		rung_y += 0.3
+	_add_ladder(Vector3(x, (y0 + top) * 0.5, z), Vector3(0.6, top - y0, 0.5), facing)
+
+
+## A railed platform: floor top at centre.y, half extents (x, z), with a ladder hole at
+## (SHAFT_X, hole_z) when hole_z falls inside it.
+func _platform(centre: Vector3, half: Vector2, hole_z: float) -> void:
+	var x0 := centre.x - half.x
+	var x1 := centre.x + half.x
+	var z0 := centre.z - half.y
+	var z1 := centre.z + half.y
+	var y := centre.y - 0.05
+	if hole_z > z0 and hole_z < z1:
+		var hx0 := SHAFT_SIDE * SHAFT_X - 0.45
+		var hx1 := SHAFT_SIDE * SHAFT_X + 0.45
+		var hz0 := hole_z - 0.45
+		var hz1 := hole_z + 0.45
+		_floor_piece(x0, x1, z0, hz0, y)
+		_floor_piece(x0, x1, hz1, z1, y)
+		_floor_piece(x0, hx0, hz0, hz1, y)
+		_floor_piece(hx1, x1, hz0, hz1, y)
+	else:
+		_floor_piece(x0, x1, z0, z1, y)
+	# Rails: collision all round, drawn as a top bar.
+	for sx: float in [x0, x1]:
+		_b.box(Vector3(sx, centre.y + 0.5, centre.z), Vector3(0.05, 1.0, 2.0 * half.y), &"", true)
+		_b.strut(Vector3(sx, centre.y + 1.0, z0), Vector3(sx, centre.y + 1.0, z1), 0.05, &"gunmetal")
+	for sz: float in [z0, z1]:
+		_b.box(Vector3(centre.x, centre.y + 0.5, sz), Vector3(2.0 * half.x, 1.0, 0.05), &"", true)
+		_b.strut(Vector3(x0, centre.y + 1.0, sz), Vector3(x1, centre.y + 1.0, sz), 0.05, &"gunmetal")
+
+
+func _floor_piece(x0: float, x1: float, z0: float, z1: float, y: float) -> void:
+	if x1 - x0 < 0.01 or z1 - z0 < 0.01:
+		return
+	_b.box(Vector3((x0 + x1) * 0.5, y, (z0 + z1) * 0.5), Vector3(x1 - x0, 0.1, z1 - z0), &"plank")
+
+
+# --- Speaking tubes (DESIGN.md §4.4) ---------------------------------------------------
+
+## Speaking tubes along the keel and on the dorsal catwalk: crew orders from anywhere along the
+## ship. Each horn hangs on the port side; its user stands on the walkway facing it.
+const KEEL_TUBE_Z := [-47.0, -1.5, 32.0, 62.0]
+const DORSAL_TUBE_Z := -5.0
+
+
+func _build_speaking_tubes() -> void:
+	var face_port := Basis(Vector3.UP, PI * 0.5)
+	for i: int in KEEL_TUBE_Z.size():
+		var z: float = KEEL_TUBE_Z[i]
+		_add_station(CommsStation.make_tube("Tube_Keel_%d" % (i + 1), "the keel speaking tube (%s)" % _tube_place(z)),
+			Transform3D(face_port, Vector3(-0.5, ShipDims.keel_floor_y(z), z)))
+	_add_station(CommsStation.make_tube("Tube_Dorsal", "the dorsal speaking tube"),
+		Transform3D(face_port, Vector3(-0.5, ShipDims.dorsal_floor_y(DORSAL_TUBE_Z), DORSAL_TUBE_Z)))
+
+
+static func _tube_place(z: float) -> String:
+	if z < -30.0:
+		return "forward"
+	if z < 20.0:
+		return "amidships"
+	return "aft" if z < 50.0 else "far aft"
+
+
+# --- Ring ladders and the dorsal catwalk (DESIGN.md §5.3) -------------------------
+
+## A ladder at every frame ring inside the keel's length, except where it would clash with a
+## hatch or an end ladder. It goes on the starboard side unless a starboard gondola door is there.
+func _plan_ring_ladders(ext: Vector2) -> void:
+	ring_ladders.clear()
+	for i: int in ShipDims.FRAME_RINGS:
+		var z := ShipDims.frame_z(i)
+		if z < ext.x + 1.6 or z > ext.y - 1.6:
+			continue
+		var clash := false
+		for hz: Vector2 in _hatches:
+			if z > hz.x - 1.2 and z < hz.y + 1.2:
+				clash = true
+		if clash:
+			continue
+		var side := SHAFT_SIDE
+		for d: Vector3 in _side_doors:
+			if z > d.x - 1.2 and z < d.y + 1.2 and signf(d.z) == signf(side):
+				side = -side
+		for d: Vector3 in _side_doors:
+			if z > d.x - 1.2 and z < d.y + 1.2 and signf(d.z) == signf(side):
+				clash = true
+		if not clash:
+			ring_ladders.append(Vector2(z, side))
+
+
+## The dorsal catwalk: a railed walkway inside the envelope above the gas cells, the length of
+## the keel, with each ring ladder coming up through a hole in its floor.
+func _build_dorsal() -> void:
+	var ext := ShipDims.keel_extent()
+	var hw := ShipDims.DORSAL_HALF_WIDTH
+	var holes: Array[Vector2] = [] # (z, side)
+	var zs: Array[float] = []
+	var z := ext.x
+	while z < ext.y:
+		zs.append(z)
+		z += BAY_LENGTH
+	zs.append(ext.y)
+	for rl: Vector2 in ring_ladders:
+		_shaft_ladder(rl.x, ShipDims.keel_floor_y(rl.x), ShipDims.dorsal_floor_y(rl.x), Vector3.BACK, rl.y)
+		holes.append(rl)
+		zs.append(rl.x - 0.45)
+		zs.append(rl.x + 0.45)
+	zs.sort()
+	for i: int in zs.size() - 1:
+		var za := zs[i]
+		var zb := zs[i + 1]
+		if zb - za < 0.01:
+			continue
+		var a := Vector3(0.0, ShipDims.dorsal_floor_y(za), za)
+		var b := Vector3(0.0, ShipDims.dorsal_floor_y(zb), zb)
+		var c := (a + b) * 0.5
+		var rot := GreyboxBuilder.basis_along(b - a)
+		var seg := (b - a).length()
+		var x0 := -hw
+		var x1 := hw
+		for h: Vector2 in holes:
+			if za >= h.x - 0.46 and zb <= h.x + 0.46:
+				# Floor only on the far side of the ladder hole.
+				if h.y > 0.0:
+					x1 = h.y * SHAFT_X - 0.45
+				else:
+					x0 = h.y * SHAFT_X + 0.45
+		_b.box(c + rot * Vector3((x0 + x1) * 0.5, -0.03, 0.0), Vector3(x1 - x0, 0.06, seg), &"plank", true, rot)
+		for sx: float in [-hw, hw]:
+			_b.box(c + rot * Vector3(sx, 0.5, 0.0), Vector3(0.05, 1.0, seg), &"", true, rot)
+			_b.strut(a + Vector3(sx, 1.0, 0.0), b + Vector3(sx, 1.0, 0.0), 0.05, &"gunmetal")
+		if i % 3 == 0:
+			_b.strut(a + Vector3(-hw, 0.0, 0.0), a + Vector3(-hw, 1.0, 0.0), 0.05, &"gunmetal")
+			_b.strut(a + Vector3(hw, 0.0, 0.0), a + Vector3(hw, 1.0, 0.0), 0.05, &"gunmetal")
+		if i % KEEL_LAMP_EVERY == 0:
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color(1.0, 0.82, 0.55)
+			lamp.light_energy = 1.0
+			lamp.omni_range = 7.0
+			lamp.position = c + Vector3(0.0, 1.6, 0.0)
+			add_child(lamp)
+	# End rails.
+	for end_z: float in [ext.x, ext.y]:
+		var y := ShipDims.dorsal_floor_y(end_z)
+		_b.box(Vector3(0.0, y + 0.5, end_z), Vector3(2.0 * hw, 1.0, 0.05), &"", true)
+		_b.strut(Vector3(-hw, y + 1.0, end_z), Vector3(hw, y + 1.0, end_z), 0.05, &"gunmetal")
+
+
+# --- Bomb bay (DESIGN.md §7.5) --------------------------------------------------------
+
+## Railings both sides of the catwalk where it crosses the bomb bay, right at the plank's
+## edges. The racks stand just outside them, so crew squeeze through between the bombs.
+func _bay_catwalk(c: Vector3, rot: Basis, seg: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		var x := side * (PLANK_HALF_WIDTH + 0.02)
+		_b.box(c + rot * Vector3(x, 0.55, 0.0), Vector3(0.05, 1.1, seg), &"", true, rot)
+		for y: float in [0.55, 1.05]:
+			_b.strut(c + rot * Vector3(x, y, -seg * 0.5), c + rot * Vector3(x, y, seg * 0.5), 0.04, &"brass")
+		_b.strut(c + rot * Vector3(x, 0.0, -seg * 0.5), c + rot * Vector3(x, 1.05, -seg * 0.5), 0.05, &"girder")
+
+
+func _build_bomb_bay() -> void:
+	bomb_bay = BombBay.new()
+	add_child(bomb_bay)
+	var panel := BombReleaseStation.make()
+	panel.bay = bomb_bay
+	bomb_bay.station = panel
+	_add_station(panel, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.5, ShipDims.keel_floor_y(BombBay.PANEL_Z), BombBay.PANEL_Z)))
+	# The bombsight at the aft end of the bay, starboard side of the catwalk.
+	_add_station(BombsightStation.make(), Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(0.5, ShipDims.keel_floor_y(BombBay.SIGHT_Z), BombBay.SIGHT_Z)))
+
+
+# --- Control car shell (streamlined) -------------------------------------------------------
+
+## Half cross-section of the control car (starboard side), from the belly's centreline up the
+## side to the roof edge: a flat belly, a big rounded lower edge, a straight side.
+func _car_profile(f: float, with_roof: bool) -> PackedVector2Array:
+	var w := CAR_HALF_WIDTH
+	var yb := f - CAR_BELLY_DEPTH
+	var r := CAR_LOWER_RADIUS
+	var pts := PackedVector2Array([Vector2(0.0, yb), Vector2(w - r, yb)])
+	for k: int in range(1, 9):
+		var a := -PI * 0.5 + PI * 0.5 * float(k) / 8.0
+		pts.append(Vector2(w - r + r * cos(a), yb + r + r * sin(a)))
+	for y: float in [f + 1.0, f + 2.0, f + CAR_HEIGHT + WALL]:
+		if y > pts[pts.size() - 1].y + 0.01:
+			pts.append(Vector2(w, y))
+	if with_roof:
+		pts.append(Vector2(0.0, f + CAR_HEIGHT + WALL))
+	return pts
+
+
+## How much of the car's width is left at z: the nose is rounded in plan over CAR_NOSE_LENGTH.
+func _car_width_scale(z: float, zf: float) -> float:
+	var u := clampf((z - zf) / CAR_NOSE_LENGTH, 0.0, 1.0)
+	return CAR_NOSE_TIP + (1.0 - CAR_NOSE_TIP) * sqrt(1.0 - (1.0 - u) * (1.0 - u))
+
+
+## True where the shell is glass: the bridge all round except the belly; the forward roof;
+## the window band in nav/comms.
+func _car_glass(z: float, a: Vector2, b: Vector2, f: float, zp: float, roof: bool, glass_end: float) -> bool:
+	if roof:
+		return z < glass_end
+	var ym := (a.y + b.y) * 0.5
+	var flat_belly := absf(a.y - b.y) < 0.001 and ym < f
+	if z < zp:
+		return not flat_belly
+	return ym > f + 1.0 and ym < f + 2.0
+
+
+func _build_car_shell(f: float, zf: float, zp: float, zr: float, glass_end: float) -> void:
+	var metal := SurfaceTool.new()
+	var glass := SurfaceTool.new()
+	metal.begin(Mesh.PRIMITIVE_TRIANGLES)
+	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Stations along the car: fine through the nose, then at the partition and roof glass edge.
+	var zs: Array[float] = []
+	for k: int in 9:
+		zs.append(zf + CAR_NOSE_LENGTH * (1.0 - cos(PI * 0.5 * float(k) / 8.0)))
+	for z: float in [glass_end, zp, zr]:
+		if z > zs[zs.size() - 1] + 0.01:
+			zs.append(z)
+	zs.sort()
+	for i: int in zs.size() - 1:
+		var z0 := zs[i]
+		var z1 := zs[i + 1]
+		var s0 := _car_width_scale(z0, zf)
+		var s1 := _car_width_scale(z1, zf)
+		var zm := (z0 + z1) * 0.5
+		var roof := zm < glass_end
+		var prof := _car_profile(f, roof)
+		for side: float in [-1.0, 1.0]:
+			for j: int in prof.size() - 1:
+				var a := prof[j]
+				var b := prof[j + 1]
+				var is_roof := roof and j == prof.size() - 2
+				var st := glass if _car_glass(zm, a, b, f, zp, is_roof, glass_end) else metal
+				var p00 := Vector3(side * a.x * s0, a.y, z0)
+				var p01 := Vector3(side * a.x * s1, a.y, z1)
+				var p10 := Vector3(side * b.x * s0, b.y, z0)
+				var p11 := Vector3(side * b.x * s1, b.y, z1)
+				_two_sided_quad(st, p00, p01, p11, p10)
+	# The nose: a flat glazed face across the tip of the profile.
+	var tip := _car_profile(f, true)
+	var s := _car_width_scale(zf, zf)
+	var centre := Vector3(0.0, (tip[0].y + tip[tip.size() - 1].y) * 0.5, zf)
+	for side: float in [-1.0, 1.0]:
+		for j: int in tip.size() - 1:
+			var a := Vector3(side * tip[j].x * s, tip[j].y, zf)
+			var b := Vector3(side * tip[j + 1].x * s, tip[j + 1].y, zf)
+			_two_sided_tri(glass, centre, a, b)
+	# The aft end: close the belly under the floor behind the rear wall.
+	var aft := _car_profile(f, false)
+	var ac := Vector3(0.0, f, zr)
+	for side: float in [-1.0, 1.0]:
+		for j: int in aft.size() - 1:
+			if aft[j + 1].y > f + 0.01:
+				break
+			_two_sided_tri(metal, ac, Vector3(side * aft[j].x, aft[j].y, zr), Vector3(side * aft[j + 1].x, aft[j + 1].y, zr))
+	_b.mesh(metal.commit(), Transform3D.IDENTITY, &"car_wall", "ControlCarShell")
+	_b.mesh(glass.commit(), Transform3D.IDENTITY, &"glass", "Bridge_glass")
+
+	# Brass mullions following the curve, about every metre along the bridge.
+	var prof_side := _car_profile(f, false)
+	var mz: Array[float] = [zf + 0.02, zf + CAR_NOSE_LENGTH * 0.5]
+	var zq := zf + CAR_NOSE_LENGTH
+	while zq <= zp + 0.01:
+		mz.append(zq)
+		zq += 1.0
+	for zm2: float in mz:
+		var sc := _car_width_scale(zm2, zf)
+		for side: float in [-1.0, 1.0]:
+			for j: int in range(1, prof_side.size() - 1):
+				var a := prof_side[j]
+				var b := prof_side[j + 1]
+				_b.strut(Vector3(side * a.x * sc * 1.005, a.y, zm2), Vector3(side * b.x * sc * 1.005, b.y, zm2), 0.05, &"brass")
+
+	# Collision: walls that follow the plan, a roof over the glazed part.
+	var hgt := CAR_HEIGHT
+	for i: int in zs.size() - 1:
+		var z0 := zs[i]
+		var z1 := zs[i + 1]
+		for side: float in [-1.0, 1.0]:
+			var a := Vector3(side * CAR_HALF_WIDTH * _car_width_scale(z0, zf), f + hgt * 0.5, z0)
+			var b := Vector3(side * CAR_HALF_WIDTH * _car_width_scale(z1, zf), f + hgt * 0.5, z1)
+			var d := b - a
+			var rot := GreyboxBuilder.basis_along(d)
+			_b.box((a + b) * 0.5 + rot * Vector3(side * WALL * 0.5, 0.0, 0.0), Vector3(WALL, hgt, d.length() + 0.05), &"", true, rot)
+	_b.box(Vector3(0.0, f + hgt * 0.5, zf - WALL * 0.5), Vector3(2.0 * CAR_HALF_WIDTH * CAR_NOSE_TIP, hgt, WALL), &"", true)
+	_b.box(Vector3(0.0, f + hgt + WALL * 0.5, (zf + glass_end) * 0.5), Vector3(2.0 * CAR_HALF_WIDTH, WALL, glass_end - zf), &"", true)
+
+
+func _two_sided_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	_two_sided_tri(st, a, b, c)
+	_two_sided_tri(st, a, c, d)
+
+
+## Both faces of a triangle, each with its own flat normal (the car is seen from inside and out).
+func _two_sided_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var n := (b - a).cross(c - a)
+	if n.length() < 1e-8:
+		return
+	n = n.normalized()
+	for v: Vector3 in [a, b, c]:
+		st.set_normal(n)
+		st.add_vertex(v)
+	for v: Vector3 in [a, c, b]:
+		st.set_normal(-n)
+		st.add_vertex(v)

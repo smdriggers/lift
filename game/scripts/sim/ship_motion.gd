@@ -4,7 +4,8 @@ extends RefCounted
 ## Integrates the ship's pose in WORLD space from its control inputs.
 ## Pure logic: no Node dependencies (IMPLEMENTATION.md §3.2).
 ## Conventions: forward = -Z, up = +Y. yaw 0 faces -Z; positive yaw turns to port (left).
-## Buoyancy is not modelled yet (M2); vertical motion comes from pitch only.
+## Vertical motion has two parts: flying along the pitched nose (dynamic lift from the
+## elevator), and a buoyant climb/sink driven by `vertical_force` from BuoyancySim.
 
 var data: ShipData
 var position: Vector3 = Vector3.ZERO
@@ -16,8 +17,21 @@ var speed: float = 0.0
 var throttle: float = 0.0
 ## -1 (hard to port) .. 1 (hard to starboard).
 var rudder: float = 0.0
+## Engine thrust split across the ship, -1 .. 1: positive when the starboard engines push
+## harder than the port ones, which swings the nose to port (positive yaw).
+var differential: float = 0.0
+## Current turn rate from the differential, rad/s. Builds up over a few seconds.
+var differential_yaw_rate: float = 0.0
 ## -1 (nose down) .. 1 (nose up).
 var elevator: float = 0.0
+## Net static lift, N (positive = up). Set each tick from BuoyancySim.
+var vertical_force: float = 0.0
+## Ship mass, kg. Set each tick from BuoyancySim.
+var mass: float = 52000.0
+## Buoyant climb rate, m/s (world up).
+var vertical_speed: float = 0.0
+## Static trim from BuoyancySim, radians, nose up positive. Added to what the elevator asks for.
+var trim_pitch: float = 0.0
 
 
 func _init(p_data: ShipData = null) -> void:
@@ -35,9 +49,15 @@ func step(dt: float) -> void:
 	var steerage := lerpf(data.min_steerage_fraction, 1.0, speed_fraction)
 	var direction := -1.0 if speed < 0.0 else 1.0
 	yaw -= clampf(rudder, -1.0, 1.0) * deg_to_rad(data.max_yaw_rate_deg) * steerage * direction * dt
+	var target_rate := clampf(differential, -1.0, 1.0) * deg_to_rad(data.max_differential_yaw_rate_deg)
+	differential_yaw_rate += (target_rate - differential_yaw_rate) * (1.0 - exp(-data.differential_yaw_response * dt))
+	yaw += differential_yaw_rate * dt
 
-	var target_pitch := clampf(elevator, -1.0, 1.0) * deg_to_rad(data.max_pitch_deg)
+	var target_pitch := clampf(elevator, -1.0, 1.0) * deg_to_rad(data.max_pitch_deg) + trim_pitch
 	pitch += (target_pitch - pitch) * (1.0 - exp(-data.pitch_response * dt))
+
+	var drag := data.vertical_drag * vertical_speed * absf(vertical_speed)
+	vertical_speed += (vertical_force - drag) / (mass + data.added_mass) * dt
 
 	position += get_velocity() * dt
 
@@ -51,7 +71,7 @@ func get_forward() -> Vector3:
 
 
 func get_velocity() -> Vector3:
-	return get_forward() * speed
+	return get_forward() * speed + Vector3.UP * vertical_speed
 
 
 func get_transform() -> Transform3D:

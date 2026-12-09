@@ -71,6 +71,14 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 ### 4.4 AI crew [Decided]
 - Orders are issued through the ship's **internal comm system**.
 - An AI crew member goes to the station you assign and keeps doing that station's job until you move them.
+- **[Decided]** ~~Until AI crew exist (M4), an engine gondola nobody is crewing is worked by a stand-in.~~ Since M4 the stand-ins are gone: a gondola crewed by AI answers telegraph orders after a short delay, a gondola a player is crewing answers only when that player moves the reply handle, and an uncrewed gondola holds its throttle (6.1).
+- **[Proposed]** The main comms panel is at the radio operator's desk in the nav/comms room. It lists the AI crew with what each is doing; you pick a crew member and a post. Posts are any station, "damage control" or "stand by on the keel". Sending someone to a post another AI holds swaps the two.
+- **[Proposed]** Speaking tubes are on the bridge, at four points along the keel and on the dorsal catwalk. Each gives the same orders as the main panel.
+- **[Proposed]** The bridge's standing orders are part of the panel: a course for the helm and an altitude for the elevator. An AI at the helm or elevator wheel steers for them, so the captain can leave the bridge.
+- **[Proposed]** A player can take over any station an AI is crewing. The AI steps aside, stands by and takes the station back when the player leaves.
+- **[Proposed]** AI on damage control take the most urgent job first: fires, then gas-cell holes, engine repairs, control cables, then unmanned gun mounts. They work each job as long as a player would.
+- ~~**[Proposed]** Solo play starts with eight AI crew at their posts: an engineer in each of the four gondolas, gunners at the chin turret and the dorsal gun, and two riggers on damage control.~~ **[Decided]** Solo play starts with twelve AI crew. **[Proposed]** Their posts: an engineer in each of the four gondolas, gunners at the chin turret and the dorsal gun, a helmsman, an elevator man, a bomb aimer at the bombsight, and three riggers on damage control.
+- **[Proposed]** An AI bomb aimer opens the bay doors when an unstruck target comes within 1.5 km and shuts them when none is left in range. It drops one bomb whenever the crosshairs sit on a target, then waits for that bomb to land before trying the same target again. Lining up the run is the bridge's job.
 - **[Proposed]** Orders can be given from the bridge's main comms panel and from any speaking-tube point on the ship. Each order is a station assignment ("Jensen → Engine Gondola 2 Port"). A few task orders cover the cases a station doesn't: "patch gas cells in section X", "resupply turret Y".
 - **[Proposed]** AI crew walk the ship like players do, so a reassignment takes real travel time.
 - **[Proposed]** At turrets, AI gunners have a skill level that sets how well they lead targets. They are noticeably worse than a good human gunner.
@@ -78,7 +86,7 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 ### 4.5 Crew members and death
 - **[Proposed]** A named crew roster that carries across the campaign.
 - **[Proposed]** Crew can be wounded. A wounded crew member leaves their station and has to be treated or rest.
-- **[Decided]** AI crew (bots) can die. A dead bot is gone for good and has to be replaced from the roster.
+- **[Decided]** AI crew (bots) can die. A dead bot is gone for good and has to be replaced from the roster. (M4: killed bots are listed as lost; replacement comes with the roster in M6.)
 - **[Decided]** Players don't die permanently. A downed or killed player respawns on the central keel, amidships. The respawn delay is a tunable. **[Proposed]**
 
 ---
@@ -88,32 +96,40 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 ### 5.1 Scale and frame [Decided]
 - Based on the layout of the USS Shenandoah: **680 ft (207 m) long and 79 ft (24 m) in diameter**, at full scale.
 - A rigid frame of triangular lattice girders holds about 20 gas cells in netting.
-- **Keel corridor:** a one-plank-wide gangway along the bottom of the hull, the full length of the ship. It's the main route through the ship. Along it are fuel tanks, oil, water ballast bags, food lockers, berths, crew quarters and speaking tubes.
+- **Keel corridor:** a one-plank-wide gangway along the bottom of the hull, the full length of the ship. It's the main route through the ship. **[Decided]** Floor hatches down to the control car and the chin turret open beside the gangway, never across it, so the keel can be walked end to end. Along it are fuel tanks, oil, water ballast bags, food lockers, berths, crew quarters and speaking tubes.
 - Walking the whole keel at a jog (6.6 ft/s) takes about 103 seconds. That's intentional.
+- **[Proposed]** Sprinting is 6 m/s, so the keel takes about half a minute at a run.
 
 ### 5.2 Spaces and stations
 
 | Space | Location | Stations / contents | Status |
 |---|---|---|---|
-| **Control car: bridge** | Front gondola, forward room | Helm (rudder) wheel, elevator (altitude) wheel, gas-venting control, ballast release, engine telegraphs, compass, speaking tubes | Decided (ballast release here: Proposed) |
+| **Control car: bridge** | Front gondola, forward room. **[Decided]** Streamlined, Airstream-like: the lower edges curve round into the belly and the nose is rounded. The bridge is glazed floor to ceiling, and the glass wraps round the curved lower edges and the nose, so you can see down past your feet while lining up a bombing run. | Helm (rudder) wheel, elevator (altitude) wheel, gas-venting control, ballast release, engine telegraphs, compass, speaking tubes | Decided (ballast release here: Proposed) |
 | **Control car: nav & comms** | Front gondola, separate room aft of the bridge | Chart tables, radio operator's desk and set, gauge panel, pigeon crate | Decided |
 | **Chin turret** | Pokes out of the keel forward of and above the control gondola | 1 turret gun | Decided |
-| **Keel corridor** | Full length, bottom of hull | Main walkway, tanks, ballast bags, berths, quarters | Decided |
+| **Keel corridor** | Full length, bottom of hull | Main walkway, tanks, ballast bags, berths, quarters. Crew quarters are open bays beside the walkway inside the keel frame: cots, folding tables, and hammocks slung parallel to the walkway along its side (`refs/keel-crew-quarters.jpg`) | Decided |
 | **Magazine & bomb bay** | Amidships, a room in the keel inside the envelope (not a gondola) | Bomb racks, bomb-bay doors in the hull underside, ammo stores | Decided |
-| **Engine gondolas ×4** | Two per side, staggered so none sits in another's prop wash | Two engines each driving one propeller through a shared gearbox; per-engine clutch, throttle and tachometer; telegraph repeater with reply handle; 1 aft turret | Decided |
-| **Top turret** | Top of the envelope | 1 turret gun; reached by a tall ladder up from the keel | Decided |
+| **Engine gondolas ×4** | Two per side, staggered so none sits in another's prop wash | Two engines, one either side of a centre aisle, driving one propeller through a shared gearbox; per-engine clutch, throttle and tachometer; telegraph repeater with reply handle overhead; 1 gun inside, firing out of an open side window (`refs/engine-gondola-interior.jpg`, `refs/engine-gondola-gunner-illustration.jpg`) | Decided |
+| **Dorsal gun / observation point** | Top of the envelope, at the forward end of the dorsal catwalk | 1 turret gun on a railed platform; reached along the dorsal catwalk and up a short ladder through the envelope | Decided |
 | **Nose turret** | Nose of the envelope | 1 turret gun; reached by catwalks inside the hull | Decided |
 | **Tail turret** | Rear of the envelope | 1 turret gun; reached by catwalks inside the hull | Decided |
-| **Gas cells ×~20** | Above the keel | Patchable fabric, a vent valve on top of each cell | Decided |
+| **Gas cells ×~20** | Above the keel | Patchable fabric, a vent valve on top of each cell. Reached from the keel (undersides), the ring ladders (end faces) and the dorsal catwalk (tops), 5.3 | Decided |
 
 There are no dedicated gun gondolas. **[Decided]** (deprecated)
 
-**Gun count:** 8 turret guns (chin, top, nose, tail, and one on each of the 4 engine gondolas).
+**Prototype layout [Proposed]** (M3 grey-box):
+- **Engine gondolas:** the engine controls (repeater and reply handle) are at the forward wall. The two engines sit aft of amidships, either side of the centre aisle. The gun is in the forward half, at an open window in the outboard wall, so it covers that side of the ship. A door amidships on the inboard side opens onto the catwalk. The gun keeps the turret gun's model for now. **[Decided]**
+- **Nose and tail turrets:** each sits on a platform inside its hull tip and fires through an open gun port where the envelope stops just short of the tip.
+- **Dorsal gun:** a railed platform on the hull's back at the forward end of the dorsal catwalk, reached by a short ladder up from the catwalk.
+
+**Gun count:** 8 guns (chin, dorsal, nose, tail, and one inside each of the 4 engine gondolas).
 
 ### 5.3 Traversal [Decided]
 - Internal catwalks run the length of the ship. External catwalks lead out to the engine gondolas.
 - A ladder or shaft connects the control car to the keel.
-- A tall ladder leads from the keel to the top turret.
+- **Ring ladders [Decided]:** a ladder runs up at each frame ring, in the gap between two gas cells, from the keel to the dorsal catwalk (`refs/hull-ring-ladders.jpg`). From a ladder you can reach the end faces of the cells either side of it, at any height.
+- **Dorsal catwalk [Decided]:** runs along the top of the ship inside the envelope, above the cells. It goes forward to the observation point and dorsal gun, which sit on top of the envelope up a short ladder.
+- **[Proposed, future]** **Side catwalks** along both flanks at about mid-height, between the cells and the envelope.
 
 ### 5.4 Mood along the ship [Decided]
 Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in in the middle (comms: leather seats, canvas bunk, overhead pipes). Raw and industrial at the engines. See `zeppelin-blender-brief.md`.
@@ -126,6 +142,7 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
 - **Helm wheel** (bridge) controls the rudder, which sets the turn rate. A full-scale ship turns slowly and turns are planned ahead.
 - **Elevator wheel** (bridge, side-facing) pitches the ship. With forward speed, pitch adds or removes dynamic lift, so you can climb or dive without changing buoyancy.
 - **Engine telegraphs [Decided]:** the bridge sets an order for each gondola (Stop, Slow, Half, Full, Flank, and Astern). The order shows on the gondola's repeater. The gondola crew acknowledges it with the reply handle and sets the throttles. **An engine only follows an order if someone is crewing it.** This is the central link between the bridge and the engine crews.
+- **[Proposed] Steering on the engines:** thrust split across the ship turns her. With one side at Flank and the other Astern she pivots towards the side going astern at about 3°/s, twice the rudder's best, even when stopped (the rudder needs airspeed). Uneven thrust from a damaged engine pulls her round a little too, so the helm has to hold against it.
 - Top speed is about 60 mph (27 m/s) at full power on all four gondolas. That's the Shenandoah's normal speed, and it's a starting tunable.
 
 ### 6.2 Buoyancy [Decided]
@@ -142,14 +159,21 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
 - **Fuel burn** slowly lightens the ship over a sortie.
 - **Pressure height:** above a set altitude the cells vent automatically. This creates a soft ceiling and makes climbing cost gas.
 - The bridge shows an altimeter, a variometer (rate of climb) and a trim/lift gauge so the state can be read at a glance.
+- **Trim:** the ship is weighed off level. Lift lost from cells at one end, or ballast dropped from one end, tilts it. Four ballast bags hang forward and four aft, so which bag you drop matters. The elevator works on top of the trim and can correct it, at the cost of some of its range.
 
 ### 6.4 Gas cell damage [Decided]
 - Gas cells take damage as holes. Patching works like boarding up holes in Sea of Thieves.
 - **[Proposed]** Each hole leaks at a rate set by its size. A patch stops the leak but doesn't restore lost gas. Gas can only be refilled between missions.
+- **[Proposed]** Hits close together enlarge one hole rather than making many.
+- **[Decided]** A hole stays roughly where it was hit, so leaks are spread around the ship and a crew has to move to reach them. Holes high on the ship take longer to reach. That's part of the difficulty.
+  - **Bottom of the cell:** patched from the keel walkway.
+  - **Sides:** the hole is on the cell's interior end face, next to the nearest ring ladder, at about the height of the hit. Patched from the ladder.
+  - **Top:** patched from the dorsal catwalk.
 
 ### 6.5 Fog floor [Decided in concept; details Proposed]
 - Below the islands is a fog layer you can't see through.
 - When the ship's lowest point enters the fog, a **countdown** starts (about 60 s, tunable). Climb out before it ends.
+- **[Proposed]** Once clear of the fog the clock recovers at 1 s per second, so dipping in and out repeatedly still runs it down.
 - **[Proposed]** If the countdown runs out, the ship is lost and the mission fails. Inside the fog visibility is near zero, instruments are what you fly by, and the ambience turns threatening.
 - What happens after a loss (restart the mission, or campaign consequences) is **[Open]**.
 
@@ -189,10 +213,25 @@ One invented design:
 
 ### 7.5 Bombing [Decided in outline]
 - The bomb bay is a room in the keel. Its doors open in the hull underside to drop ordnance.
-- The detailed layout will come from the user's rough sketches when the bombing milestone starts. **[Open]**
+- ~~The detailed layout will come from the user's rough sketches.~~ **Layout [Decided], from the user's sketch** (`refs/bomb-bay-sketch.png`), in cross-section:
+  - The keel catwalk runs straight through the bomb bay, between two bomb racks.
+  - Tall racks stand each side of the keel, port and starboard, on the hull bottom and rising beside the keel. Each holds its bombs stacked on a hold/release mechanism.
+  - ~~Each rack has its own bomb-bay doors.~~ **[Decided]** One big pair of clamshell doors in the hull underside spans both racks and the keel catwalk. Hinged at their outer edges, they swing down and open, so with the doors open the catwalk crosses directly over open sky.
+- **[Decided]** Four racks: two on each side of the keel catwalk. Each holds six bombs, so the ship carries 24.
+- **[Decided]** Each side's two racks stand one behind the other along the bay. Each rack holds its six bombs in two columns of three, hanging horizontally with the nose forward. **[Decided]** The stack is staggered: the outer column sits half a row higher than the inner one, so the bombs nest.
+- **[Decided]** The standard bomb is WW2-style, as in the sketch's inset photo: a cylindrical general-purpose bomb with a rounded nose, a box-fin tail and painted bands, hung horizontally on the rack.
+- **[Decided]** The pear-shaped 1916 Zeppelin bomb (`refs/zeppelin-bomb-1916.webp`: cast body, ring tail, carrying shackle) comes later as an advanced bomb type.
 - Dropping bombs lightens the ship (6.2).
+- **[Proposed]** Bay and controls, as built (IMPLEMENTATION.md §14):
+  - The bay sits amidships in the keel, just forward of the spawn point (doors about 4.2 m long by 3.1 m wide). The catwalk is railed on both sides where it crosses the bay.
+  - **[Decided]** The racks crowd the catwalk: they stand right behind its railings, so crew squeeze through between the bombs (about 0.7 m clear).
+  - The bomb release panel stands on the catwalk at the bay's forward end. It works the door lever and releases a single bomb, a stick of six, or a salvo of everything left.
+  - Bombs only leave with the doors fully open; closing them stops a stick. Bombs go bottom row first, alternating port and starboard.
+  - The standard bomb is 250 lb (113 kg), so a full load is about 2.7 t. Each bomb's weight leaves the ship the moment it drops.
+  - No AI bomb aimer yet: bots can't be posted to the release panel.
 - **[Proposed]**
-  - A bombsight station in the bomb-bay floor: the bomb aimer guides the ship over the target by calling corrections to the bridge.
+  - ~~A bombsight station in the bomb-bay floor: the bomb aimer guides the ship over the target by calling corrections to the bridge.~~ **[Decided]** The bombsight is only an aiming reticle: looking down through the hull floor, it marks where a bomb dropped now is expected to land. **[Decided]** It's an eye-to-lens view: black but for a round lens with a little fisheye toward the edge and graduated crosshairs, and the landing zone is what you see under the crosshairs. Lining the ship up is left to the crew talking to the bridge. Built as the station "Bombsight" at the aft end of the bay (IMPLEMENTATION.md §14).
+  - **[Proposed]** Ground targets, for now: painted red-and-white target rings (outer ring 30 m in radius). **[Decided]** The test sky has only five islands, all within 4 km of the start, and every one has a target ring. A bomb landing inside a ring strikes it; the ring turns black and the status line counts struck rings. Real mission targets come with the mission data (M6).
   - Bombs are loaded onto the racks from the magazine before or during a sortie.
   - A release can be a single bomb or a stick.
 
@@ -209,7 +248,7 @@ Larger guns and enemy airships with their own crews and gas cells. To be designe
 | Engines | Lose power; can catch fire | Repair kit at the engine; extinguisher for fire |
 | Turrets | Jam or get disabled | Clear the jam / repair at the mount |
 | Control surfaces | Rudder or elevator loses authority | Repair from internal catwalks |
-| Crew | Wounded | Treated at the crew quarters / medical locker |
+| Crew | Wounded | Treated at the crew quarters / medical locker. **[Open]** Deferred: the user isn't sure wounds belong in the game. Crew just have health, die and respawn for now. |
 
 Damage is located: a hit damages the part it struck.
 
@@ -245,7 +284,7 @@ Damage is located: a hit damages the part it struck.
 ## 11. Open questions
 - Number of human players per ship (4 proposed).
 - What follows a ship loss (restart the mission, or campaign consequences).
-- Detailed magazine and bomb bay layout (sketches to come).
+- ~~Detailed magazine and bomb bay layout (sketches to come).~~ Bomb bay decided (7.5). The magazine (ammo stores) is still to come.
 - Upgrade tree contents.
 - Enemy roster beyond fighters.
 - Airship vs. airship design (heavy guns, enemy crews).

@@ -33,3 +33,34 @@ func test_full_keel_jog_takes_about_a_minute_and_a_half() -> void:
 	var ext := ShipDims.keel_extent()
 	var seconds := (ext.y - ext.x) / JOG_SPEED
 	check(seconds > 80.0 and seconds < 110.0, "keel jog time %.0f s (design: ~103 s for the full hull)" % seconds)
+
+
+func test_gas_cells_cover_the_frame() -> void:
+	check(ShipDims.GAS_CELL_COUNT == 20, "about 20 cells")
+	check(ShipDims.gas_cell_index(0.0) >= 0, "a cell amidships")
+	check(ShipDims.gas_cell_index(-ShipDims.LENGTH * 0.5) == -1, "no cell at the nose tip")
+	for i: int in ShipDims.GAS_CELL_COUNT:
+		check(ShipDims.gas_cell_index(ShipDims.gas_cell_z(i)) == i, "cell %d centre maps back" % i)
+	var total := 0.0
+	for v: float in ShipDims.gas_cell_volumes():
+		total += v
+	check_near(total, ShipDims.GAS_VOLUME, 1.0, "volumes sum to the ship's capacity")
+
+
+func test_hole_patch_points_by_height() -> void:
+	var ladders: Array[Vector2] = [Vector2(ShipDims.frame_z(9), 1.0), Vector2(ShipDims.frame_z(10), 1.0)]
+	var z := ShipDims.gas_cell_z(9) - 2.0
+	var r := ShipDims.hull_radius(z)
+	var low: Array = GasDamage.patch_for(Vector3(0.5, ShipDims.AXIS_Y - r * 0.95, z), ladders)
+	check(low[1] == GasDamage.Kind.KEEL, "a low hit is patched from the keel")
+	var flank: Array = GasDamage.patch_for(Vector3(r * 0.95, ShipDims.AXIS_Y + 1.0, z), ladders)
+	check(flank[1] == GasDamage.Kind.FACE, "a flank hit is patched from a ladder")
+	var fp: Vector3 = flank[0]
+	check_near(fp.z, ShipDims.frame_z(9) + ShipDims.CELL_GAP * 0.5, 0.001, "on the face by the nearer ring")
+	check_near(fp.y, ShipDims.AXIS_Y + 1.0, 0.001, "at the hit's height")
+	var high: Array = GasDamage.patch_for(Vector3(-0.5, ShipDims.AXIS_Y + r * 0.95, z), ladders)
+	check(high[1] == GasDamage.Kind.DORSAL, "a high hit is patched from the dorsal catwalk")
+	check((high[0] as Vector3).x < 0.0, "on the side it was hit")
+	var none: Array[Vector2] = []
+	var no_ladder: Array = GasDamage.patch_for(Vector3(r * 0.95, ShipDims.AXIS_Y, z), none)
+	check(no_ladder[1] == GasDamage.Kind.KEEL, "no ladder at either ring: back to the keel")

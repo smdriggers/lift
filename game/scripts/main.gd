@@ -8,9 +8,46 @@ extends Node
 ##   --view=bridge|nav|ladder|keel_aft    start the local player at a debug viewpoint
 ##   --pitch=DEG                          initial look pitch
 ##   --camera=outside                     fixed camera outside the hull
+##   --camera=car                         fixed camera off the control car's port bow, a little below it
+##   --camera=bay                         fixed camera under the bomb bay, looking up at its doors
 ##   --autotest-shot=PATH [--shot-delay=S]  save a screenshot, then quit
 ##   --autotest-net=S [--autowalk]        client check: players replicated and ship moving
 ##   --autotest-host=S                    host check: a remote player joined and moved
+##   --station=NAME [--autogun]           take a station on spawn (Helm, Elevator,
+##                                        Telegraph_Port, Telegraph_Starboard, ChinTurret)
+##   --no-enemies                         no fighter waves
+##   --autotest-gunnery=S                 check that the turret shot down at least one fighter
+##   --autotest-buoyancy                  drop ballast and vent gas from the bridge stations
+##   --autotest-damage                    hole the gas cells, then patch them from the keel
+##                                        (as a client: patch the holes the host made)
+##   --debug-holes                        host: hole the gas cells after 1 s
+##   --debug-engine-fire                  host: set engine 1 on fire after 1 s
+##   --start-altitude=M --fog-countdown=S override the start altitude and fog clock
+##   --autotest-fog                       sink into the fog floor; check countdown and loss
+##   --autotest-crew                      shoot the chin-turret gunner; check death and keel respawn
+##   --no-crew                            no AI crew aboard (every station starts free)
+##   --autotest-engine                    shoot gondola 2, set its engine alight, put it out and repair it
+##   --autotest-trim                      drop the forward ballast bags; check the ship trims nose up
+##   --autotest-controls                  shoot away the rudder, check the helm stops working, repair it in the keel
+##   --autotest-holes                     hole a cell's flank and top; patch from a ring ladder and the dorsal catwalk
+##   --autotest-jam                       jam the chin gun on its first shot, check it won't fire, clear it
+##   --autotest-turret                    shoot out the top turret, check it won't fire, repair it at the mount
+##   --autotest-walk                      crew bots walk, hop and climb from the keel to five stations and crew them
+##   --autotest-comms                     order crew from the comms panel: a move to a free post, then a swap
+##   --autotest-dc                        the riggers patch keel, ladder and dorsal holes, put out a fire, mend engine and rudder
+##   --autotest-botdeath                  shoot the chin-turret bot: it dies for good, frees its post, is listed lost
+##   --autotest-helm                      from a keel speaking tube: send riggers to the helm and elevator, order a turn and a climb
+##   --autotest-nav                       crew nav graph: every station reachable, floor under every walked edge
+##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
+##   --autotest-bombsight                 from the bombsight: open the doors, drop a bomb, check it lands on the reticle
+##   --autotest-target                    line up on a target ring from the bombsight, drop a bomb, check the ring is struck
+##   --autotest-aimer                     the default crew's bomb aimer opens the doors over ring 0 and strikes it
+##   --autotest-pivot                     port telegraph ASTERN, starboard FLANK: the ship should swing to port quickly
+##   --autotest-debug                     F1 clears the fighters and stops waves, F2 orbit camera on and back, F3 hides the HUD
+##   --debug-orbit                        start in the F2 outside orbit view
+##   --debug-over-island                  host: move the ship 400 m above the nearest target ring's island
+##   --debug-bay-doors                    host: open the bomb-bay doors after 0.5 s
+##   --autotest-bombs                     at the bomb release: no drop with doors shut, open them, a single and a stick, impacts, lighter ship
 ##   --quit-after=S
 
 const INPUT_KEYS := {
@@ -20,13 +57,16 @@ const INPUT_KEYS := {
 	"move_right": KEY_D,
 	"jump": KEY_SPACE,
 	"sprint": KEY_SHIFT,
+	"interact": KEY_E,
+	"reload": KEY_R,
+	"station_center": KEY_C,
+	"toggle_lead_assist": KEY_L,
 	"ship_autopilot": KEY_P,
-	"ship_throttle_up": KEY_UP,
-	"ship_throttle_down": KEY_DOWN,
-	"ship_rudder_left": KEY_LEFT,
-	"ship_rudder_right": KEY_RIGHT,
-	"ship_elevator_up": KEY_PAGEUP,
-	"ship_elevator_down": KEY_PAGEDOWN,
+}
+
+const INPUT_MOUSE := {
+	"fire": MOUSE_BUTTON_LEFT,
+	"aim": MOUSE_BUTTON_RIGHT,
 }
 
 var game: Game
@@ -58,6 +98,12 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	game.debug_view = str(_args.get("view", ""))
 	game.debug_pitch_deg = _arg_float("pitch", 0.0)
 	game.debug_autowalk = _args.has("autowalk")
+	game.debug_station = str(_args.get("station", ""))
+	game.debug_no_crew = _args.has("no-crew")
+	game.debug_start_altitude = _arg_float("start-altitude", NAN)
+	game.debug_fog_countdown = _arg_float("fog-countdown", -1.0)
+	game.debug_autogun = _args.has("autogun")
+	game.combat_enabled = not _args.has("no-enemies")
 	add_child(game)
 
 	var err: Error = OK
@@ -82,12 +128,79 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 
 	if str(_args.get("camera", "")) == "outside":
 		game.use_outside_camera()
+	elif str(_args.get("camera", "")) == "car":
+		var c := Vector3(0.0, game.ship.car_floor_y + 1.0, game.ship.car_z)
+		game.use_outside_camera(c + Vector3(-8.0, -3.0, -9.0), c)
+	elif str(_args.get("camera", "")) == "bay":
+		game.use_outside_camera(Vector3(-9.0, -9.0, BombBay.BAY_Z + 7.0), Vector3(0.0, 0.0, BombBay.BAY_Z))
 	if _args.has("autotest-shot"):
 		_autotest_shot(str(_args["autotest-shot"]), _arg_float("shot-delay", 3.0))
 	if _args.has("autotest-net"):
 		_autotest_client(_arg_float("autotest-net", 6.0))
 	if _args.has("autotest-host"):
 		_autotest_host(_arg_float("autotest-host", 10.0))
+	if _args.has("autotest-bridge"):
+		_autotest_bridge()
+	if _args.has("autotest-buoyancy"):
+		_autotest_buoyancy()
+	if _args.has("autotest-walk"):
+		_autotest_walk()
+	if _args.has("autotest-comms"):
+		_autotest_comms()
+	if _args.has("autotest-dc"):
+		_autotest_dc()
+	if _args.has("autotest-botdeath"):
+		_autotest_botdeath()
+	if _args.has("autotest-helm"):
+		_autotest_helm()
+	if _args.has("autotest-nav"):
+		_autotest_nav()
+	if _args.has("autotest-gondola"):
+		_autotest_gondola()
+	if _args.has("autotest-turret"):
+		_autotest_turret()
+	if _args.has("autotest-trim"):
+		_autotest_trim()
+	if _args.has("autotest-bombs"):
+		_autotest_bombs()
+	if _args.has("autotest-bombsight"):
+		_autotest_bombsight()
+	if _args.has("autotest-target"):
+		_autotest_target()
+	if _args.has("autotest-aimer"):
+		_autotest_aimer()
+	if _args.has("autotest-debug"):
+		_autotest_debug()
+	if _args.has("autotest-pivot"):
+		_autotest_pivot()
+	if _args.has("autotest-controls"):
+		_autotest_controls()
+	if _args.has("autotest-holes"):
+		_autotest_holes()
+	if _args.has("autotest-jam"):
+		_autotest_jam()
+	if _args.has("autotest-engine"):
+		_autotest_engine()
+	if _args.has("autotest-crew"):
+		_autotest_crew()
+	if _args.has("autotest-fog"):
+		_autotest_fog()
+	if _args.has("debug-engine-fire") and multiplayer.is_server():
+		get_tree().create_timer(1.0).timeout.connect(func() -> void: game.engine_damage.sim.ignite(0))
+	if _args.has("debug-orbit"):
+		get_tree().create_timer(0.5).timeout.connect(func() -> void: game.debug_tools.toggle_orbit())
+	if _args.has("debug-over-island") and multiplayer.is_server():
+		var sc := game.ship_controller
+		var best: Vector4 = game.world.targets[0] if not game.world.targets.is_empty() else game.world.island_tops[0]
+		sc.motion.position = Vector3(best.x, best.y + 400.0, best.z)
+	if _args.has("debug-bay-doors") and multiplayer.is_server():
+		get_tree().create_timer(0.5).timeout.connect(func() -> void: (game.ship.stations["BombRelease"] as BombReleaseStation).set_doors(true))
+	if _args.has("debug-holes"):
+		_debug_holes_soon()
+	if _args.has("autotest-damage"):
+		_autotest_damage()
+	if _args.has("autotest-gunnery"):
+		_autotest_gunnery(_arg_float("autotest-gunnery", 60.0))
 	if _args.has("report-after"):
 		_report_after(_arg_float("report-after", 5.0))
 
@@ -132,9 +245,16 @@ func _autotest_client(seconds: float) -> void:
 	var count := game.players.get_child_count()
 	var moved := game.ship_controller.display_pose.origin.distance_to(start_pos)
 	var host_player := game.players.get_node_or_null("1")
-	var ok := count >= 2 and moved > 5.0 and host_player != null and multiplayer.get_unique_id() != 1
-	print("NET_TEST %s players=%d ship_moved=%.1fm host_player=%s peer_id=%d" % [
-		"PASS" if ok else "FAIL", count, moved, host_player != null, multiplayer.get_unique_id()])
+	# The host's AI crew replicate, at their posts (a bot's pose matches its station's stand point).
+	var bots := game.bots()
+	var posted := 0
+	for b: CrewBot in bots:
+		for st: Station in game.ship.stations.values():
+			if st.occupant == b.occupant_id() and b.position.distance_to(st.stand_transform().origin) < 0.3:
+				posted += 1
+	var ok := count >= 2 and moved > 5.0 and host_player != null and multiplayer.get_unique_id() != 1 and bots.size() >= 1 and posted >= 1
+	print("NET_TEST %s players=%d ship_moved=%.1fm host_player=%s peer_id=%d bots=%d at_posts=%d" % [
+		"PASS" if ok else "FAIL", count, moved, host_player != null, multiplayer.get_unique_id(), bots.size(), posted])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -155,13 +275,886 @@ func _autotest_host(seconds: float) -> void:
 	get_tree().quit(0 if ok else 1)
 
 
+func _autotest_gunnery(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+	var ok := game.net_kills >= 1
+	print("GUNNERY_TEST %s kills=%d waves=%d hull_hits=%d rounds_in_flight=%d" % [
+		"PASS" if ok else "FAIL", game.net_kills, game.waves.net_wave, game.net_ship_hits, game.projectiles.count()])
+	var guns := PackedStringArray()
+	for st: Station in game.ship.stations.values():
+		if st is TurretStation:
+			guns.append("%s %d%%" % [st.name, int((st as TurretStation).health)])
+	var kinds := [0, 0, 0]
+	for k: int in game.gas_damage.net_kind:
+		kinds[k] += 1
+	print("  controls %s" % game.control_surfaces.status_text())
+	print("  %s\n  engines %s\n  guns %s\n  holes by patch point: keel %d  ladders %d  dorsal %d" % [
+		game.ship_controller.buoyancy_text(), game.engine_damage.status_text(), "  ".join(guns), kinds[0], kinds[1], kinds[2]])
+	get_tree().quit(0 if ok else 1)
+
+
+## Host/solo: crews the helm and both telegraphs in turn, rings FLANK, puts the wheel hard to
+## starboard, and checks the ship answers (engines acknowledge, speed rises, heading turns).
+func _autotest_bridge() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var st := game.ship.stations
+	var sc := game.ship_controller
+	for t_name: String in ["Telegraph_Port", "Telegraph_Starboard"]:
+		var t := st[t_name] as TelegraphStation
+		t.request_enter()
+		await get_tree().physics_frame
+		t.submit(5)
+	var helm := st["Helm"] as WheelStation
+	helm.request_enter()
+	await get_tree().physics_frame
+	helm.submit(1.0)
+	var heading0 := sc.heading_deg()
+	var speed0 := sc.speed()
+	await get_tree().create_timer(25.0).timeout
+	var turned := fposmod(sc.heading_deg() - heading0, 360.0)
+	var ok := (not sc.net_autopilot) and sc.acknowledged_order(-1) == 5 and sc.acknowledged_order(1) == 5 \
+		and sc.speed() > speed0 + 2.0 and turned > 5.0 and turned < 180.0 and helm.occupant == multiplayer.get_unique_id()
+	print("BRIDGE_TEST %s autopilot=%s acks=%s speed %.1f->%.1f m/s turned_to_starboard=%.1f deg helm_occupant=%d" % [
+		"PASS" if ok else "FAIL", sc.net_autopilot, sc.net_engine_acks, speed0, sc.speed(), turned, helm.occupant])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_buoyancy() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var st := game.ship.stations
+	var sc := game.ship_controller
+	var lift0 := sc.net_lift_kg
+	var ballast := st["Ballast"] as BallastStation
+	ballast.request_enter()
+	await get_tree().physics_frame
+	ballast.submit(0)
+	ballast.submit(1)
+	await get_tree().create_timer(30.0).timeout
+	var lift_dropped := sc.net_lift_kg
+	var climb := sc.motion.vertical_speed
+	var valves := st["GasValves"] as GasValveStation
+	valves.request_enter()
+	await get_tree().physics_frame
+	valves.submit(1.0)
+	await get_tree().create_timer(15.0).timeout
+	valves.submit(0.0)
+	await get_tree().create_timer(1.0).timeout
+	var lift_vented := sc.net_lift_kg
+	var expected_vent := 15.0 * sc.buoyancy.data.vent_rate * sc.buoyancy.data.lift_per_std_m3
+	var ok := absf(lift0) < 5.0 and absf(lift_dropped - lift0 - 2.0 * sc.buoyancy.data.ballast_bag_mass) < 20.0 		and climb > 0.5 and absf(lift_dropped - lift_vented - expected_vent) < expected_vent * 0.15 		and valves.occupant == multiplayer.get_unique_id() and ballast.occupant == 0
+	print("BUOYANCY_TEST %s lift %+.0f -> ballast %+.0f (climb %.2f m/s) -> vented %+.0f (expected -%.0f) ballast=%s" % [
+		"PASS" if ok else "FAIL", lift0, lift_dropped, climb, lift_vented, expected_vent, sc.net_ballast])
+	get_tree().quit(0 if ok else 1)
+
+
+## Walk from the keel down the catwalk into gondola 1, take its engine controls, have the
+## bridge ring FLANK on the port telegraph, and check: the stand-in crewed port gondola (3) answers by itself, ours
+## doesn't until we move the reply handle, then its throttle follows.
+func _autotest_turret() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var gun := game.ship.stations["TopTurret"] as TurretStation
+	var p := game.local_player()
+	# Enemy rounds straight down onto the mount until it's disabled.
+	var pose := sc.display_pose
+	var hits := ceili(gun.gun.max_health / gun.gun.damage_per_hit) + 2
+	for k: int in hits:
+		var from := ShipFrame.ship_to_world_point(pose, gun.mount_centre() + Vector3(0.0, 30.0, 0.0))
+		var vel := pose.basis * Vector3.DOWN * 500.0 + sc.net_velocity
+		game.projectiles.fire(from, vel, ProjectileManager.TEAM_ENEMY, false, 1.0, 0.0, 1.0)
+		await get_tree().physics_frame
+		pose = sc.display_pose
+	await get_tree().create_timer(0.5).timeout
+	var disabled := gun.is_disabled()
+	# A gunner can't fire it.
+	gun.request_enter()
+	await get_tree().create_timer(0.5).timeout
+	var ammo0 := gun.local_ammo()
+	gun.debug_trigger = true
+	await get_tree().create_timer(0.5).timeout
+	gun.debug_trigger = false
+	var wont_fire := gun.local_ammo() == ammo0
+	gun.request_leave()
+	await get_tree().create_timer(0.5).timeout
+	# Repair it from where a gunner stands, looking at the gun.
+	var feet := gun.global_transform * gun.stand_offset + Vector3(0.0, 0.02, 0.0)
+	p.position = feet
+	p.velocity = Vector3.ZERO
+	var d := gun.global_transform * gun.interact_offset - (feet + Vector3(0.0, p.head.position.y, 0.0))
+	p.rotation.y = atan2(-d.x, -d.z)
+	p.head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var focused := p.focus_hold == gun
+	p.debug_hold_interact = true
+	var steps := ceili(gun.gun.max_health / gun.gun.repair_amount) + 1
+	await get_tree().create_timer(steps * (gun.gun.repair_time + 0.1)).timeout
+	p.debug_hold_interact = false
+	await get_tree().create_timer(0.3).timeout
+	var repaired := not gun.is_disabled() and gun.health >= gun.gun.max_health - 0.01
+	var ok := disabled and wont_fire and focused and repaired
+	print("TURRET_TEST %s disabled after %d rounds=%s won't fire=%s repair focused=%s repaired=%s (health %.0f)" % [
+		"PASS" if ok else "FAIL", hits, disabled, wont_fire, focused, repaired, gun.health])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_bombs() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var st := game.ship.stations["BombRelease"] as BombReleaseStation
+	var bay := game.ship.bomb_bay
+	var bomb := st.sim.data.bomb_mass
+	st.request_enter()
+	await get_tree().create_timer(0.3).timeout
+	var entered := st.occupant == multiplayer.get_unique_id()
+	# Ordnance on the host's books (total mass also falls as fuel burns).
+	var mass0 := sc.buoyancy.ordnance_mass
+	st.submit(1)
+	await get_tree().create_timer(0.5).timeout
+	var held := st.loaded_count() == 24 and bay.falling_count() == 0
+	st.submit(-1)
+	await get_tree().create_timer(st.sim.data.door_time + 0.3).timeout
+	var opened := st.door_position() >= 0.999
+	st.submit(1)
+	await get_tree().create_timer(0.3).timeout
+	var single := st.loaded_count() == 23 and bay.falling_count() == 1
+	var mass1 := sc.buoyancy.ordnance_mass
+	st.submit(st.sim.data.stick_size)
+	await get_tree().create_timer(st.sim.data.stick_interval * st.sim.data.stick_size + 0.5).timeout
+	var stick := st.loaded_count() == 23 - st.sim.data.stick_size
+	var mass2 := sc.buoyancy.ordnance_mass
+	var dropped := 1 + st.sim.data.stick_size
+	var t := 0.0
+	while bay.impacts < dropped and t < 40.0:
+		await get_tree().create_timer(0.5).timeout
+		t += 0.5
+	st.submit(-1)
+	await get_tree().create_timer(st.sim.data.door_time + 0.3).timeout
+	var shut := st.door_position() <= 0.001
+	var lighter := absf(mass0 - mass1 - bomb) < 1.0 and absf(mass0 - mass2 - bomb * dropped) < 1.0
+	var ok := entered and held and opened and single and stick and lighter and bay.impacts == dropped and bay.falling_count() == 0 and shut
+	print("BOMBS_TEST %s entered=%s held shut=%s opened=%s single=%s stick=%s bombs aboard %.0f -> %.0f -> %.0f kg (lighter=%s) impacts %d/%d after %.1f s, doors shut again=%s" % [
+		"PASS" if ok else "FAIL", entered, held, opened, single, stick, mass0, mass1, mass2, lighter, bay.impacts, dropped, t, shut])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_bombsight() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sight := game.ship.stations["Bombsight"] as BombsightStation
+	var panel := game.ship.stations["BombRelease"] as BombReleaseStation
+	var bay := game.ship.bomb_bay
+	sight.request_enter()
+	await get_tree().create_timer(0.3).timeout
+	var entered := sight.occupant == multiplayer.get_unique_id() and sight.get_view_camera().current
+	sight.submit(-1)
+	await get_tree().create_timer(panel.sim.data.door_time + 0.3).timeout
+	var opened := panel.door_position() >= 0.999
+	await get_tree().physics_frame
+	var t := PackedFloat32Array([0.0])
+	var predicted := sight.predicted_landing(t)
+	sight.submit(1)
+	var waited := 0.0
+	while bay.impacts < 1 and waited < 40.0:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+	var miss := Vector2(bay.last_impact.x - predicted.x, bay.last_impact.z - predicted.z).length() if bay.impacts > 0 else INF
+	var ok := entered and opened and predicted.x != INF and miss < 5.0
+	print("BOMBSIGHT_TEST %s entered=%s doors=%s predicted fall %.1f s, landed %.1f s later, %.2f m from the reticle" % [
+		"PASS" if ok else "FAIL", entered, opened, t[0], waited, miss])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_target() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var sight := game.ship.stations["Bombsight"] as BombsightStation
+	var panel := game.ship.stations["BombRelease"] as BombReleaseStation
+	var bay := game.ship.bomb_bay
+	var targets := game.world.targets.size()
+	var target := game.world.targets[0]
+	sight.request_enter()
+	sight.submit(-1)
+	await get_tree().create_timer(panel.sim.data.door_time + 0.3).timeout
+	# Park the ship 400 m over the target, then shift it until the crosshairs sit on the rings.
+	sc.motion.position = Vector3(target.x, target.y + 400.0, target.z)
+	for k: int in 3:
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var p := sight.predicted_landing()
+		if p.x != INF:
+			sc.motion.position += Vector3(target.x - p.x, 0.0, target.z - p.z)
+	await get_tree().physics_frame
+	var on := sight.predicted_landing()
+	var aim_off := Vector2(on.x - target.x, on.z - target.z).length() if on.x != INF else INF
+	sight.submit(1)
+	var waited := 0.0
+	while bay.impacts < 1 and waited < 40.0:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+	await get_tree().create_timer(0.2).timeout
+	var struck := game.targets_struck() == 1 and game.net_targets_struck[0] == 1
+	var ok := targets == TestWorld.ISLAND_COUNT and targets == game.world.island_tops.size() and aim_off < 5.0 and struck
+	print("TARGET_TEST %s rings=%d crosshairs %.1f m off ring 0, bomb landed %.1f m from its centre, struck=%s (%d/%d)" % [
+		"PASS" if ok else "FAIL", targets, aim_off, Vector2(bay.last_impact.x - target.x, bay.last_impact.z - target.z).length(), struck,
+		game.targets_struck(), targets])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_aimer() -> void:
+	var sight := game.ship.stations["Bombsight"] as BombsightStation
+	var panel := game.ship.stations["BombRelease"] as BombReleaseStation
+	var sc := game.ship_controller
+	var waited := 0.0
+	while sight.occupant >= 0 and waited < 20.0:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+	var manned := sight.occupant < 0
+	var crew := game.bots().size()
+	# Park the ship 400 m over ring 0 with the crosshairs on it; the aimer does the rest.
+	var target := game.world.targets[0]
+	sc.motion.position = Vector3(target.x, target.y + 400.0, target.z)
+	for k: int in 3:
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var p := sight.predicted_landing()
+		if p.x != INF:
+			sc.motion.position += Vector3(target.x - p.x, 0.0, target.z - p.z)
+	var t := 0.0
+	var opened := false
+	while game.targets_struck() < 1 and t < 40.0:
+		await get_tree().create_timer(0.25).timeout
+		t += 0.25
+		opened = opened or panel.door_position() >= 0.999
+	var dropped := panel.sim.data.capacity() - panel.loaded_count()
+	var ok := manned and crew == 12 and opened and game.targets_struck() == 1 and dropped >= 1 and dropped <= 2
+	print("AIMER_TEST %s crew=%d aimer at the sight=%s doors opened=%s struck=%d after %.1f s, bombs used=%d" % [
+		"PASS" if ok else "FAIL", crew, manned, opened, game.targets_struck(), t, dropped])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_pivot() -> void:
+	var sc := game.ship_controller
+	sc.autopilot = false
+	await get_tree().create_timer(3.0).timeout
+	var port := sc.telegraphs.get(-1) as TelegraphStation
+	var stbd := sc.telegraphs.get(1) as TelegraphStation
+	port.order = 0  # ASTERN
+	stbd.order = 5  # FLANK
+	var h0 := sc.heading_deg()
+	await get_tree().create_timer(20.0).timeout
+	var h1 := sc.heading_deg()
+	# Heading counts clockwise, so a swing to port makes it fall.
+	var swung := wrapf(h0 - h1, -180.0, 180.0)
+	var rate := rad_to_deg(sc.motion.differential_yaw_rate)
+	var ok := swung > 30.0 and rate > 2.0 and sc.motion.differential > 0.8
+	print("PIVOT_TEST %s heading %.0f -> %.0f: swung %.0f deg to port in 20 s, now %.1f deg/s, split %.2f, speed %.1f m/s" % [
+		"PASS" if ok else "FAIL", h0, h1, swung, rate, sc.motion.differential, sc.motion.speed])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_debug() -> void:
+	var dt := game.debug_tools
+	# Wait for the first wave.
+	var t := 0.0
+	while game.alive_fighters().is_empty() and t < 30.0:
+		await get_tree().create_timer(0.5).timeout
+		t += 0.5
+	var had := game.alive_fighters().size()
+	_press(KEY_F1)
+	await get_tree().create_timer(1.0).timeout
+	var cleared := game.alive_fighters().is_empty() and not game.waves.enabled
+	await get_tree().create_timer(6.0).timeout
+	var stayed_clear := game.alive_fighters().is_empty()
+	_press(KEY_F2)
+	await get_tree().process_frame
+	var orbit_on := dt.orbiting() and get_viewport().get_camera_3d().name == "DebugOrbitCamera"
+	_press(KEY_F2)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var back := not dt.orbiting() and get_viewport().get_camera_3d() == game.local_player().camera
+	_press(KEY_F3)
+	await get_tree().process_frame
+	var hud_hidden := not game.hud.visible
+	_press(KEY_F1)
+	await get_tree().create_timer(0.5).timeout
+	var ok := had > 0 and cleared and stayed_clear and orbit_on and back and hud_hidden and game.waves.enabled
+	print("DEBUG_TEST %s fighters %d -> cleared=%s stayed clear=%s  orbit on=%s back=%s  hud hidden=%s  F1 again on=%s" % [
+		"PASS" if ok else "FAIL", had, cleared, stayed_clear, orbit_on, back, hud_hidden, game.waves.enabled])
+	get_tree().quit(0 if ok else 1)
+
+
+func _press(key: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = key
+	ev.pressed = true
+	Input.parse_input_event(ev)
+
+
+func _autotest_trim() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var level := sc.net_trim_deg
+	for bag: int in sc.buoyancy_data.ballast_bag_count:
+		if sc.buoyancy_data.ballast_bag_z[bag] < 0.0:
+			sc.release_ballast(bag)
+	await get_tree().create_timer(30.0).timeout
+	var trim := sc.net_trim_deg
+	var pitch := rad_to_deg(sc.motion.pitch - sc.motion.elevator * deg_to_rad(sc.motion.data.max_pitch_deg))
+	var ok := absf(level) < 0.05 and trim > 1.0 and absf(pitch - trim) < 0.5
+	print("TRIM_TEST %s level at start %.2f°, forward ballast dropped: trim %.2f° nose up, ship pitch from trim %.2f°" % [
+		"PASS" if ok else "FAIL", level, trim, pitch])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_controls() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var cs := game.control_surfaces
+	var p := game.local_player()
+	# The autopilot holds 0.6 rudder.
+	var rudder0 := sc.motion.rudder
+	# Rounds straight down through the top fin until the rudder is shot away.
+	var top := Vector3(0.0, ShipDims.AXIS_Y + ControlSurfaces.fin_offset(), (ControlSurfaces.FIN_Z0 + ControlSurfaces.FIN_Z1) * 0.5)
+	var rounds := ceili(cs.data.max_health / cs.data.damage_per_hit) + 2
+	for k: int in rounds:
+		var pose := sc.display_pose
+		var from := ShipFrame.ship_to_world_point(pose, top + Vector3(0.0, 20.0, float(k % 5) - 2.0))
+		game.projectiles.fire(from, pose.basis * Vector3.DOWN * 500.0 + sc.net_velocity, ProjectileManager.TEAM_ENEMY, false, 1.0, 0.0, 1.0)
+		await get_tree().physics_frame
+	await get_tree().create_timer(0.5).timeout
+	var shot_away := cs.health_fraction(ControlSurfaceSim.RUDDER) <= 0.0 and cs.health_fraction(ControlSurfaceSim.ELEVATOR) == 1.0
+	var rudder_dead := sc.motion.rudder
+	# Repair at the rudder cable quadrant, from the keel walkway.
+	var point := ControlSurfaces.repair_point(ControlSurfaceSim.RUDDER)
+	p.position = Vector3(0.1, ShipDims.keel_floor_y(point.z) + 0.05, point.z)
+	p.velocity = Vector3.ZERO
+	for k: int in 3:
+		var d := point - (p.position + Vector3(0.0, p.head.position.y, 0.0))
+		p.rotation.y = atan2(-d.x, -d.z)
+		p.head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+		await get_tree().physics_frame
+	var focused := p.focus_hold == cs and p.focus_hold_id == ControlSurfaceSim.RUDDER
+	p.debug_hold_interact = true
+	var steps := ceili(cs.data.max_health / cs.data.repair_amount) + 1
+	await get_tree().create_timer(steps * (cs.data.repair_time + 0.1)).timeout
+	p.debug_hold_interact = false
+	await get_tree().create_timer(0.2).timeout
+	var repaired := cs.health_fraction(ControlSurfaceSim.RUDDER) > 0.999 and absf(sc.motion.rudder - rudder0) < 0.001
+	var ok := rudder0 > 0.1 and shot_away and absf(rudder_dead) < 0.001 and focused and repaired
+	print("CONTROLS_TEST %s rudder %.2f -> shot away=%s (%.2f) repair focused=%s repaired=%s (%.2f)" % [
+		"PASS" if ok else "FAIL", rudder0, shot_away, rudder_dead, focused, repaired, sc.motion.rudder])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_holes() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var gd := game.gas_damage
+	var sc := game.ship_controller
+	var p := game.local_player()
+	var z := ShipDims.gas_cell_z(9) - 2.0
+	var r := ShipDims.hull_radius(z)
+	# One hit on the starboard flank, one on top.
+	for hit: Vector3 in [Vector3(r * 0.95, ShipDims.AXIS_Y + 3.0, z), Vector3(-0.5, ShipDims.AXIS_Y + r * 0.97, z)]:
+		game.register_ship_hit(ShipFrame.ship_to_world_point(sc.display_pose, hit))
+	await get_tree().physics_frame
+	var kinds_ok := gd.net_kind.size() == 2 and gd.kind_of(0) == GasDamage.Kind.FACE and gd.kind_of(1) == GasDamage.Kind.DORSAL
+	var results := PackedStringArray()
+	for id: int in gd.net_points.size():
+		var point := gd.net_points[id]
+		var feet: Vector3
+		if gd.kind_of(id) == GasDamage.Kind.FACE:
+			# On the ring ladder, eyes level with the hole.
+			var ring := ShipDims.frame_z(9)
+			for rl: Vector2 in game.ship.ring_ladders:
+				if absf(rl.x - ring) < 0.01:
+					feet = Vector3(rl.y * ShipGreybox.SHAFT_X, point.y - p.head.position.y, ring)
+		else:
+			# On the dorsal catwalk beside the hole.
+			feet = Vector3(signf(point.x) * 0.5, ShipDims.dorsal_floor_y(point.z) + 0.05, point.z + 0.6)
+		p.position = feet
+		p.velocity = Vector3.ZERO
+		for k: int in 3:
+			var d := point - (p.position + Vector3(0.0, p.head.position.y, 0.0))
+			p.rotation.y = atan2(-d.x, -d.z)
+			p.head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+			await get_tree().physics_frame
+		var focused := p.focus_hold == gd and p.focus_hold_id == id
+		p.debug_hold_interact = true
+		await get_tree().create_timer(sc.buoyancy_data.patch_time + 0.8).timeout
+		p.debug_hold_interact = false
+		results.append("%s focused=%s patched=%s" % [["keel", "ladder", "dorsal"][gd.kind_of(id)], focused, gd.net_open[id] == 0])
+	var ok := kinds_ok and gd.open_count() == 0 and sc.net_open_holes == 0
+	print("HOLES_TEST %s kinds ok=%s  %s" % ["PASS" if ok else "FAIL", kinds_ok, "  ".join(results)])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_jam() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var gun := game.ship.stations["ChinTurret"] as TurretStation
+	gun.request_enter()
+	await get_tree().create_timer(0.5).timeout
+	var entered := gun.occupant == game.local_player().peer_id
+	gun.gun.jam_chance_cold = 1.0
+	gun.gun.jam_chance_hot = 1.0
+	var ammo0 := gun.local_ammo()
+	gun.debug_trigger = true
+	await get_tree().create_timer(1.0).timeout
+	var one_shot := ammo0 - gun.local_ammo() == 1
+	var jammed_local := gun.local_jammed()
+	var jammed_host := gun.jammed
+	gun.gun.jam_chance_cold = 0.0
+	gun.gun.jam_chance_hot = 0.0
+	gun.debug_hold_reload = true
+	await get_tree().create_timer(gun.gun.jam_clear_time + 0.3).timeout
+	gun.debug_hold_reload = false
+	await get_tree().create_timer(0.7).timeout
+	var cleared := not gun.local_jammed() and not gun.jammed
+	var fired_again := ammo0 - gun.local_ammo() > 3
+	gun.debug_trigger = false
+	var ok := entered and one_shot and jammed_local and jammed_host and cleared and fired_again
+	print("JAM_TEST %s entered=%s jammed after one shot=%s (host sees it=%s) cleared=%s firing again=%s ammo %d->%d" % [
+		"PASS" if ok else "FAIL", entered, one_shot and jammed_local, jammed_host, cleared, fired_again, ammo0, gun.local_ammo()])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_engine() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var ed := game.engine_damage
+	var i := 1
+	ed.sim.data.fire_chance_per_hit = 0.0
+	# Enemy rounds fired straight up at gondola i from below.
+	var c := game.ship.gondola_centre(i)
+	var pose := sc.display_pose
+	for k: int in 12:
+		var from := ShipFrame.ship_to_world_point(pose, c + Vector3(0.0, -25.0, float(k % 3) - 1.0))
+		var vel := pose.basis * Vector3.UP * 500.0 + sc.net_velocity
+		game.projectiles.fire(from, vel, ProjectileManager.TEAM_ENEMY, false, 1.0, 0.0, 1.0)
+		await get_tree().physics_frame
+	await get_tree().create_timer(0.5).timeout
+	var after_hits := ed.health_fraction(i)
+	var power_hit := sc.engines.power[i]
+	var others_ok := ed.health_fraction(0) == 1.0 and ed.health_fraction(2) == 1.0
+	# Set it alight and let it burn a while.
+	ed.sim.ignite(i)
+	await get_tree().create_timer(3.0).timeout
+	var burned := ed.is_burning(i) and ed.health_fraction(i) < after_hits - 0.05
+	# Put it out and repair it from the inboard side of the engine block.
+	var p := game.local_player()
+	var side: float = (ShipGreybox.ENGINE_GONDOLAS[i] as Vector2).x
+	var block := ed.engine_block_centre(i)
+	var feet := Vector3(block.x - side * 0.95, c.y - ShipGreybox.GONDOLA_HALF.y + 0.02, block.z)
+	p.position = feet
+	p.velocity = Vector3.ZERO
+	p.rotation.y = -side * PI * 0.5
+	var eye := feet + Vector3(0.0, p.head.position.y, 0.0)
+	p.head.rotation.x = atan2(block.y - eye.y, absf(block.x - eye.x))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var focused := p.focus_hold == ed and p.focus_hold_id == i
+	p.debug_hold_interact = true
+	await get_tree().create_timer(ed.data.extinguish_time + 0.5).timeout
+	var out := not ed.is_burning(i)
+	var steps := ceili(ed.data.max_health / ed.data.repair_amount) + 1
+	await get_tree().create_timer(steps * (ed.data.repair_time + 0.1)).timeout
+	p.debug_hold_interact = false
+	await get_tree().create_timer(0.2).timeout
+	var repaired := ed.health_fraction(i) > 0.999 and sc.engines.power[i] > 0.999
+	var ok := after_hits < 1.0 and power_hit < 1.0 and others_ok and burned and focused and out and repaired
+	print("ENGINE_TEST %s health after hits %.2f (power %.2f) others untouched=%s burned=%s focused=%s fire out=%s repaired=%s (%.2f)" % [
+		"PASS" if ok else "FAIL", after_hits, power_hit, others_ok, burned, focused, out, repaired, ed.health_fraction(i)])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_nav() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var nav := game.nav
+	var g := nav.g
+	var start := g.nearest(game.ship.spawn_point(0))
+	var unreachable := PackedStringArray()
+	var longest := 0.0
+	for st_name: String in nav.station_points:
+		var path := g.path(start, nav.station_points[st_name])
+		if path.is_empty():
+			unreachable.append(st_name)
+		else:
+			longest = maxf(longest, g.path_length(path))
+	# Floor check: rays down at points along every walked edge must hit within 0.35 m.
+	var space := game.ship.get_world_3d().direct_space_state
+	var xf := game.ship.global_transform
+	var edges := 0
+	var floating := PackedStringArray()
+	var blocked := PackedStringArray()
+	for id: int in range(g.point_count()):
+		for n: int in g.neighbours(id):
+			if n < id or g.edge_kind(id, n) != ShipNavGraph.Edge.WALK:
+				continue
+			edges += 1
+			var a := g.position(id)
+			var b := g.position(n)
+			var wq := PhysicsRayQueryParameters3D.create(xf * (a + Vector3(0.0, 1.1, 0.0)), xf * (b + Vector3(0.0, 1.1, 0.0)))
+			wq.collision_mask = 1
+			var wall := space.intersect_ray(wq)
+			if not wall.is_empty():
+				blocked.append("%d-%d %s->%s at %s" % [id, n, a, b, xf.affine_inverse() * (wall["position"] as Vector3)])
+			for t: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+				# A ladder's end sits over its hole in the floor; only test where the edge leaves it.
+				var p := a.lerp(b, t)
+				if (_has_climb(g, id) and p.distance_to(a) < 0.55) or (_has_climb(g, n) and p.distance_to(b) < 0.55):
+					continue
+				var q := PhysicsRayQueryParameters3D.create(xf * (p + Vector3(0.0, 0.5, 0.0)), xf * (p - Vector3(0.0, 0.35, 0.0)))
+				q.collision_mask = 1
+				if space.intersect_ray(q).is_empty():
+					floating.append("%d-%d@%.2f %s" % [id, n, t, p])
+					break
+	var ok := unreachable.is_empty() and floating.is_empty() and blocked.is_empty() and nav.station_points.size() >= 15
+	print("NAV_TEST %s points=%d walk_edges=%d stations=%d unreachable=%s no_floor=%d walled=%d longest_path=%.0fm" % [
+		"PASS" if ok else "FAIL", g.point_count(), edges, nav.station_points.size(), unreachable, floating.size(), blocked.size(), longest])
+	for w: String in blocked.slice(0, 20):
+		print("  wall: ", w)
+	for f: String in floating.slice(0, 20):
+		print("  no floor: ", f)
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_walk() -> void:
+	await get_tree().create_timer(0.5).timeout
+	var targets := ["NoseTurret", "TopTurret", "Engine_3", "Helm", "TailTurret"]
+	var bots: Array[CrewBot] = []
+	var sent := 0
+	for i: int in targets.size():
+		var b := game.spawn_bot(game.ship.spawn_point(i) + Vector3(0.0, 0.0, 3.0))
+		bots.append(b)
+		if b.send_to_station(targets[i]):
+			sent += 1
+	var eta := 0.0
+	for b: CrewBot in bots:
+		eta = maxf(eta, b.walker.time_left())
+	Engine.time_scale = 4.0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < int((eta / 4.0 + 3.0) * 1000.0):
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	var crewed := 0
+	var report := PackedStringArray()
+	for i: int in bots.size():
+		var b := bots[i]
+		var st := game.ship.stations[targets[i]] as Station
+		var at := (game.ship.global_transform.affine_inverse() * st.stand_transform()).origin
+		var ok_b := b.crewing() == st and b.position.distance_to(at) < 0.1
+		if ok_b:
+			crewed += 1
+		report.append("%s %s->%s %s" % [b.crew_name, targets[i], "OK" if ok_b else "NO", b.net_task])
+	var ok := sent == targets.size() and crewed == targets.size()
+	print("WALK_TEST %s sent=%d crewed=%d slowest_eta=%.0fs
+  %s" % ["PASS" if ok else "FAIL", sent, crewed, eta, "
+  ".join(report)])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_comms() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var st := game.ship.stations
+	var comms := st["Comms"] as CommsStation
+	comms.request_enter()
+	await get_tree().create_timer(0.3).timeout
+	var entered := comms.occupant == multiplayer.get_unique_id()
+	var chin := game.bot_for_occupant(st["ChinTurret"].occupant)
+	var eng := game.bot_for_occupant(st["Engine_1"].occupant)
+	var top := game.bot_for_occupant(st["TopTurret"].occupant)
+	var panel_ok := comms.panel_text().contains(chin.crew_name) if chin != null else false
+	# The chin gunner to the (free) nose turret; the gondola 2 engineer to the dorsal gun (a swap).
+	comms.send_order(chin.bot_id, "NoseTurret")
+	comms.send_order(eng.bot_id, "TopTurret")
+	await get_tree().physics_frame
+	var eta := maxf(maxf(chin.walker.time_left(), eng.walker.time_left()), top.walker.time_left())
+	Engine.time_scale = 4.0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < int((eta / 4.0 + 3.0) * 1000.0):
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	var moved: bool = st["NoseTurret"].occupant == chin.occupant_id() and st["ChinTurret"].occupant == 0
+	var swapped: bool = st["TopTurret"].occupant == eng.occupant_id() and st["Engine_1"].occupant == top.occupant_id()
+	var ok: bool = entered and panel_ok and moved and swapped
+	print("COMMS_TEST %s entered=%s roster shown=%s chin->nose=%s engine<->dorsal swapped=%s eta=%.0fs" % [
+		"PASS" if ok else "FAIL", entered, panel_ok, moved, swapped, eta])
+	print(comms.panel_text())
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_dc() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var gd := game.gas_damage
+	var z := ShipDims.gas_cell_z(9) - 2.0
+	var r := ShipDims.hull_radius(z)
+	var zk := ShipDims.gas_cell_z(5)
+	var rk := ShipDims.hull_radius(zk)
+	# Holes worked from a ring ladder, the dorsal catwalk and the keel.
+	for hit: Vector3 in [Vector3(r * 0.95, ShipDims.AXIS_Y + 3.0, z), Vector3(-0.5, ShipDims.AXIS_Y + r * 0.97, z),
+			Vector3(rk * 0.3, ShipDims.AXIS_Y - rk * 0.95, zk)]:
+		game.register_ship_hit(ShipFrame.ship_to_world_point(sc.display_pose, hit))
+	game.engine_damage.sim.ignite(1)
+	for k: int in 3:
+		game.control_surfaces.register_hit(ControlSurfaceSim.RUDDER)
+	await get_tree().physics_frame
+	var kinds := [gd.kind_of(0), gd.kind_of(1), gd.kind_of(2)]
+	var riggers := 0
+	for b: CrewBot in game.bots():
+		if b.damage_control:
+			riggers += 1
+	Engine.time_scale = 4.0
+	var t0 := Time.get_ticks_msec()
+	var done := false
+	while not done and Time.get_ticks_msec() - t0 < 75000:
+		await get_tree().create_timer(1.0).timeout
+		done = gd.open_count() == 0 and not game.engine_damage.is_burning(1) and game.engine_damage.health_fraction(1) > 0.999 \
+			and game.control_surfaces.health_fraction(ControlSurfaceSim.RUDDER) > 0.999
+	var sim_s := (Time.get_ticks_msec() - t0) * 4.0 / 1000.0
+	Engine.time_scale = 1.0
+	var tasks := PackedStringArray()
+	for b: CrewBot in game.bots():
+		if b.damage_control:
+			tasks.append("%s: %s" % [b.crew_name, b.net_task])
+	var ok: bool = done and riggers >= 2 and kinds == [GasDamage.Kind.FACE, GasDamage.Kind.DORSAL, GasDamage.Kind.KEEL]
+	print("DC_TEST %s riggers=%d hole kinds=%s all fixed=%s in %.0f s (sim)  holes open=%d  engine 2 burning=%s %.2f  rudder %.2f  claims left=%d\n  %s" % [
+		"PASS" if ok else "FAIL", riggers, kinds, done, sim_s, gd.open_count(), game.engine_damage.is_burning(1),
+		game.engine_damage.health_fraction(1), game.control_surfaces.health_fraction(ControlSurfaceSim.RUDDER), game.job_claims.size(), "\n  ".join(tasks)])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_botdeath() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var turret := game.ship.stations["ChinTurret"] as TurretStation
+	var sc := game.ship_controller
+	var bot := game.bot_for_occupant(turret.occupant)
+	var crew0 := game.bots().size()
+	if bot == null:
+		print("BOTDEATH_TEST FAIL no bot at the chin turret")
+		get_tree().quit(1)
+		return
+	var bot_name := bot.crew_name
+	var shots := 0
+	while not bot.is_dead() and shots < 60:
+		var target := ShipFrame.ship_to_world_point(sc.display_pose, bot.position + Vector3(0.0, 1.0, 0.0))
+		var from := ShipFrame.ship_to_world_point(sc.display_pose, bot.position + Vector3(0.0, -4.0, -80.0))
+		var vel := (target - from).normalized() * 600.0 + sc.net_velocity
+		game.projectiles.fire(from, vel, ProjectileManager.TEAM_ENEMY, true, 8.0, 0.0, 2.0)
+		shots += 1
+		await get_tree().create_timer(0.1).timeout
+	await get_tree().create_timer(0.3).timeout
+	var died := bot.is_dead()
+	var freed := turret.occupant == 0
+	var listed := game.net_crew_lost.has(bot_name)
+	await get_tree().create_timer(bot.data.body_time + 1.0).timeout
+	var gone := not is_instance_valid(bot) or bot.is_queued_for_deletion()
+	var crew1 := game.bots().size()
+	var ok := died and freed and listed and gone and crew1 == crew0 - 1
+	print("BOTDEATH_TEST %s %s died_after=%d rounds post_freed=%s listed_lost=%s body_removed=%s crew %d->%d" % [
+		"PASS" if ok else "FAIL", bot_name, shots, freed, listed, gone, crew0, crew1])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_helm() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var st := game.ship.stations
+	var sc := game.ship_controller
+	var tube := st["Tube_Keel_2"] as CommsStation
+	var p := game.local_player()
+	p.position = (game.ship.global_transform.affine_inverse() * tube.stand_transform()).origin
+	tube.request_enter()
+	await get_tree().create_timer(0.3).timeout
+	var entered := tube.occupant == p.peer_id
+	var riggers: Array[CrewBot] = []
+	for b: CrewBot in game.bots():
+		if b.damage_control:
+			riggers.append(b)
+	tube.send_order(riggers[0].bot_id, "Helm")
+	tube.send_order(riggers[1].bot_id, "Elevator")
+	var course := fposmod(sc.heading_deg() + 60.0, 360.0)
+	var alt := sc.altitude() + 80.0
+	tube.send_course(course)
+	tube.send_altitude(alt)
+	var helm := st["Helm"] as WheelStation
+	var elev := st["Elevator"] as WheelStation
+	Engine.time_scale = 4.0
+	var t0 := Time.get_ticks_msec()
+	var manned_at := -1.0
+	var settled := false
+	while not settled and Time.get_ticks_msec() - t0 < 75000:
+		await get_tree().create_timer(0.5).timeout
+		var manned := helm.occupant == riggers[0].occupant_id() and elev.occupant == riggers[1].occupant_id()
+		if manned and manned_at < 0.0:
+			manned_at = (Time.get_ticks_msec() - t0) * 4.0 / 1000.0
+		settled = manned and absf(HelmsmanSim.heading_error(course, sc.heading_deg())) < 3.0 and absf(sc.altitude() - alt) < 10.0
+	var sim_s := (Time.get_ticks_msec() - t0) * 4.0 / 1000.0
+	Engine.time_scale = 1.0
+	var ok: bool = entered and settled and helm.order_text() == "steer %03d" % int(round(course)) and not sc.net_autopilot
+	print("HELM_TEST %s tube=%s wheels manned after %.0f s, on course %03d and %d m after %.0f s (heading %.1f, alt %.1f, autopilot %s)" % [
+		"PASS" if ok else "FAIL", entered, manned_at, int(round(course)), int(round(alt)), sim_s, sc.heading_deg(), sc.altitude(), sc.net_autopilot])
+	print(tube.panel_text())
+	get_tree().quit(0 if ok else 1)
+
+
+func _has_climb(g: ShipNavGraph, id: int) -> bool:
+	for n: int in g.neighbours(id):
+		if g.is_climb(id, n):
+			return true
+	return false
+
+
+func _autotest_gondola() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var st := game.ship.stations
+	var sc := game.ship_controller
+	var p := game.local_player()
+	var tele := st["Telegraph_Port"] as TelegraphStation
+	var start := game.ship.debug_view("gondola_walk_0")
+	p.position = start.origin
+	p.rotation.y = start.basis.get_euler().y
+	p.debug_autowalk = true
+	await get_tree().create_timer(6.0).timeout
+	p.debug_autowalk = false
+	var c := game.ship.gondola_centre(0)
+	var inside := absf(p.position.x - c.x) < 1.4 and absf(p.position.y - (c.y - ShipGreybox.GONDOLA_HALF.y)) < 0.2
+	var engine := st["Engine_0"] as EngineStation
+	engine.request_enter()
+	await get_tree().create_timer(0.5).timeout
+	# The bridge rings FLANK (set on the host directly: our one player is busy in the gondola).
+	tele._apply(5)
+	await get_tree().create_timer(sc.engines.ack_delay + 1.5).timeout
+	var unanswered := sc.reply_setting(0) == EngineSim.DEFAULT_ORDER and sc.reply_setting(2) == 5
+	var throttle0 := sc.engine_throttle(0)
+	engine.submit(4)
+	await get_tree().physics_frame
+	engine.submit(5)
+	await get_tree().create_timer(3.0).timeout
+	var answered := sc.reply_setting(0) == 5 and sc.engine_throttle(0) > throttle0 + 0.3
+	var ok := inside and engine.occupant == p.peer_id and unanswered and answered
+	print("GONDOLA_TEST %s walked_in=%s pos=%s crewed=%s stand-in answered alone=%s ours waited=%s answered+spooled=%s throttle %.2f->%.2f" % [
+		"PASS" if ok else "FAIL", inside, p.position, engine.occupant == p.peer_id, sc.reply_setting(2) == 5, unanswered, answered, throttle0, sc.engine_throttle(0)])
+	get_tree().quit(0 if ok else 1)
+
+
+## Crew the chin turret, rake it with enemy rounds from ahead, and check the gunner dies,
+## loses the station, and respawns on the keel amidships at full health.
+func _autotest_crew() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var turret := game.ship.stations["ChinTurret"] as TurretStation
+	turret.request_enter()
+	await get_tree().create_timer(0.5).timeout
+	var p := game.local_player()
+	var sc := game.ship_controller
+	var was_gunner := turret.occupant == p.peer_id
+	var health0 := p.vitals.health
+	var shots := 0
+	while not p.is_dead() and shots < 60:
+		var target := ShipFrame.ship_to_world_point(sc.display_pose, p.position + Vector3(0.0, 1.0, 0.0))
+		var from := ShipFrame.ship_to_world_point(sc.display_pose, p.position + Vector3(0.0, -4.0, -80.0))
+		var vel := (target - from).normalized() * 600.0 + sc.net_velocity
+		game.projectiles.fire(from, vel, ProjectileManager.TEAM_ENEMY, true, 8.0, 0.0, 2.0)
+		shots += 1
+		await get_tree().create_timer(0.1).timeout
+	await get_tree().create_timer(0.3).timeout
+	var died := p.is_dead()
+	var freed := turret.occupant == 0
+	await get_tree().create_timer(p.data.respawn_delay + 1.0).timeout
+	var on_keel := absf(p.position.z) < 3.0 and absf(p.position.y - ShipDims.keel_floor_y(p.position.z)) < 0.3
+	var ok := was_gunner and health0 == p.data.max_health and died and freed and not p.is_dead() 		and p.vitals.health == p.data.max_health and on_keel and p.station == null
+	print("CREW_TEST %s gunner=%s died_after=%d rounds station_freed=%s respawned=%s on_keel=%s pos=%s health=%.0f" % [
+		"PASS" if ok else "FAIL", was_gunner, shots, freed, not p.is_dead(), on_keel, p.position, p.vitals.health])
+	get_tree().quit(0 if ok else 1)
+
+
+## Start low with a short fog clock, vent to sink into the fog, and check the countdown
+## runs and the ship is lost when it ends.
+func _autotest_fog() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var clearance0 := sc.net_fog_clearance
+	var valves := game.ship.stations["GasValves"] as GasValveStation
+	valves.request_enter()
+	await get_tree().physics_frame
+	valves.submit(1.0)
+	var entered := -1.0
+	var t := 0.0
+	while t < 120.0 and not sc.net_ship_lost:
+		await get_tree().create_timer(0.5).timeout
+		t += 0.5
+		if sc.net_in_fog and entered < 0.0:
+			entered = t
+	var lost_after := t - entered
+	var ok := clearance0 > 0.0 and entered > 0.0 and sc.net_ship_lost and absf(lost_after - sc.fog_data.countdown) < 1.5 		and not game.waves.enabled
+	print("FOG_TEST %s clearance at start %.1f m, entered fog at %.1f s, lost %.1f s later (countdown %.0f s), waves stopped=%s" % [
+		"PASS" if ok else "FAIL", clearance0, entered, lost_after, sc.fog_data.countdown, not game.waves.enabled])
+	get_tree().quit(0 if ok else 1)
+
+
+## Three hits on the envelope's underside: two close together, one further aft (two holes).
+func _make_test_holes() -> void:
+	for z: float in [4.0, 5.0, 24.0]:
+		var p := Vector3(0.5, ShipDims.AXIS_Y - ShipDims.hull_radius(z) + 0.3, z)
+		game.register_ship_hit(ShipFrame.ship_to_world_point(game.ship_controller.display_pose, p))
+
+
+func _debug_holes_soon() -> void:
+	await get_tree().create_timer(1.0).timeout
+	_make_test_holes()
+
+
+func _autotest_damage() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var gd := game.gas_damage
+	var server := multiplayer.is_server()
+	if server:
+		_make_test_holes()
+		await get_tree().physics_frame
+	else:
+		for i: int in 100:
+			if gd.open_count() >= 2:
+				break
+			await get_tree().create_timer(0.1).timeout
+	var holes := gd.open_count()
+	# Measured as gas, not net lift: fuel burn lightens the ship at the same time.
+	# Clients don't run the buoyancy sim, so they read the replicated leak rate instead.
+	var lift_per := sc.buoyancy_data.lift_per_std_m3
+	var gas0 := sc.buoyancy.total_gas()
+	await get_tree().create_timer(10.0).timeout
+	var leaked := (gas0 - sc.buoyancy.total_gas()) * lift_per if server else sc.net_leak_kg_s * 10.0
+	var player := game.local_player()
+	for id: int in gd.net_points.size():
+		_stand_under(player, gd.net_points[id])
+		player.debug_hold_interact = true
+		await get_tree().create_timer(sc.buoyancy_data.patch_time + 1.0).timeout
+		player.debug_hold_interact = false
+	var gas1 := sc.buoyancy.total_gas()
+	await get_tree().create_timer(5.0).timeout
+	var drift := absf(sc.buoyancy.total_gas() - gas1) * lift_per if server else sc.net_leak_kg_s
+	var ok := holes == 2 and leaked > 1.0 and gd.open_count() == 0 and sc.net_open_holes == 0 and drift < 0.01
+	print("DAMAGE_TEST %s holes=%d leaked %.1f kg in 10 s, open after patching=%d, lift lost after %.3f kg" % [
+		"PASS" if ok else "FAIL", holes, leaked, gd.open_count(), drift])
+	get_tree().quit(0 if ok else 1)
+
+
+## Put the player on the keel just aft of a patch point, looking up at it.
+func _stand_under(player: Player, point: Vector3) -> void:
+	var feet := Vector3(point.x, ShipDims.keel_floor_y(point.z + 0.9) + 0.02, point.z + 0.9)
+	player.position = feet
+	player.velocity = Vector3.ZERO
+	player.rotation.y = 0.0
+	var eye := feet + Vector3(0.0, player.head.position.y, 0.0)
+	player.head.rotation.x = atan2(point.y - 0.15 - eye.y, eye.z - point.z)
+
+
 ## Prints where the local player ended up (used to check ladders and walking).
 func _report_after(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 	var p := game.players.get_node_or_null(str(multiplayer.get_unique_id())) as Player
 	if p != null:
-		print("REPORT pos=(%.2f, %.2f, %.2f) on_floor=%s keel_floor_here=%.2f car_floor=%.2f hatch_z=[%.2f, %.2f]" % [
-			p.position.x, p.position.y, p.position.z, p.is_on_floor(), ShipDims.keel_floor_y(p.position.z),
+		print("REPORT ladders=%d pos=(%.2f, %.2f, %.2f) on_floor=%s keel_floor_here=%.2f car_floor=%.2f hatch_z=[%.2f, %.2f]" % [
+			p.ladder_count(), p.position.x, p.position.y, p.position.z, p.is_on_floor(), ShipDims.keel_floor_y(p.position.z),
 			game.ship.car_floor_y, game.ship.hatch_z0, game.ship.hatch_z1])
 	get_tree().quit()
 
@@ -181,6 +1174,13 @@ func _setup_input() -> void:
 		var ev := InputEventKey.new()
 		ev.physical_keycode = INPUT_KEYS[action]
 		InputMap.action_add_event(action, ev)
+	for action: String in INPUT_MOUSE:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		var mb := InputEventMouseButton.new()
+		mb.button_index = INPUT_MOUSE[action]
+		InputMap.action_add_event(action, mb)
 
 
 func _parse_args() -> void:
@@ -212,7 +1212,7 @@ func _build_menu() -> void:
 	title.add_theme_font_size_override("font_size", 56)
 	box.add_child(title)
 	var sub := Label.new()
-	sub.text = "M0 prototype"
+	sub.text = "M3 prototype: the whole crew"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 

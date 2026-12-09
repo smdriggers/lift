@@ -91,8 +91,11 @@ static func basis_along(dir: Vector3) -> Basis:
 	return Basis(x, y, z)
 
 
-static func make_material(color: Color, metallic: float, roughness: float) -> StandardMaterial3D:
+## `fog`: false (default) for anything aboard the ship, so the interior stays clear while
+## the sky and the fog floor fog over outside; true for things out in the world.
+static func make_material(color: Color, metallic: float, roughness: float, fog: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
+	m.disable_fog = not fog
 	m.albedo_color = color
 	m.metallic = metallic
 	m.roughness = roughness
