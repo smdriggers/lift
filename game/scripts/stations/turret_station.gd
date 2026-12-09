@@ -13,6 +13,9 @@ const AIM_SEND_INTERVAL := 0.05
 const STATE_SEND_INTERVAL := 0.5
 const ZOOM_FOV := 38.0
 const NORMAL_FOV := 70.0
+const MODEL_PATH := "res://assets/models/turret_gun.glb"
+
+static var _model: PackedScene
 
 var gun: GunData = GunData.new()
 var ammo: int = 100
@@ -71,19 +74,57 @@ func _init() -> void:
 
 
 func _build() -> void:
+	_yaw_node = Node3D.new()
+	_yaw_node.name = "Yaw"
+	_yaw_node.position = Vector3(0.0, 1.3, 0.0)
+	add_child(_yaw_node)
+	_pitch_node = Node3D.new()
+	_pitch_node.name = "Pitch"
+	_yaw_node.add_child(_pitch_node)
+	if not _attach_model():
+		_build_greybox()
+	_muzzle = Node3D.new()
+	_muzzle.name = "Muzzle"
+	_muzzle.position = Vector3(0.0, 0.0, -2.0)
+	_pitch_node.add_child(_muzzle)
+	_camera = Camera3D.new()
+	_camera.name = "SightCamera"
+	_camera.position = Vector3(0.0, 0.34, 0.95)
+	_camera.fov = NORMAL_FOV
+	_camera.near = 0.05
+	_camera.far = 20000.0
+	_pitch_node.add_child(_camera)
+
+
+## M7 art: blender/scripts/build_turret_gun.py exports the mount, yoke and gun about their own
+## pivots (station origin, then the yaw pivot for both the yoke and the gun). Visual only.
+func _attach_model() -> bool:
+	if _model == null:
+		if not ResourceLoader.exists(MODEL_PATH):
+			return false
+		_model = load(MODEL_PATH) as PackedScene
+	var art := _model.instantiate() as Node3D
+	var parents := {"Gun_mount": self as Node3D, "Gun_yaw": _yaw_node, "Gun_pitch": _pitch_node}
+	for node: Node in art.find_children("*", "MeshInstance3D", true, false):
+		var parent: Node3D = parents.get(String(node.name))
+		if parent == null:
+			continue
+		node.get_parent().remove_child(node)
+		node.owner = null
+		(node as MeshInstance3D).transform = Transform3D.IDENTITY
+		parent.add_child(node)
+	art.free()
+	return true
+
+
+## The grey-box gun, used when the model hasn't been exported.
+func _build_greybox() -> void:
 	var steel := GreyboxBuilder.make_material(Color(0.2, 0.21, 0.22), 0.8, 0.4)
 	var wood := GreyboxBuilder.make_material(Color(0.42, 0.27, 0.15), 0.0, 0.7)
 	var olive := GreyboxBuilder.make_material(Color(0.32, 0.34, 0.24), 0.2, 0.7)
 	# Pintle post.
 	_mesh(self, _cyl(0.07, 0.07, 1.25), Vector3(0.0, 0.62, 0.0), Vector3.ZERO, steel)
-	_yaw_node = Node3D.new()
-	_yaw_node.name = "Yaw"
-	_yaw_node.position = Vector3(0.0, 1.3, 0.0)
-	add_child(_yaw_node)
 	_mesh(_yaw_node, _box(Vector3(0.22, 0.12, 0.3)), Vector3(0.0, -0.02, 0.0), Vector3.ZERO, steel)
-	_pitch_node = Node3D.new()
-	_pitch_node.name = "Pitch"
-	_yaw_node.add_child(_pitch_node)
 	# Receiver, perforated jacket (drawn as slotted segments), barrel, flared cone muzzle.
 	_mesh(_pitch_node, _box(Vector3(0.2, 0.24, 0.9)), Vector3(0.0, 0.0, 0.05), Vector3.ZERO, steel)
 	for i: int in 5:
@@ -96,17 +137,6 @@ func _build() -> void:
 	_mesh(_pitch_node, _box(Vector3(0.3, 0.03, 0.03)), Vector3(0.0, 0.03, 0.56), Vector3.ZERO, steel)
 	# Ammo box on the left of the receiver.
 	_mesh(_pitch_node, _box(Vector3(0.18, 0.26, 0.34)), Vector3(-0.22, -0.05, 0.0), Vector3.ZERO, olive)
-	_muzzle = Node3D.new()
-	_muzzle.name = "Muzzle"
-	_muzzle.position = Vector3(0.0, 0.0, -2.0)
-	_pitch_node.add_child(_muzzle)
-	_camera = Camera3D.new()
-	_camera.name = "SightCamera"
-	_camera.position = Vector3(0.0, 0.34, 0.95)
-	_camera.fov = NORMAL_FOV
-	_camera.near = 0.05
-	_camera.far = 20000.0
-	_pitch_node.add_child(_camera)
 
 
 func _mesh(parent: Node3D, m: Mesh, pos: Vector3, rot: Vector3, mat: Material) -> void:

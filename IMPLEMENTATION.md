@@ -34,7 +34,7 @@ lift/
 ├── zeppelin-crew-concept.md   # Superseded by DESIGN.md; kept for history
 ├── refs/                   # Reference images
 ├── blender/
-│   ├── scripts/            # Python build scripts run through Blender MCP
+│   ├── scripts/            # Python build scripts (Blender MCP, or headless with --background)
 │   └── *.blend             # Source scenes (see "Large files" below)
 └── game/                   # The Godot project (project.godot lives here)
     ├── assets/
@@ -113,7 +113,7 @@ Keep simulation logic in plain classes (`RefCounted` / static functions in `scri
   - `handle_input(action)` is called for a player occupant; `ai_tick(delta)` is called for an AI occupant.
 - Station types: `HelmStation`, `ElevatorStation`, `VentStation`, `BallastStation`, `TelegraphStation`, `EngineStation`, `TurretStation`, `BombAimStation`, `BombRackStation`, `NavStation`, `RadioStation`, `CommsPanel`.
 - Each physical control (wheel, lever, telegraph handle) animates from the networked station state, so everyone sees the same thing.
-- Station positions come from **marker empties** in the Blender export (see 5.3).
+- Station positions come from **marker empties** in the Blender export (see 5.2). Until the import script exists, stations come from the grey-box (§5.3).
 
 ### 4.3 Ballistics [Decided]
 - Projectiles are **not** rigid bodies. Each is a lightweight data record (position, velocity, owner, type) held in a `ProjectileManager` that steps them every physics tick:
@@ -165,7 +165,7 @@ Keep simulation logic in plain classes (`RefCounted` / static functions in `scri
 
 ### 4.10 World [Proposed]
 - **Fog and the ship:** environment fog is for the world outside. Anything aboard the ship uses materials with fog disabled, so the interior never fogs over. New ship materials must do the same.
-- **Sky:** a procedural sky plus volumetric clouds. Choose between Godot volumetric fog and a cloud shader before the M7 art pass (deferred from M1; the test sky is enough for greybox milestones).
+- **Sky [Decided: cloud shader]:** a sky shader (`assets/shaders/sky.gdshader`) and a raymarched volumetric cloud layer (`assets/shaders/clouds.gdshader`), both lit from the host's sky state. See §15 (lighting). Godot's volumetric fog was rejected for clouds: it only reaches a short way from the camera, and the clouds have to be seen for kilometres.
 - **Islands:** imported meshes placed in world space. For distant islands, swap in impostors or reduced LODs.
 - **Fog floor:** an altitude plane drawn with a fog volume and shader. `FogFloor` checks the ship's lowest point against the plane and drives the countdown.
 - **Window rain:** a `window_rain.gdshader` applied to the glass meshes in the control car.
@@ -192,7 +192,15 @@ Taken from `zeppelin-blender-brief.md`:
 - **Marker empties:** empties named `STATION_<type>_<id>`, `LADDER_<id>`, `SPAWN_<id>` and `HITBOX_<component>_<id>`. A Godot import script (`EditorScenePostImport`) turns these into station, ladder, spawn and hitbox nodes.
 - **Shading:** materials are simple PBR, with color on the Principled BSDF inputs. The final look is done in Godot.
 
-### 5.3 Build order [Decided]
+### 5.3 Fitting the grey-box [Proposed]
+- The grey-box (`ShipGreybox`, sizes in `ShipDims`) is the gameplay layout: collision, ladders, stations, the nav graph and hole points all come from it. The first art pass is **visual only**: each model is laid over its grey-box space, whose visuals are then hidden, and gameplay keeps using the grey-box.
+- So models match the grey-box's walkable surfaces. A size that has to change is changed in the grey-box code in the same change, then checked with `--autotest-nav` and the views.
+- Unique spaces export in ship space (origin at the ship origin). Repeated modules (keel bay, engine gondola) export about their own origin and are placed by the grey-box.
+- The marker empties (§5.2) are still named as planned, but nothing reads them yet: the `EditorScenePostImport` script isn't written. Until it is, they're for checking a model against the grey-box.
+- `zeppelin-blender-brief.md` has the dimensions table and the coordinate mapping (Godot (x, y, z) = Blender (x, −z, y)).
+- Git LFS: `.gitattributes` tracks `*.blend`, `*.glb` and big image formats through LFS. Run `git lfs install` once per clone.
+
+### 5.4 Build order [Decided]
 1. Control car interior: the bridge forward and nav/comms aft, with the glass as separate meshes. Include the chin turret mount above it.
 2. The girder and walkway module kit.
 3. The keel corridor bay module.
@@ -221,11 +229,11 @@ Taken from `zeppelin-blender-brief.md`:
 | **M0** | Foundations | Godot project in `game/`, version pinned. Ship-fixed frame spike: walk around a grey-box keel and control car while the ship flies and turns through a test sky. Two peers on LAN walking together. Unit tests running. **Done (2026-12-07), see §9.** |
 | **M1** | Anti-aircraft slice | Control car blockout with helm and telegraphs; one turret with physics ballistics (lead + drop, ship velocity inherited); fighters doing strafe runs; plane damage and kills; tracers; a basic HUD. **Is shooting planes fun?** **Done (2026-12-08), see §10.** |
 | **M2** | Buoyancy & damage | `BuoyancySim` + `ShipMotion` fully wired. Venting, ballast and gauges. Gas cell holes and patching. Fog floor countdown and ship loss. **Done (2026-12-08), see §11.** |
-| **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. Ring ladders and the dorsal catwalk to the dorsal gun. Later, timing not set: side catwalks (DESIGN.md §5.3). **In progress, see §12.** |
+| **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. Ring ladders and the dorsal catwalk to the dorsal gun. Side catwalks (DESIGN.md §5.3), added after M5. **In progress, see §12.** |
 | **M4** | AI crew | ~~Navmesh~~ Waypoint nav graph, crew orders over comms, AI at the engines, AI gunners, patching and resupply tasks. Solo play is viable. **In progress, see §13.** |
-| **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. **In progress, see §14:** bay, racks, doors and release done; bombsight and ground targets to come. |
+| **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. **In progress, see §14:** bay, racks, doors, release panel, bombsight, AI bomb aimer and target rings done; reloading from a magazine and bomb damage to come. |
 | **M6** | Campaign shell | Mission data, briefing, debrief, upgrades, save and load, crew roster. |
-| **M7** | Art pass | Final modelling and materials for the control car, engine gondolas and keel. Lighting, rain shader, audio. |
+| **M7** | Art pass | Final modelling and materials for the control car, engine gondolas and keel. Lighting, rain shader, audio. **Started, see §15:** control car done. |
 | **M8** | Airship combat | Heavy guns and enemy airships (design first). |
 
 Get each milestone playable before starting the next. Work out the remaining M0 tasks with the user before starting. **[Open]**
@@ -457,7 +465,12 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 **Still to do for M3**
 - The girder and walkway kit (the art pass). Keel bay contents are grey-box: more bay types (food and ammo lockers, water tanks, the speaking tube) can follow the same pattern.
 - ~~The bomb bay room. Its layout is **[Open]**, waiting on the user's sketches.~~ Built in M5 (§14).
-- Side catwalks: later, timing not set (DESIGN.md §5.3).
+- ~~Side catwalks: later, timing not set (DESIGN.md §5.3).~~ Built (2026-12-08):
+  - `ShipGreybox._build_side_catwalks`, sizes in `ShipDims` (`side_catwalk_y`, `side_catwalk_x`, `side_catwalk_extent`). Floor 0.5 m below the hull axis, 0.5 m wide, outer edge 0.4 m in from the envelope, from a metre before the first ring ladder to a metre past the last. An invisible wall stands at the envelope side; the inside is open.
+  - A 0.6 m cross-gangway at every ring ladder, at the same height, with a 0.8 m gap where the ladder passes. Players strafe off the ladder onto it.
+  - Nav graph: each ring ladder is split at catwalk height, with a step-off point either side and a chain of points along each flank (`ShipNavBuilder._side_catwalks`).
+  - Holes: hits within 20% of the radius of the axis are patched from the side catwalk (`GasDamage.Kind.SIDE`), on the cell's flank 1.3 m above the catwalk floor. `--autotest-holes` and `--autotest-dc` each include one.
+  - Views `side_catwalk` and `side_gangway`.
 - Gondola walls, glass and rails are grey-box.
 - ~~Known quirk: walking forward along the keel into the turret-pit hatch drops you onto its ladder.~~ Fixed in M4: the hatches sit beside the walkway (§13).
 
@@ -509,7 +522,7 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 
 **Still to do for M4**
 - Resupply tasks (DESIGN.md §4.4 [Proposed]): there's no ammo supply to fetch yet.
-- The default solo crew has no helmsman: the autopilot circles until you take the helm or send someone there.
+- ~~The default solo crew has no helmsman: the autopilot circles until you take the helm or send someone there.~~ The twelve-strong crew (M5, §14) includes a helmsman.
 - AI gunners all have the same skill.
 - A bot killed on a ladder stays where it died; no falling.
 
@@ -535,21 +548,21 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
   - S works the door lever; A/D choose Single, Stick of 6 or Salvo; W releases.
   - A lamp per bomb shows what's aboard.
   - The host owns the sim and replicates the loaded slots and the lever.
-  - It isn't a comms post: there's no AI bomb aimer yet.
+  - It isn't a comms post. The AI bomb aimer works the doors and drops from the bombsight instead (below).
 - **Weight:** the ship is weighed off with a full load (24 × 113 kg = 2.7 t, `BuoyancySim.ordnance_mass`, placed at the bay for trim). Each bomb's weight leaves the moment it drops.
 - **Falling bombs:** the host broadcasts each drop (slot, world position, ship velocity). Every peer flies the bomb, nose following its velocity, until it strikes an island top (`TestWorld.island_tops`) or the fog floor, where it bursts (`WorldFx.bomb_burst`).
 - **Bombsight** (`BombsightStation`, `BombsightSim`): on the catwalk just aft of the doors, starboard side.
   - Its view is an eyepiece (`assets/shaders/bombsight_lens.gdshader`): the screen is black but for a round lens. Barrel distortion bunches the view toward the rim, the rim darkens, and dark graduated crosshairs are etched across the middle (ticks every tenth of the radius, long ones every half).
   - The sight camera hangs under the hull (25° field of view) and swings so the crosshairs sit where a bomb let go now would land, with forward kept at the top. The landing point is the first island top under the ship the bomb would fall inside, else the fog floor.
   - `BombsightSim.predict_impact` steps the same gravity-and-drag model as the falling bombs, from the next bomb's slot with the ship's velocity.
-  - W drops one bomb, S a stick, Space works the doors, all through the release panel's rules. It isn't a comms post.
+  - W drops one bomb, S a stick, Space works the doors, all through the release panel's rules. It's a comms post: a bot posted there is the AI bomb aimer (below).
 - **Target rings** (`TestWorld.targets`, `Game.net_targets_struck`, DESIGN.md §7.5): four concentric red-and-white discs, 30 m radius (`BombData.target_radius`), on every island. The test sky now has just five islands (was 70), all 600 m to 4 km from the start, and their buildings stand clear of the rings. The host checks each bomb's landing point against the rings and replicates which are struck; struck rings turn black and the status line counts them.
 - **AI bomb aimer** (`BombsightStation._physics_process`, `BombData` aimer settings): a bot at the sight opens the doors when an unstruck ring comes within 1.5 km and shuts them when none is left. It only moves the lever when that changes, so a player at the release panel can still override it. It drops one bomb when the crosshairs are within 60% of a ring's radius of its centre, then leaves that ring alone until the bomb has landed plus 2 s. The bombsight is now a comms post; the release panel still isn't.
 - **Twelve crew:** the default crew gains a helmsman, an elevator man, the bomb aimer and a third rigger. With a helmsman aboard the autopilot is off from the start and the ship holds its heading. `--autotest-bombs`, `--autotest-bombsight`, `--autotest-target` and `--autotest-controls` now need `--no-crew` (the aimer works the doors; the controls test needs the autopilot's rudder).
 - **Differential thrust** (`EngineSim.differential`, `ShipMotion.differential`): the thrust split between port and starboard gondolas (-1..1) adds a turn rate of up to `ShipData.max_differential_yaw_rate_deg` (3°/s) at any speed, building up with `differential_yaw_response` (0.5/s). Before this only the summed throttle reached the motion, so splitting the engines did nothing. Checked by `--solo --no-enemies --autotest-pivot` (port Astern, starboard Flank: 34° to port in 20 s).
 - **Debug keys** (`DebugTools`, `scripts/ui/debug_tools.gd`), listed on the status line: F1 turns enemy fighters on/off (host only; off also clears the sky), F2 is an outside orbit camera in ship space (mouse orbits, wheel zooms, the player stands still meanwhile), F3 hides the HUD. `--debug-orbit` starts in the orbit view; `--autotest-debug` checks all three.
 - **Streamlined control car** (`ShipGreybox._build_car_shell`): a generated shell replaces the box walls.
-  - In cross-section the straight sides curve round (0.75 m radius) into a flat belly 0.35 m under the floor. The nose is rounded in plan over 1.6 m, down to 55% of the width at a flat glazed tip.
+  - In cross-section the straight sides curve round (0.75 m radius) into a flat belly 0.35 m under the floor. The nose is rounded in plan over 1.6 m, down to 10% of the width at a flat glazed tip: almost a half circle (was 55%; rounder to match the reference cars in M7). The engine telegraphs moved 0.55 m aft, to 1.0 m behind the tip, to stay inside the curve.
   - The bridge is glass all round (mesh `Bridge_glass`), floor to ceiling, round the curved lower edges, across the nose and over the forward 2 m of roof. Brass mullions follow the curve about every metre.
   - Nav/comms is metal (`ControlCarShell`) with its band of windows. The floor narrows through the nose. Collision is invisible walls following the plan, plus a roof over the glazed part.
   - `--camera=car` looks at it from off the port bow.
@@ -571,4 +584,123 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 - AI bomb aimer: `--solo --no-enemies --autotest-aimer`. With the ship parked over ring 0, the default crew's aimer opened the doors and struck the ring with one bomb.
 - Target rings: `--solo --no-enemies --autotest-target`. The ship was lined up from the bombsight 400 m over ring 0 and dropped one bomb, which landed 0.1 m from the ring's centre and struck it (1/5). `--debug-over-island` now parks the ship over ring 0's island.
 - Views: `--view=bomb_bay` (forward end of the catwalk, looking aft) and `--view=bomb_bay_port` (facing the port racks). `--camera=bay` is a fixed camera under the bay. `--debug-bay-doors` opens the doors after 0.5 s. Take the panel with `--station=BombRelease`.
+
+---
+
+## 15. M7 status (2026-12-08, in progress)
+
+**Done**
+- **Control car model** (build order item 1, §5.4): `blender/scripts/build_control_car.py` builds the bridge, nav/comms, the hatch shaft and ladder up to the keel, the hangers, and the chin-turret mount (tub, hangers, shaft, ladder). It exports `game/assets/models/control_car.glb` in ship space.
+  - The script copies the `ShipDims` and `ShipGreybox` numbers it needs at the top, so keep them in step. Geometry is written in Godot ship space and converted to Blender as it goes.
+  - Objects: `ControlCar_shell` (solidified 5 cm outward, `M_CarSkin` outside and `M_CarPaint` inside), `Bridge_glass` and `NavComms_glass` (`M_Glass`), `ControlCar_frames`, `ControlCar_trim` (plating, rivets, fender), `ControlCar_floor`, `ControlCar_interior`, `ControlCar_shaft` and `ChinTurret_mount`. Marker empties sit at each station and ladder.
+  - Styling comes from photos of real control cars: dark framing in panes about 0.5 m wide, lapped strakes with rivet rows, arched nav/comms windows with wood trim inside, a belly rubbing strake and a leather buffer under the car. The bridge stays glazed floor to ceiling (DESIGN.md §5.2).
+  - **Perforated aluminium girders** (`Part.perf_web` / `Part.girder`: a web with real round lightening holes between two flanges), after photos of the Graf Zeppelin's control room. They're laid out as a real frame in which every member ends on a node:
+    - Two rings follow the glazing: the console ring (lower chord, f + 0.91, with a shelf on top) and the head ring (upper chord, f + 2.1).
+    - Both rings are bracketed to the window frames at every frame station. Girder posts carry the console ring off the floor there.
+    - Diagonals only join nodes on neighbouring frames: console to head ring in the side bays, a V in the nose, and one under the port console.
+    - Three overhead beams sit on head-ring nodes at ZF + 1.6, 2.6 and 3.6, with gussets, and hang from the roof ribs.
+    - The repeater dials bolt to the forward beam. The gas-valve pull chains hang from a bar bracketed off the middle beam, between the starboard panels.
+    - The helm pedestal is tied forward to the console ring.
+    - The helm and elevator pedestals are box girders. All of it is in `ControlCar_girders`, material `M_Alu`.
+  - The upper edges of the roof are rounded (0.3 m). Nothing walks there, so the grey-box collision stays square.
+  - The interactive parts drawn by the stations (wheels, telegraphs, gas-valve and ballast panels, tube horns, comms board, turret gun) aren't modelled.
+- **In Godot** (`ShipGreybox`): if `CAR_MODEL_PATH` exists, `GreyboxBuilder.visuals` is off while the car and turret pit are built. They then make only their colliders, ladders, stations and lamps, and `_add_art` instances the model.
+  - `_add_art` copies each imported material with fog off, as the grey-box's are. `M_Glass` becomes the grey-box glass material, where the window-rain shader will go.
+  - Without the `.glb` the grey-box look comes back.
+- The nose is rounder (§14, streamlined control car). The engine telegraphs moved to 1.0 m behind the tip.
+- **Turret gun model** (brief §6): `blender/scripts/build_turret_gun.py` exports `game/assets/models/turret_gun.glb`, used by every `TurretStation` (chin, dorsal, nose, tail and the four gondola guns).
+  - Three objects about their own pivots: `Gun_mount` (pintle post, base flange, gussets) at the station origin, `Gun_yaw` (swivel collar, yoke, trunnions, travel lock) and `Gun_pitch` (the gun) at the yaw pivot 1.3 m up. `TurretStation._attach_model` reparents them onto the station, its `Yaw` and its `Pitch` nodes, so the slew and elevation are unchanged. Without the `.glb` it draws the grey-box gun.
+  - The look: a riveted stamped receiver with a hinged top cover, Browning-style back plate, spade grips and butterfly trigger, an MG42-style slotted cooling jacket with a carry handle, cooling rings, and a DP-style flared cone flash hider 2.0 m ahead of the trunnions (where `Muzzle` is). A belt runs from the olive ammo box into the feed tray. An anti-aircraft ring sight and bead foresight sit on the sight camera's line (0.34 m above the bore).
+- **Engine gondola model** (build order item 4, brief §3): `blender/scripts/build_engine_gondola.py` exports `game/assets/models/engine_gondola.glb`, one module for all four.
+  - Built as a starboard gondola about its centre. `ShipGreybox._build_engine_gondolas` places a copy at each `gondola_centre(i)` and mirrors it (`scale.x = -1`) for the port ones. The grey-box room's visuals are off when the model is there; its collision, struts, catwalk and stations stay.
+  - The shell: a rounded section with a band of windows along both walls that wraps round a glazed, rounded bow, and a tail cone round the propeller shaft. The gun window and the catwalk door are open gaps in it. It's solidified 4 cm outward (`M_CarSkin` outside, `M_CarPaint` inside). Glass is `EngineGondola_glass`.
+  - Structure (`EngineGondola_frames`): lattice (Warren-truss) ribs at every frame station, which also frame the gun window and the door, lattice stringers at knee, sill and window-head height along both walls, and a lattice keelson under the roof. Lattice rather than perforated here, after the engine-car photo, and it costs a third of the faces.
+  - Two inline six-cylinder engines in the grey-box blocks: crankcase and sump on floor bearers, cylinders with water jackets and heads, pushrods, an overhead camshaft cover and water rail, the intake manifold and two carburettors on the aisle side, magnetos and a water pump at the front, flywheel and clutch housings at the back. Each engine's exhaust stubs feed a manifold that rises at the forward end, curves up through the roof (copper bands at the joints) and runs aft to a silencer on the roof.
+  - The shared gearbox at the aft wall takes both clutch shafts into a tower that drives the propeller shaft, with a clutch lever per engine. Each engine has a throttle lever on a quadrant and a tachometer over its forward end. An oil tank sits above the gearbox.
+  - Fittings: chevron grating down the aisle between the engines, checker plate elsewhere, forward cabinets either side of the engine telegraph, a gauge board and speaking tube, a fold-down metal seat, fuel and oil cans, ammo boxes by the gun, a leather pad on the gun-window sill and a rolled canvas shutter, a fire extinguisher, grab rails at the door, fuel lines, caged lamps. Outside: strut fittings, a roof walkway strip, rubbing strakes and a leather buffer under the belly.
+  - `EngineGondola_prop` is a separate object at the hub: a laminated two-blade wooden propeller with brass-sheathed tips, 2.3 m radius. `ShipGreybox._process` spins each one with its gondola's replicated throttle (`ShipController.engine_throttle`, up to 5 rev/s, backwards when astern), so clients see it too.
+  - The struts up to the hull and the catwalk are `build_gondola_rigging.py` (below).
+  - Both scripts import the control car script as their helper kit (`Part`, `girder`, materials); its build only runs when it's the main script.
+- **Layout dump.** The keel and the gondola connections curve with the hull and are cut by hatches, doors, ladder shafts and the bomb bay, all worked out in `ShipGreybox`. So the Blender scripts don't copy that logic: `ShipGreybox.layout` records it as the grey-box is built (keel segments with their hatch / door / shaft / bomb-bay flags, keel lamps and ends, each gondola's hangers and catwalk ends), and `--dump-layout` writes it to `blender/data/ship_layout.json` and quits. Rerun it, then the scripts, whenever the grey-box changes.
+- **Keel model** (build order item 3, brief §2): `blender/scripts/build_keel.py` exports `game/assets/models/keel.glb` in ship space, in chunks about 20 m long (`Keel_00`...) so Godot can cull them, plus `Keel_lamps` and `Keel_ends`.
+  - Per segment: the walkway plank (a perforated aluminium plate, three rows of holes, solid riveted edge strips with turned-down flanges, its top at the keel floor), boards across the floor beside it (the grey-box's cover), a brass coaming round each floor hatch and a sill plate at each gondola door.
+  - Structure, after `refs/keel-crew-quarters.jpg`: lattice A-frames (legs, apex gusset, a floor beam under the boards) on the 2.5 m bay grid and at hatch edges, lattice posts at the gondola door edges, lattice longitudinals at both base corners and under the apex, and in each side wall a lattice diagonal (alternating, as in the grey-box) and a pair of crossed bracing wires. None across a gondola door; only the base girder beside a ladder shaft.
+  - Caged lamp fittings hang from the apex at the grey-box's lamps. The ends are canvas bulkheads on a lattice frame.
+  - Over the bomb bay: the plank railed both sides (stanchions, two brass rails and a kick rail), the base and ridge girders, and A-frames only at the bay's ends.
+  - About 180,000 faces. Looking down the keel (`keel_mid`) runs at 21.7 ms a frame on the Intel integrated GPU; the bridge is still about 27 ms.
+- **Gondola connections** (`blender/scripts/build_gondola_rigging.py` → `gondola_rigging.glb`, ship space, one object per gondola):
+  - Suspension: fore and aft, a streamlined (teardrop-section) strut from the hull to the roof's centre line, where the grey-box strut was, and an outboard strut from higher on the hull to the roof's outer edge. Crossed bracing wires between each pair and between fore and aft, drag wires to the gondola's ends, and fittings at the hull and the roof.
+  - The catwalk: a deck with anti-slip cleats on two lattice stringers, stanchions both sides with a brass handrail at 1.0 m and a mid wire, and hanger wires up to the hull.
+  - **Opening in the envelope:** near the keel the hull's underside is almost flat, so the catwalk leaves through the belly about 0.6 m out from the keel door, and a walker's head clears the envelope about 3 m further out. `ShipGreybox._envelope_door` works that out (where the stringers, 0.4 m under the deck, and a head, 2.2 m over it, cross the envelope) and `_build_envelope` leaves that stretch out, with extra cuts all the way round so there are no cracks. The rigging script puts a steel coaming round it on the hull.
+  - With the model, the grey-box struts and catwalk are visuals-off; the catwalk's deck and rail collision stay.
+- **Hull internals** (`blender/scripts/build_hull_internals.py` → `hull_internals.glb`, ship space, from the layout dump, which now also records the frame rings, every ladder, the gun platforms, the dorsal and side catwalk segments, the cross-gangways and their lamps):
+  - The frame: each main ring a lattice girder with gussets at its joints, lattice longitudinals on every second side, crossed shear wires in the panels (none under the keel, over the dorsal walkway, over the bomb-bay doors or where a gondola catwalk leaves the hull).
+  - The dorsal catwalk's invisible guards stand a body's radius (`ShipGreybox.PLAYER_RADIUS`, 0.3 m) out from the plank's edges: the plank is barely wider than a capsule, and guards at its edges left too little room to walk. `--autotest-dorsal` walks it forward past several landings.
+  - The dorsal catwalk (minimal, after `refs/hull-catwalk.jpg`): one perforated plank on a single lattice girder, hung from the rings on wires; a wire handline on thin stanchions, port side only; cleated plates for the ladder landings; lamps hung on wires from the hull.
+  - The dorsal gun position (after `refs/dorsal-platform-photo.webp`): a deck of fine steel slats with a canvas skirt down to the envelope, so it reads as let in; the envelope's fabric folded back round the opening, a soft roll along each side highest at the forward corners and dying away aft, with a rope along its crest, and a low lip across the front; a single wire on thin stanchions round the open sides; slatted standing crescents round the gun and aft to port; a centre board; the hatch coaming with its lid thrown open aft. `--camera=dorsal` looks at it from above and aft.
+  - The side catwalks: a cleated aluminium plank on a lattice stringer under its outer edge, bracketed to the hull, no inner rail; lamps on arms from the hull. The cross-gangways: a cleated plank on two lattice stringers, hung from the ring above by wires carrying a rope handline.
+  - The ring ladders are rope ladders (DESIGN.md §5.3): wooden rungs lashed between two ropes, shackled at the keel and lashed to the dorsal catwalk. The dorsal-gun, nose and tail ladders are steel. The gun platforms: slatted decks with a brass coaming round the ladder hole, stanchions, a top rail and two wires; 
+  - About 165,000 faces in 93 objects (chunked for culling). With the model `ShipGreybox` turns the grey-box frame rings and longitudinals, catwalks, ladders and platforms visuals-off; their collision and the ladder areas stay. The gas cells stay grey-box.
+- **Bomb bay** (`blender/scripts/build_bomb_bay.py` → `bomb_bay.glb`, from the layout's `bomb_bay` entry). `BombBay` reparents its parts: `Bay_racks` and `Bay_frame` (bay space), `Bay_door_port` / `Bay_door_stbd` under the door pivots, and a copy of `Bomb` per slot and per falling bomb (`make_bomb(in_ship)`: falling bombs keep fog, the ship's copies don't).
+  - The bomb: ogive nose with a fuze, parallel body, tapered tail with four fins and a box ring, a yellow band, a suspension lug.
+  - The racks: steel uprights, top frame and bracing, and over each station a hanger bar, release unit, shackle and two pairs of padded sway braces.
+  - The doors: four lapped skin strakes with rivet rows, ribs inside, hinge knuckles. The frame: skirts up to the hull, coamings, hinge rails and actuator rods.
+  - The racks' collision boxes are unchanged.
+- **Wheels** (`WheelStation._build`): the helm and elevator wheels are aluminium now: a rim, a web with eight lightening holes (`WheelStation.perforated_ring`), three spokes, and a wooden knob on the rim that shows how far the wheel is turned. Same size as before.
+
+**Verified**
+- 109 unit tests pass (including `test_sky_lighting` and `test_lightning_sim`). `--autotest-fog`, `--autotest-net` and `--autotest-host` pass with the sky changes. `--autotest-nav` (561 points, nothing unreachable, no walked edge without floor), `--autotest-bridge` and `--autotest-helm` pass.
+- The views `bridge`, `bridge_stbd`, `nav`, `ladder`, `ladder_base` and `turret`, and `--camera=car`, look right.
+- Gondola and gun pass (2026-12-09): the views `gondola_0` (port, mirrored) and `gondola_1` (starboard) and `--camera=gondola` look right.
+- Keel and connections (2026-12-09): the views `keel_mid`, `quarters`, `gondola_walk_1` and the new `catwalk_1` look right. 109 unit tests and `--autotest-nav`, `-gondola`, `-walk`, `-bombs`, `-dc`, `-damage`, `-holes`, `-net`/`-host` pass.
+- **Known: "7 RIDs of type Texture were leaked" at exit** (since the lighting pass). It comes from the nav/comms room's `ReflectionProbe` (`ShipGreybox`, the `NavCommsProbe`): without it the warning goes. The probe's reflection atlas belongs to the 3D world's scenario and Godot 4.7.2 frees it after the rendering device has shut down. Freeing the probe on exit, switching it to update always and swapping in a fresh `World3D` on exit don't help, and 4.7 has no call to release a scenario's atlas. It's harmless: it happens only at shutdown, once per run. Fix by removing the probe (losing its box-projected reflections in nav/comms) or with a Godot update.
+- Hull internals and bomb bay (2026-12-09): the views `dorsal`, `side_catwalk`, `side_gangway`, `top_ladder`, `bomb_bay`, `bomb_bay_port` and `--camera=bay --debug-bay-doors` look right. 109 unit tests and every autotest pass (nav, gondola, walk, bombs, bombsight, aimer, target, crew, botdeath, dc, damage, holes, bridge, fog, net/host). Frame times: keel 20.4 ms, dorsal 18.5 ms, side catwalk 17.9 ms, bomb bay 20.0 ms, bridge 25.6 ms. Two test fixes:
+  - `--autotest-aimer` had failed since the lighting pass: it lines the ship up from `display_pose`, which only follows the motion on a rendered frame, and the test runs before the first ones, so its three corrections stacked and parked the ship 2.5 km off. It now moves `display_pose` with the ship.
+  - `--autotest-crew` checked that the turret's occupant was 0 just after the gunner died, but an AI gunner can take it over within that time; it now checks that the dead player let go of it.
+
+**Still to do for M7**
+- The girder and walkway kit (the keel and rigging scripts' `lattice` is its start), then everything else (§5.4): the gas cells, the keel bays' contents (cots, hammocks, tanks, ballast bags), the nose and tail cones' structure, the stations' own models (telegraphs, panels).
+- The window-rain shader on `M_Glass`; audio (thunder with the lightning).
+
+**Lighting (M7, first pass)**
+- **Sky state [Decided range, DESIGN.md §10.1]:** `Game.net_sky` = (hour 0-24, cloud cover 0-1, storm 0-1). The host sets it and it replicates with the other `net_` properties, so every peer lights the same sky. It's fixed for a session for now; weather in play is open (DESIGN.md §11).
+- **`SkyLighting`** (`scripts/sim/sky_lighting.gd`, tested in `test_sky_lighting.gd`) is a pure model that turns the state into everything the look needs:
+  - the sun's path: rising in the east (+X), south (+Z) at midday, setting in the west, with the moon taking over at night
+  - light colour, strength and shadow softness
+  - sky colours, the sunset glow, the sun's disc and the stars
+  - exposure, fog colour and density, the fog floor's colour, and the clouds' number and colour
+  
+  Its tunable values are in `SkyData` (`scripts/data/sky_data.gd`).
+- **`TestWorld.apply_sky`** applies it to the sun (a `DirectionalLight3D` in world space), the sky shader, the fog, the fog floor and the clouds. `sky.gdshader` gets directions in world space; `environment.sky_rotation` keeps them right as the ship turns (checked at heading 270).
+- **Environment** (`Game._make_environment`):
+  - AgX tonemapping, so the bright sky and polished metal don't clip to white.
+  - Ambient light from the sky at 0.45, with SSAO tuned for contact shadows and SSIL for light bounced off floors and walls.
+  - Gentle glow.
+  - 2x MSAA in `project.godot`.
+- **Sun shadows:** the first cascade covers about 6 m, so girders and window frames cast sharp shadows. Glass meshes (`*_glass` and the grey-box `glass` key) cast no shadows, to let the light in. The hull shades the control car except when the sun is low, as on the real ships, so the bridge gets direct sun at dawn and dusk.
+- **Volumetric clouds** (`CloudLayer`, `scripts/world/cloud_layer.gd`, running `clouds.gdshader`):
+  - It's a full-screen quad that raymarches a cloud slab in world space (`cloud_base` to `cloud_top`).
+  - The shapes come from seamless noise textures: Perlin for shape, inverted cellular for detail, and a 2D weather map for where clouds tower.
+  - The march stops at the scene's depth, so the ship, islands and fog floor hide the clouds behind them. It draws before other transparents, so the bridge glass shows them.
+  - Lighting: the sun or moon (a five-tap march toward the light, Henyey-Greenstein phase, powder), ambient from the sky, and lightning.
+  - Distant clouds fade into the horizon haze.
+  - Steps grow with distance and are jittered with interleaved gradient noise.
+  - The wind drift is local to each peer, so it's visual only.
+  - At low cover the clouds are scattered cumulus that the ship flies among (base 420 m). At full overcast and in storms the base rises to 850-950 m, so the clouds are a ceiling over the ship, not a fog round it, and storm clouds tower to 3.4 km.
+  - Cost: about 2.7 ms a frame (28.6 ms without, 31.3 ms with) on the Intel integrated GPU this was built on. `--no-clouds` turns them off to compare.
+- **Night sky** (`sky.gdshader`): two layers of jittered stars with their own brightness and colour, the Milky Way (a noisy band with dark lanes and extra faint stars), and the moon. The moon has a disc with a phase (`SkyData.moon_phase`), maria and a halo. The night sky dims toward the horizon. The sky shader doesn't use `TIME`, so its radiance only rebuilds when the sky changes.
+- **Lightning:**
+  - `LightningSim` (pure, tested) decides when and where strikes land. It only runs in storms of 0.45 or more, with a mean interval of 25 s falling to 5 s in a full storm, 0.6-6 km from the ship.
+  - The host steps it and calls `Game._rpc_lightning` on every peer.
+  - `LightningFx` (`scripts/world/lightning_fx.gd`) draws the strike: a jagged ribbon bolt with branches from the cloud base to the fog floor, flickering in three pulses over about 0.35 s. It also lights the clouds round the strike, briefly brightens the sky, and adds a shadow-casting light from the strike's direction that lights the ship's interior.
+  - There's no thunder yet (audio is still to come).
+- **Lamps:** the control car's lamps are warm. The nav/comms lamp casts shadows, and a `ReflectionProbe` (box-projected, updated once) covers the nav room. At night the lamps light the interior.
+
+### M7 commands
+- `--debug-lightning` (host): one strike ahead of the ship after 1.5 s, held lit, for screenshots. `--no-clouds`: no volumetric clouds.
+- Sky and weather (host): `--time=H` (0-24), `--clouds=C` and `--storm=S` (0-1), e.g. `--solo --view=bridge --time=17.7 --start-heading=270` for a sunset ahead, `--time=23` for night, `--time=14 --clouds=1 --storm=1` for a storm. `--start-heading=D` sets the compass heading at the start. `--autotest-net` prints the client's received `sky=`.
+- `--camera=gondola`: a fixed camera off the bow of starboard engine gondola 2. `--view=catwalk_N`: halfway down gondola N's catwalk, looking back up at the keel.
+- `--dump-layout`: write `blender/data/ship_layout.json` for the keel, rigging, hull-internals and bomb-bay scripts, then quit (`$GODOT --headless --path game -- --solo --no-enemies --dump-layout`). Then `build_keel.py` and `build_gondola_rigging.py` with `-- --export`.
+- Build and export the gondola and gun the same way: `build_engine_gondola.py` and `build_turret_gun.py`, each with `-- --export`.
+- Build and export the car: `blender --background --factory-startup --python blender/scripts/build_control_car.py -- --export`, then `$GODOT --headless --path game --import`. Blender MCP's safe mode blocks `exec` and `open`, so the script runs headless. Import the `.glb` into the live Blender through MCP to look at it.
 

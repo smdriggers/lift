@@ -39,6 +39,7 @@ var debug_pitch_deg: float = 0.0
 var debug_autowalk: bool = false
 ## Debug: start altitude (m, NAN = default) and fog countdown (s, <= 0 = default) overrides.
 var debug_start_altitude: float = NAN
+var debug_start_heading: float = 0.0
 var debug_fog_countdown: float = -1.0
 ## Debug: uncrewed gondolas hold their throttle instead of using stand-in crews.
 ## Start with no AI crew aboard (tests that need every station free).
@@ -56,6 +57,16 @@ var net_targets_struck: PackedByteArray = PackedByteArray()
 var _targets_shown: PackedByteArray = PackedByteArray()
 ## Names of AI crew killed this sortie (they don't come back: DESIGN.md §4.5).
 var net_crew_lost: PackedStringArray = PackedStringArray()
+## The weather and the hour, set by the host: (hour 0-24, cloud cover 0-1, storm 0-1).
+## Every peer lights its sky from it (SkyLighting).
+var net_sky: Vector3 = Vector3(14.0, 0.3, 0.0)
+var sky_data: SkyData = SkyData.new()
+var _sky_shown: Vector3 = Vector3(-1.0, -1.0, -1.0)
+var _lightning: LightningSim
+## Debug: one strike ahead of the ship after 1.5 s, held lit (for screenshots).
+var debug_lightning: bool = false
+## Debug: no volumetric clouds (to compare frame times).
+var debug_no_clouds: bool = false
 
 var _next_spawn_index: int = 0
 
@@ -75,6 +86,7 @@ func _ready() -> void:
 	ship_controller.name = "ShipController"
 	if not is_nan(debug_start_altitude):
 		ship_controller.start_altitude = debug_start_altitude
+	ship_controller.start_heading_deg = debug_start_heading
 	if debug_fog_countdown > 0.0:
 		ship_controller.fog_data = FogFloorData.new()
 		ship_controller.fog_data.countdown = debug_fog_countdown
@@ -93,6 +105,7 @@ func _ready() -> void:
 	world.ship = ship_controller
 	world.environment = environment
 	add_child(world)
+	world.clouds.visible = not debug_no_clouds
 	enemies = Node3D.new()
 	enemies.name = "Enemies"
 	world.add_child(enemies)
@@ -153,7 +166,7 @@ func _ready() -> void:
 
 	var cfg := SceneReplicationConfig.new()
 	net_targets_struck.resize(world.targets.size())
-	for prop: String in ["net_kills", "net_ship_hits", "net_crew_lost", "net_targets_struck"]:
+	for prop: String in ["net_kills", "net_ship_hits", "net_crew_lost", "net_targets_struck", "net_sky"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -176,7 +189,21 @@ func _ready() -> void:
 # --- Players --------------------------------------------------------------------
 
 ## Host (and solo): spawn our own player and one for each peer that joins.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _sky_shown != net_sky:
+		_sky_shown = net_sky
+		world.apply_sky(SkyLighting.evaluate(net_sky.x, net_sky.y, net_sky.z, sky_data))
+	if multiplayer.is_server():
+		if _lightning == null:
+			_lightning = LightningSim.new(sky_data, 1)
+		if debug_lightning and Time.get_ticks_msec() > 1500:
+			debug_lightning = false
+			world.lightning.hold = true
+			var ahead := ship_controller.display_pose * Vector3(-700.0, 0.0, -1800.0)
+			_rpc_lightning.rpc(ahead.x, ahead.z)
+		for s: Vector2 in _lightning.step(delta, net_sky.z):
+			var at := ship_controller.display_pose.origin
+			_rpc_lightning.rpc(at.x + s.x, at.z + s.y)
 	if _targets_shown != net_targets_struck:
 		_targets_shown = net_targets_struck.duplicate()
 		world.show_struck(_targets_shown)
@@ -343,6 +370,12 @@ func notify_hit(shooter: int, killed: bool) -> void:
 		_rpc_hit_marker.rpc_id(shooter, killed)
 
 
+## Host to everyone: lightning struck at world (x, z). Visual only.
+@rpc("authority", "call_local", "unreliable")
+func _rpc_lightning(x: float, z: float) -> void:
+	world.strike_lightning(x, z)
+
+
 @rpc("authority", "call_remote", "unreliable")
 func _rpc_hit_marker(killed: bool) -> void:
 	hit_confirmed.emit(killed)
@@ -419,24 +452,36 @@ func targets_struck() -> int:
 
 
 func _make_environment() -> Environment:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.25, 0.45, 0.74)
-	sky_mat.sky_horizon_color = Color(0.72, 0.8, 0.88)
-	sky_mat.ground_horizon_color = Color(0.74, 0.79, 0.85)
-	sky_mat.ground_bottom_color = Color(0.62, 0.66, 0.72)
+	# The sky shader's colours, the sun and the fog follow net_sky (TestWorld.apply_sky).
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = load("res://assets/shaders/sky.gdshader")
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
+	# Sky light fills the shadows; the sun does the modelling. AgX keeps the bright sky and the
+	# polished metal from clipping to flat white (IMPLEMENTATION.md §15, lighting).
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.7
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_energy = 0.45
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.74, 0.79, 0.85)
-	env.fog_density = 0.00018
+	env.fog_density = sky_data.base_fog_density
 	env.fog_sky_affect = 0.15
 	env.fog_height_density = 0.015
+	# Contact shadows in corners and under fittings, and light bounced off the floor and walls.
 	env.ssao_enabled = true
+	env.ssao_radius = 0.8
+	env.ssao_intensity = 2.5
+	env.ssao_power = 1.6
+	env.ssao_detail = 0.8
+	env.ssil_enabled = true
+	env.ssil_radius = 3.0
+	env.ssil_intensity = 0.8
 	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.glow_bloom = 0.02
+	env.glow_hdr_threshold = 1.2
 	return env

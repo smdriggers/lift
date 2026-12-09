@@ -202,7 +202,49 @@ func _ring_ladders(dorsal: Dictionary) -> Array:
 		var l := _ladder(Vector3(x, ShipDims.keel_floor_y(z), z), Vector3(x, yd, z), Vector3(x, ShipDims.dorsal_floor_y(z + 0.7), z + 0.7))
 		g.connect_points(l[1], dorsal[snappedf(z + 0.7, 0.01)])
 		out.append([kz, l[0]])
+	_side_catwalks()
 	return out
+
+
+## The side catwalks, one chain per flank, and the cross-gangways that join them to the ring
+## ladders part-way up: climb to the gangway, step off sideways, walk out to the flank.
+func _side_catwalks() -> void:
+	var ext := ShipDims.side_catwalk_extent(ship.ring_ladders)
+	if ext == Vector2.ZERO:
+		return
+	var y := ShipDims.side_catwalk_y()
+	var zs: Array[float] = []
+	var z := ext.x + 0.3
+	while z < ext.y - 0.3:
+		zs.append(z)
+		z += ShipGreybox.BAY_LENGTH
+	zs.append(ext.y - 0.3)
+	for rl: Vector2 in ship.ring_ladders:
+		zs.append(rl.x)
+	zs.sort()
+	var chains: Dictionary = {} # side -> {snapped z: id}
+	for side: float in [-1.0, 1.0]:
+		var ids: Dictionary = {}
+		var prev := -1
+		for zz: float in zs:
+			var key := snappedf(zz, 0.01)
+			if ids.has(key):
+				continue
+			var id := g.add_point(Vector3(side * ShipDims.side_catwalk_x(zz), y, zz))
+			ids[key] = id
+			if prev >= 0:
+				g.connect_points(prev, id)
+			prev = id
+		chains[side] = ids
+	for rl: Vector2 in ship.ring_ladders:
+		var lx := rl.y * ShipGreybox.SHAFT_X
+		var bottom := g.nearest(Vector3(lx, ShipDims.keel_floor_y(rl.x), rl.x), 0.05)
+		var top := g.nearest(Vector3(lx, ShipDims.dorsal_floor_y(rl.x), rl.x), 0.05)
+		var mid := g.split_edge(bottom, top, Vector3(lx, y, rl.x))
+		for side: float in [-1.0, 1.0]:
+			var step := g.add_point(Vector3(lx + side * (ShipGreybox.GANGWAY_LADDER_GAP + 0.2), y, rl.x))
+			g.connect_points(mid, step)
+			g.connect_points(step, chains[side][snappedf(rl.x, 0.01)])
 
 
 ## Each station gets a point at its stand position, joined to the nearest point on its level.

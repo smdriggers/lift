@@ -11,6 +11,10 @@ extends Node3D
 ## The release panel (BombReleaseStation) holds the racks' state; this node draws it, and on
 ## every peer flies the dropped bombs in WORLD space until they hit an island or the fog floor.
 
+## Bomb, racks, doors and the opening's frame (blender/scripts/build_bomb_bay.py). Visual only:
+## the racks' collision boxes stay. Without it the bay draws itself in boxes.
+const MODEL_PATH := "res://assets/models/bomb_bay.glb"
+
 const BAY_Z := -5.0
 ## Half-length of the door opening along the ship, and half-width across it.
 const DOOR_HALF_Z := 2.1
@@ -49,6 +53,10 @@ var _bombs: Array[Node3D] = []
 var _doors: Array[Node3D] = []
 var _falling: Array[Falling] = []
 var _mats: Dictionary = {}
+## The model's parts by name, once loaded; the bomb mesh is shared by every bomb.
+static var _model: PackedScene = null
+var _parts: Dictionary = {} # String -> MeshInstance3D
+var _fogless: Dictionary = {} # Material -> Material
 
 
 func _init() -> void:
@@ -62,8 +70,50 @@ func _ready() -> void:
 	_mats["door"] = GreyboxBuilder.make_material(Color(0.5, 0.48, 0.42), 0.6, 0.6)
 	_mats["bomb"] = GreyboxBuilder.make_material(Color(0.32, 0.36, 0.22), 0.3, 0.6)
 	_mats["band"] = GreyboxBuilder.make_material(Color(0.85, 0.7, 0.15), 0.2, 0.6)
+	_load_model()
 	_build_racks()
 	_build_doors()
+
+
+func _load_model() -> void:
+	if _model == null:
+		if not ResourceLoader.exists(MODEL_PATH):
+			return
+		_model = load(MODEL_PATH) as PackedScene
+	var art := _model.instantiate() as Node3D
+	for node: Node in art.find_children("*", "MeshInstance3D", true, false):
+		node.get_parent().remove_child(node)
+		node.owner = null
+		(node as MeshInstance3D).transform = Transform3D.IDENTITY
+		_parts[String(node.name)] = node
+	art.free()
+
+
+func _exit_tree() -> void:
+	for mi: MeshInstance3D in _parts.values():
+		mi.free()
+	_parts.clear()
+
+
+## A copy of a model part (sharing its mesh). Inside the ship the materials skip the fog, like
+## the rest of the ship's art; a falling bomb keeps them, out in the world.
+func _part(part_name: String, in_ship: bool) -> MeshInstance3D:
+	var src := _parts.get(part_name) as MeshInstance3D
+	if src == null:
+		return null
+	var mi := MeshInstance3D.new()
+	mi.name = part_name
+	mi.mesh = src.mesh
+	if in_ship:
+		for i: int in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i)
+			if m is BaseMaterial3D:
+				if not _fogless.has(m):
+					var c := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
+					c.disable_fog = true
+					_fogless[m] = c
+				mi.set_surface_override_material(i, _fogless[m])
+	return mi
 
 
 static func slot_position(s: int) -> Vector3:
@@ -91,8 +141,12 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: StringName, rot: Bas
 
 ## A WW2-style general-purpose bomb lying along local -Z (nose forward): a cylindrical body,
 ## rounded nose, box-fin tail and a yellow band.
-func make_bomb() -> Node3D:
+func make_bomb(in_ship: bool = true) -> Node3D:
 	var root := Node3D.new()
+	var art := _part("Bomb", in_ship)
+	if art != null:
+		root.add_child(art)
+		return root
 	var r := data.bomb_radius
 	var body_len := data.bomb_length * 0.62
 	var body := MeshInstance3D.new()
@@ -167,6 +221,8 @@ func _build_racks() -> void:
 		body.position = Vector3((x0 + x1) * 0.5, (top + DOOR_Y) * 0.5, zc)
 		body.add_child(cs)
 		add_child(body)
+		if not _parts.is_empty():
+			continue
 		for x: float in [x0, x1]:
 			for dz: float in [-0.5, 0.5]:
 				_box(self, Vector3(0.06, top - DOOR_Y, 0.06), Vector3(x, (top + DOOR_Y) * 0.5, zc + dz), &"frame")
@@ -180,6 +236,10 @@ func _build_racks() -> void:
 				for dz: float in [-0.5, 0.5]:
 					_box(self, Vector3(absf(xo - xc) + 0.03, 0.04, 0.04), Vector3((xo + xc) * 0.5, y, zc + dz), &"frame")
 				_box(self, Vector3(0.03, 0.03, 1.0), Vector3(xc, y, zc), &"frame")
+	for part_name: String in ["Bay_racks", "Bay_frame"]:
+		var art := _part(part_name, true)
+		if art != null:
+			add_child(art)
 	for s: int in data.capacity():
 		var b := make_bomb()
 		b.position = slot_position(s)
@@ -194,11 +254,15 @@ func _build_doors() -> void:
 		pivot.name = "BayDoor_%s" % ("Port" if side < 0.0 else "Starboard")
 		pivot.position = Vector3(side * DOOR_HALF_X, DOOR_Y, 0.0)
 		add_child(pivot)
+		_doors.append(pivot)
+		var art := _part("Bay_door_port" if side < 0.0 else "Bay_door_stbd", true)
+		if art != null:
+			pivot.add_child(art)
+			continue
 		_box(pivot, Vector3(DOOR_HALF_X, 0.05, DOOR_HALF_Z * 2.0), Vector3(-side * DOOR_HALF_X * 0.5, 0.0, 0.0), &"door")
 		# Stiffening ribs on the outer face.
 		for k: int in 3:
 			_box(pivot, Vector3(0.05, 0.06, DOOR_HALF_Z * 2.0), Vector3(-side * DOOR_HALF_X * (0.2 + 0.3 * k), -0.05, 0.0), &"frame")
-		_doors.append(pivot)
 		# A skirt from the hinge line up to the hull, which curves up beyond the flat doors.
 		var hull_y := ShipDims.AXIS_Y - sqrt(maxf(pow(ShipDims.hull_radius(BAY_Z), 2.0) - DOOR_HALF_X * DOOR_HALF_X, 0.0)) - position.y
 		var h := hull_y - DOOR_Y
@@ -241,7 +305,7 @@ func _rpc_drop(_s: int, pos: Vector3, vel: Vector3) -> void:
 	var f := Falling.new()
 	f.pos = pos
 	f.vel = vel
-	f.node = make_bomb()
+	f.node = make_bomb(false)
 	g.world.add_child(f.node)
 	# Nose forward along the ship to begin with, then it tips to follow its velocity.
 	f.node.transform = Transform3D(g.ship_controller.display_pose.basis, pos)

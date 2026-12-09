@@ -9,6 +9,9 @@ var root: Node3D
 var body: StaticBody3D
 var _materials: Dictionary = {} # StringName -> Material
 var _instances: Dictionary = {} # StringName -> Array of Transform3D
+## False while building a space whose art model replaces its grey-box look (IMPLEMENTATION.md
+## §5.3): boxes then only make colliders, and mesh() adds nothing.
+var visuals: bool = true
 
 
 func _init(p_root: Node3D) -> void:
@@ -31,7 +34,7 @@ func get_material(key: StringName) -> Material:
 
 ## A box centred at `centre`. `key` = &"" gives an invisible collider.
 func box(centre: Vector3, size: Vector3, key: StringName, collide: bool = true, rot: Basis = Basis.IDENTITY) -> void:
-	if key != &"":
+	if key != &"" and visuals:
 		var list: Array = _instances[key]
 		list.append(Transform3D(rot * Basis.from_scale(size), centre))
 	if collide:
@@ -53,10 +56,14 @@ func strut(a: Vector3, b: Vector3, thickness: float, key: StringName) -> void:
 
 ## A standalone mesh instance (for named parts such as *_glass, or non-box shapes).
 func mesh(m: Mesh, xform: Transform3D, key: StringName, node_name: String = "") -> MeshInstance3D:
+	if not visuals:
+		return null
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.transform = xform
 	mi.material_override = _materials[key]
+	if key == &"glass":
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if node_name != "":
 		mi.name = node_name
 	root.add_child(mi)

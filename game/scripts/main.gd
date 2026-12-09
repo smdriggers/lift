@@ -9,6 +9,7 @@ extends Node
 ##   --pitch=DEG                          initial look pitch
 ##   --camera=outside                     fixed camera outside the hull
 ##   --camera=car                         fixed camera off the control car's port bow, a little below it
+##   --camera=gondola                     fixed camera off starboard engine gondola 2's bow
 ##   --camera=bay                         fixed camera under the bomb bay, looking up at its doors
 ##   --autotest-shot=PATH [--shot-delay=S]  save a screenshot, then quit
 ##   --autotest-net=S [--autowalk]        client check: players replicated and ship moving
@@ -23,6 +24,15 @@ extends Node
 ##   --debug-holes                        host: hole the gas cells after 1 s
 ##   --debug-engine-fire                  host: set engine 1 on fire after 1 s
 ##   --start-altitude=M --fog-countdown=S override the start altitude and fog clock
+##   --port=N                             host/join on port N (tests beside a running game)
+##   --autotest-dorsal                    walk the dorsal catwalk forward from amidships
+##   --camera=dorsal                      a fixed camera above and aft of the dorsal gun position
+##   --no-clouds                          no volumetric clouds (frame-time comparison)
+##   --dump-layout[=PATH]                 write the grey-box layout the Blender scripts build from
+##                                        (default blender/data/ship_layout.json) and quit
+##   --debug-lightning                    host: a strike ahead of the ship after 1.5 s, held lit
+##   --start-heading=D                    host: compass heading at the start
+##   --time=H --clouds=C --storm=S        host: hour of day (0-24), cloud cover and storm (0-1)
 ##   --autotest-fog                       sink into the fog floor; check countdown and loss
 ##   --autotest-crew                      shoot the chin-turret gunner; check death and keel respawn
 ##   --no-crew                            no AI crew aboard (every station starts free)
@@ -101,7 +111,11 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	game.debug_station = str(_args.get("station", ""))
 	game.debug_no_crew = _args.has("no-crew")
 	game.debug_start_altitude = _arg_float("start-altitude", NAN)
+	game.debug_start_heading = _arg_float("start-heading", 0.0)
+	game.debug_lightning = _args.has("debug-lightning")
+	game.debug_no_clouds = _args.has("no-clouds")
 	game.debug_fog_countdown = _arg_float("fog-countdown", -1.0)
+	game.net_sky = Vector3(_arg_float("time", game.net_sky.x), _arg_float("clouds", game.net_sky.y), _arg_float("storm", game.net_sky.z))
 	game.debug_autogun = _args.has("autogun")
 	game.combat_enabled = not _args.has("no-enemies")
 	add_child(game)
@@ -111,13 +125,17 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		"solo":
 			err = Net.start_solo()
 		"host":
-			err = Net.start_host(Net.DEFAULT_PORT, str(_args.get("bind", "*")))
+			err = Net.start_host(int(_args.get("port", Net.DEFAULT_PORT)), str(_args.get("bind", "*")))
 		"client":
-			err = Net.join(address)
+			err = Net.join(address, int(_args.get("port", Net.DEFAULT_PORT)))
 	if err != OK:
 		_back_to_menu("Could not start %s: %s" % [mode, error_string(err)])
 		return
 	print("[net] started as %s (peer id %d)" % [mode, multiplayer.get_unique_id()])
+
+	if _args.has("dump-layout"):
+		_dump_layout(str(_args.get("dump-layout", "")))
+		return
 
 	if mode == "client":
 		multiplayer.connection_failed.connect(_on_connection_failed)
@@ -131,6 +149,13 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	elif str(_args.get("camera", "")) == "car":
 		var c := Vector3(0.0, game.ship.car_floor_y + 1.0, game.ship.car_z)
 		game.use_outside_camera(c + Vector3(-8.0, -3.0, -9.0), c)
+	elif str(_args.get("camera", "")) == "gondola":
+		var gc := game.ship.gondola_centre(1)
+		game.use_outside_camera(gc + Vector3(6.5, -1.5, -8.0), gc + Vector3(0.0, 0.0, 0.5))
+	elif str(_args.get("camera", "")) == "dorsal":
+		var zt := game.ship.dorsal_gun_z
+		var top := Vector3(0.0, ShipDims.AXIS_Y + ShipDims.hull_radius(zt), zt - 0.8)
+		game.use_outside_camera(top + Vector3(0.0, 3.6, 5.2), top)
 	elif str(_args.get("camera", "")) == "bay":
 		game.use_outside_camera(Vector3(-9.0, -9.0, BombBay.BAY_Z + 7.0), Vector3(0.0, 0.0, BombBay.BAY_Z))
 	if _args.has("autotest-shot"):
@@ -145,6 +170,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_buoyancy()
 	if _args.has("autotest-walk"):
 		_autotest_walk()
+	if _args.has("autotest-dorsal"):
+		_autotest_dorsal()
 	if _args.has("autotest-comms"):
 		_autotest_comms()
 	if _args.has("autotest-dc"):
@@ -253,8 +280,8 @@ func _autotest_client(seconds: float) -> void:
 			if st.occupant == b.occupant_id() and b.position.distance_to(st.stand_transform().origin) < 0.3:
 				posted += 1
 	var ok := count >= 2 and moved > 5.0 and host_player != null and multiplayer.get_unique_id() != 1 and bots.size() >= 1 and posted >= 1
-	print("NET_TEST %s players=%d ship_moved=%.1fm host_player=%s peer_id=%d bots=%d at_posts=%d" % [
-		"PASS" if ok else "FAIL", count, moved, host_player != null, multiplayer.get_unique_id(), bots.size(), posted])
+	print("NET_TEST %s players=%d ship_moved=%.1fm host_player=%s peer_id=%d bots=%d at_posts=%d sky=%s" % [
+		"PASS" if ok else "FAIL", count, moved, host_player != null, multiplayer.get_unique_id(), bots.size(), posted, game.net_sky])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -284,12 +311,12 @@ func _autotest_gunnery(seconds: float) -> void:
 	for st: Station in game.ship.stations.values():
 		if st is TurretStation:
 			guns.append("%s %d%%" % [st.name, int((st as TurretStation).health)])
-	var kinds := [0, 0, 0]
+	var kinds := [0, 0, 0, 0]
 	for k: int in game.gas_damage.net_kind:
 		kinds[k] += 1
 	print("  controls %s" % game.control_surfaces.status_text())
-	print("  %s\n  engines %s\n  guns %s\n  holes by patch point: keel %d  ladders %d  dorsal %d" % [
-		game.ship_controller.buoyancy_text(), game.engine_damage.status_text(), "  ".join(guns), kinds[0], kinds[1], kinds[2]])
+	print("  %s\n  engines %s\n  guns %s\n  holes by patch point: keel %d  ladders %d  dorsal %d  side catwalks %d" % [
+		game.ship_controller.buoyancy_text(), game.engine_damage.status_text(), "  ".join(guns), kinds[0], kinds[1], kinds[2], kinds[3]])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -514,11 +541,13 @@ func _autotest_aimer() -> void:
 	var target := game.world.targets[0]
 	sc.motion.position = Vector3(target.x, target.y + 400.0, target.z)
 	for k: int in 3:
-		await get_tree().physics_frame
-		await get_tree().physics_frame
+		# predicted_landing reads display_pose, which follows the motion only on a rendered frame,
+		# and this can run before the first one: move it with the ship.
+		sc.display_pose = sc.motion.get_transform()
 		var p := sight.predicted_landing()
 		if p.x != INF:
 			sc.motion.position += Vector3(target.x - p.x, 0.0, target.z - p.z)
+	sc.display_pose = sc.motion.get_transform()
 	var t := 0.0
 	var opened := false
 	while game.targets_struck() < 1 and t < 40.0:
@@ -653,11 +682,12 @@ func _autotest_holes() -> void:
 	var p := game.local_player()
 	var z := ShipDims.gas_cell_z(9) - 2.0
 	var r := ShipDims.hull_radius(z)
-	# One hit on the starboard flank, one on top.
-	for hit: Vector3 in [Vector3(r * 0.95, ShipDims.AXIS_Y + 3.0, z), Vector3(-0.5, ShipDims.AXIS_Y + r * 0.97, z)]:
+	# One hit high on the starboard flank, one on top, one square on the port flank.
+	for hit: Vector3 in [Vector3(r * 0.95, ShipDims.AXIS_Y + 3.0, z), Vector3(-0.5, ShipDims.AXIS_Y + r * 0.97, z), Vector3(-r * 0.99, ShipDims.AXIS_Y + 0.5, z)]:
 		game.register_ship_hit(ShipFrame.ship_to_world_point(sc.display_pose, hit))
 	await get_tree().physics_frame
-	var kinds_ok := gd.net_kind.size() == 2 and gd.kind_of(0) == GasDamage.Kind.FACE and gd.kind_of(1) == GasDamage.Kind.DORSAL
+	var kinds_ok := gd.net_kind.size() == 3 and gd.kind_of(0) == GasDamage.Kind.FACE and gd.kind_of(1) == GasDamage.Kind.DORSAL \
+		and gd.kind_of(2) == GasDamage.Kind.SIDE
 	var results := PackedStringArray()
 	for id: int in gd.net_points.size():
 		var point := gd.net_points[id]
@@ -668,9 +698,12 @@ func _autotest_holes() -> void:
 			for rl: Vector2 in game.ship.ring_ladders:
 				if absf(rl.x - ring) < 0.01:
 					feet = Vector3(rl.y * ShipGreybox.SHAFT_X, point.y - p.head.position.y, ring)
+		elif gd.kind_of(id) == GasDamage.Kind.SIDE:
+			# On the side catwalk opposite the hole.
+			feet = Vector3(signf(point.x) * ShipDims.side_catwalk_x(point.z), ShipDims.side_catwalk_y() + 0.05, point.z)
 		else:
 			# On the dorsal catwalk beside the hole.
-			feet = Vector3(signf(point.x) * 0.5, ShipDims.dorsal_floor_y(point.z) + 0.05, point.z + 0.6)
+			feet = Vector3(signf(point.x) * 0.15, ShipDims.dorsal_floor_y(point.z) + 0.05, point.z + 0.6)
 		p.position = feet
 		p.velocity = Vector3.ZERO
 		for k: int in 3:
@@ -682,7 +715,7 @@ func _autotest_holes() -> void:
 		p.debug_hold_interact = true
 		await get_tree().create_timer(sc.buoyancy_data.patch_time + 0.8).timeout
 		p.debug_hold_interact = false
-		results.append("%s focused=%s patched=%s" % [["keel", "ladder", "dorsal"][gd.kind_of(id)], focused, gd.net_open[id] == 0])
+		results.append("%s focused=%s patched=%s" % [["keel", "ladder", "dorsal", "side"][gd.kind_of(id)], focused, gd.net_open[id] == 0])
 	var ok := kinds_ok and gd.open_count() == 0 and sc.net_open_holes == 0
 	print("HOLES_TEST %s kinds ok=%s  %s" % ["PASS" if ok else "FAIL", kinds_ok, "  ".join(results)])
 	get_tree().quit(0 if ok else 1)
@@ -891,15 +924,15 @@ func _autotest_dc() -> void:
 	var r := ShipDims.hull_radius(z)
 	var zk := ShipDims.gas_cell_z(5)
 	var rk := ShipDims.hull_radius(zk)
-	# Holes worked from a ring ladder, the dorsal catwalk and the keel.
+	# Holes worked from a ring ladder, the dorsal catwalk, the keel and a side catwalk.
 	for hit: Vector3 in [Vector3(r * 0.95, ShipDims.AXIS_Y + 3.0, z), Vector3(-0.5, ShipDims.AXIS_Y + r * 0.97, z),
-			Vector3(rk * 0.3, ShipDims.AXIS_Y - rk * 0.95, zk)]:
+			Vector3(rk * 0.3, ShipDims.AXIS_Y - rk * 0.95, zk), Vector3(-rk * 0.99, ShipDims.AXIS_Y + 0.5, zk)]:
 		game.register_ship_hit(ShipFrame.ship_to_world_point(sc.display_pose, hit))
 	game.engine_damage.sim.ignite(1)
 	for k: int in 3:
 		game.control_surfaces.register_hit(ControlSurfaceSim.RUDDER)
 	await get_tree().physics_frame
-	var kinds := [gd.kind_of(0), gd.kind_of(1), gd.kind_of(2)]
+	var kinds := [gd.kind_of(0), gd.kind_of(1), gd.kind_of(2), gd.kind_of(3)]
 	var riggers := 0
 	for b: CrewBot in game.bots():
 		if b.damage_control:
@@ -917,7 +950,7 @@ func _autotest_dc() -> void:
 	for b: CrewBot in game.bots():
 		if b.damage_control:
 			tasks.append("%s: %s" % [b.crew_name, b.net_task])
-	var ok: bool = done and riggers >= 2 and kinds == [GasDamage.Kind.FACE, GasDamage.Kind.DORSAL, GasDamage.Kind.KEEL]
+	var ok: bool = done and riggers >= 2 and kinds == [GasDamage.Kind.FACE, GasDamage.Kind.DORSAL, GasDamage.Kind.KEEL, GasDamage.Kind.SIDE]
 	print("DC_TEST %s riggers=%d hole kinds=%s all fixed=%s in %.0f s (sim)  holes open=%d  engine 2 burning=%s %.2f  rudder %.2f  claims left=%d\n  %s" % [
 		"PASS" if ok else "FAIL", riggers, kinds, done, sim_s, gd.open_count(), game.engine_damage.is_burning(1),
 		game.engine_damage.health_fraction(1), game.control_surfaces.health_fraction(ControlSurfaceSim.RUDDER), game.job_claims.size(), "\n  ".join(tasks)])
@@ -1004,6 +1037,26 @@ func _has_climb(g: ShipNavGraph, id: int) -> bool:
 	return false
 
 
+## Walk forward along the dorsal catwalk from amidships, past several ring-ladder landings, and
+## check the player covers the distance and is still on the plank.
+func _autotest_dorsal() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var p := game.local_player()
+	var z0 := 20.0
+	p.position = Vector3(0.0, ShipDims.dorsal_floor_y(z0) + 0.05, z0)
+	p.rotation.y = 0.0
+	await get_tree().create_timer(0.5).timeout
+	p.debug_autowalk = true
+	await get_tree().create_timer(8.0).timeout
+	p.debug_autowalk = false
+	await get_tree().create_timer(0.3).timeout
+	var moved := z0 - p.position.z
+	var on_plank := absf(p.position.x) <= ShipDims.DORSAL_HALF_WIDTH + 0.05 		and absf(p.position.y - ShipDims.dorsal_floor_y(p.position.z)) < 0.2
+	var ok := moved > 15.0 and on_plank
+	print("DORSAL_TEST %s walked %.1f m forward, on the plank=%s at %s" % ["PASS" if ok else "FAIL", moved, on_plank, p.position])
+	get_tree().quit(0 if ok else 1)
+
+
 func _autotest_gondola() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var st := game.ship.stations
@@ -1058,7 +1111,8 @@ func _autotest_crew() -> void:
 		await get_tree().create_timer(0.1).timeout
 	await get_tree().create_timer(0.3).timeout
 	var died := p.is_dead()
-	var freed := turret.occupant == 0
+	# Let go of: an AI gunner may already have taken it over.
+	var freed := turret.occupant != p.peer_id
 	await get_tree().create_timer(p.data.respawn_delay + 1.0).timeout
 	var on_keel := absf(p.position.z) < 3.0 and absf(p.position.y - ShipDims.keel_floor_y(p.position.z)) < 0.3
 	var ok := was_gunner and health0 == p.data.max_health and died and freed and not p.is_dead() 		and p.vitals.health == p.data.max_health and on_keel and p.station == null
@@ -1241,3 +1295,15 @@ func _build_menu() -> void:
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_status)
+
+
+## The grey-box layout as JSON, for blender/scripts/build_keel.py and friends.
+func _dump_layout(path: String) -> void:
+	if path == "" or path == "true":
+		path = ProjectSettings.globalize_path("res://").path_join("../blender/data/ship_layout.json").simplify_path()
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(game.ship.layout, "	"))
+	f.close()
+	print("LAYOUT_DUMPED %s" % path)
+	get_tree().quit()

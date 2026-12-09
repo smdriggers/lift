@@ -104,7 +104,7 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 
 | Space | Location | Stations / contents | Status |
 |---|---|---|---|
-| **Control car: bridge** | Front gondola, forward room. **[Decided]** Streamlined, Airstream-like: the lower edges curve round into the belly and the nose is rounded. The bridge is glazed floor to ceiling, and the glass wraps round the curved lower edges and the nose, so you can see down past your feet while lining up a bombing run. | Helm (rudder) wheel, elevator (altitude) wheel, gas-venting control, ballast release, engine telegraphs, compass, speaking tubes | Decided (ballast release here: Proposed) |
+| **Control car: bridge** | Front gondola, forward room. **[Decided]** Streamlined, Airstream-like: the lower edges curve round into the belly and the nose is rounded in plan, almost a half circle, like the real cars in the reference photos. The bridge is glazed floor to ceiling, and the glass wraps round the curved lower edges and the nose, so you can see down past your feet while lining up a bombing run. | Helm (rudder) wheel, elevator (altitude) wheel, gas-venting control, ballast release, engine telegraphs, compass, speaking tubes | Decided (ballast release here: Proposed) |
 | **Control car: nav & comms** | Front gondola, separate room aft of the bridge | Chart tables, radio operator's desk and set, gauge panel, pigeon crate | Decided |
 | **Chin turret** | Pokes out of the keel forward of and above the control gondola | 1 turret gun | Decided |
 | **Keel corridor** | Full length, bottom of hull | Main walkway, tanks, ballast bags, berths, quarters. Crew quarters are open bays beside the walkway inside the keel frame: cots, folding tables, and hammocks slung parallel to the walkway along its side (`refs/keel-crew-quarters.jpg`) | Decided |
@@ -127,9 +127,10 @@ There are no dedicated gun gondolas. **[Decided]** (deprecated)
 ### 5.3 Traversal [Decided]
 - Internal catwalks run the length of the ship. External catwalks lead out to the engine gondolas.
 - A ladder or shaft connects the control car to the keel.
-- **Ring ladders [Decided]:** a ladder runs up at each frame ring, in the gap between two gas cells, from the keel to the dorsal catwalk (`refs/hull-ring-ladders.jpg`). From a ladder you can reach the end faces of the cells either side of it, at any height.
-- **Dorsal catwalk [Decided]:** runs along the top of the ship inside the envelope, above the cells. It goes forward to the observation point and dorsal gun, which sit on top of the envelope up a short ladder.
-- **[Proposed, future]** **Side catwalks** along both flanks at about mid-height, between the cells and the envelope.
+- **Ring ladders [Decided]:** a ladder runs up at each frame ring, in the gap between two gas cells, from the keel to the dorsal catwalk (`refs/hull-ring-ladders.jpg`). They're rope ladders: wooden rungs lashed between two hemp ropes, held taut from the keel to the catwalk, so they climb like any other ladder (the user's call, 2026-12-09). From a ladder you can reach the end faces of the cells either side of it, at any height.
+- **Dorsal catwalk [Decided]:** runs along the top of the ship inside the envelope, above the cells. It goes forward to the observation point and dorsal gun, which sit on top of the envelope up a short ladder. It's minimal (the user's call, 2026-12-09): a single 0.6 m plank with a handline on one side only, and the ring ladders come up beside it onto small landings.
+- **Dorsal gun position:** after `refs/dorsal-platform-photo.webp`: a slatted deck let into the envelope's back, the envelope's fabric folded back round the opening, a single low wire round the open sides, slatted standing crescents and the ladder's hatch at the aft end.
+- **Side catwalks [Decided]:** a narrow catwalk (0.5 m) along each flank at mid-height, between the cells and the envelope. Its outer edge is against the envelope (just inside the frame rings); there's no rail on the inside, over the drop beside the cells. **[Proposed]** A narrow cross-gangway at every ring ladder spans the gap between two cells from flank to flank; you step off the ladder onto it sideways. Holes square on the flanks are patched from the side catwalks.
 
 ### 5.4 Mood along the ship [Decided]
 Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in in the middle (comms: leather seats, canvas bunk, overhead pipes). Raw and industrial at the engines. See `zeppelin-blender-brief.md`.
@@ -228,7 +229,7 @@ One invented design:
   - The bomb release panel stands on the catwalk at the bay's forward end. It works the door lever and releases a single bomb, a stick of six, or a salvo of everything left.
   - Bombs only leave with the doors fully open; closing them stops a stick. Bombs go bottom row first, alternating port and starboard.
   - The standard bomb is 250 lb (113 kg), so a full load is about 2.7 t. Each bomb's weight leaves the ship the moment it drops.
-  - No AI bomb aimer yet: bots can't be posted to the release panel.
+  - ~~No AI bomb aimer yet.~~ A bot can be posted to the bombsight (the AI bomb aimer, §4); the release panel isn't a post.
 - **[Proposed]**
   - ~~A bombsight station in the bomb-bay floor: the bomb aimer guides the ship over the target by calling corrections to the bridge.~~ **[Decided]** The bombsight is only an aiming reticle: looking down through the hull floor, it marks where a bomb dropped now is expected to land. **[Decided]** It's an eye-to-lens view: black but for a round lens with a little fisheye toward the edge and graduated crosshairs, and the landing zone is what you see under the crosshairs. Lining the ship up is left to the crew talking to the bridge. Built as the station "Bombsight" at the aft end of the bay (IMPLEMENTATION.md §14).
   - **[Proposed]** Ground targets, for now: painted red-and-white target rings (outer ring 30 m in radius). **[Decided]** The test sky has only five islands, all within 4 km of the start, and every one has a target ring. A bomb landing inside a ring strikes it; the ring turns black and the status line counts struck rings. Real mission targets come with the mission data (M6).
@@ -269,6 +270,7 @@ Damage is located: a hit damages the part it struck.
 - Exposed structure and machinery everywhere, functional and visible. Lattice girders are the main motif.
 - Materials: cool grey metal and aluminum against warm brass, copper, leather and wood.
 - Sparse, hard lighting with deep shadows inside the hull.
+- **Sky and weather [Decided]:** the sky outside ranges across the whole day and every weather: night, dawn, midday and brilliant sunsets; cloudless to fully overcast; clear to stormy. Lighting must work in all of them, and at night the ship's own lamps carry the interior.
 - All gondolas feel cramped.
 - Rain on the control car glass (a dedicated shader; the glass is separate meshes).
 - Full brief: `zeppelin-blender-brief.md`. References: `refs/`.
@@ -289,3 +291,4 @@ Damage is located: a hit damages the part it struck.
 - Enemy roster beyond fighters.
 - Airship vs. airship design (heavy guns, enemy crews).
 - Story, factions and setting names.
+- Weather and time of day in play: does a sortie pick them, do they change during it, and do they affect flight, visibility or combat (storm turbulence, lightning, night gunnery)? For now they are visual only.

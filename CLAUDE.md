@@ -49,6 +49,8 @@ Full layout: `IMPLEMENTATION.md` §2.
 
 ## Blender work (via Blender MCP)
 - Start each session with `get_addon_status` and `get_scene_info`.
+- Models must fit the playable grey-box: gameplay (collision, ladders, stations, nav graph) still comes from `ship_greybox.gd` / `ship_dims.gd`, and art is visual only for now. The dimensions table and coordinate mapping are in `zeppelin-blender-brief.md`; the rule is in `IMPLEMENTATION.md` §5.3.
+- Run `git lfs install` once before committing the first `.blend` (`.gitattributes` already routes `*.blend` and `*.glb` through LFS).
 - Build with idempotent Python scripts saved in `blender/scripts/build_<asset>.py`, or with Geometry Nodes. Avoid one-off manual edits. If you prototype code through `execute_blender_code`, save the final version to the repo.
 - Make modular kits, grey-box at the correct scale first, and work in meters.
 - Use `look` often to check your work visually.
@@ -62,15 +64,15 @@ Full layout: `IMPLEMENTATION.md` §2.
 Godot is the `_console.exe` in the install folder above. Run these from the repo root. Full list: `IMPLEMENTATION.md` §9 to §12.
 - Tests: `<godot> --headless --path game -s res://tests/run_tests.gd`. They must pass before committing.
 - After adding or renaming a `class_name`, rescan first: `<godot> --headless --path game --import`.
-- Check visually with `-- --solo --view=<bridge|bridge_stbd|nav|ladder|keel_aft|keel_mid|turret|gondola_N|gondola_walk_N|top_ladder|nose_ladder|tail_ladder|ladder_base|turret_ladder|dorsal|dorsal_gun_ladder|quarters|ballast_fwd|bomb_bay|bomb_bay_port> --autotest-shot=<scratchpad png>`, then view the PNG.
+- Write the art layout with `--dump-layout` (then rerun the `blender/scripts/build_*.py` that use it). Check visually with `-- --solo --view=<bridge|bridge_stbd|catwalk_N|nav|ladder|keel_aft|keel_mid|turret|gondola_N|gondola_walk_N|top_ladder|nose_ladder|tail_ladder|ladder_base|turret_ladder|dorsal|dorsal_gun_ladder|quarters|ballast_fwd|bomb_bay|bomb_bay_port|side_catwalk|side_gangway> --autotest-shot=<scratchpad png>`, then view the PNG.
 - Check gunnery with `--solo --station=ChinTurret --autogun --autotest-gunnery=90` and the bridge with `--solo --autotest-bridge`.
 - Check buoyancy, damage and the fog floor with `--solo --no-enemies --autotest-buoyancy`, `--solo --no-enemies --no-crew --autotest-damage` and `--solo --start-altitude=40 --fog-countdown=10 --autotest-fog`.
 - Check crew and gondolas with `--solo --no-enemies --autotest-crew` and `--solo --no-enemies --autotest-gondola`, engine damage with `--solo --no-enemies --autotest-engine`, turrets with `--solo --no-enemies --autotest-jam` and `--autotest-turret`, holes on cell faces and tops with `--solo --no-enemies --autotest-holes`, control surfaces with `--solo --no-enemies --no-crew --autotest-controls`, and trim with `--solo --no-enemies --autotest-trim`.
 - Check AI crew with `--solo --no-enemies --autotest-nav`, `--autotest-comms`, `--autotest-dc`, `--autotest-botdeath`, `--autotest-helm`, and `--solo --no-enemies --no-crew --autotest-walk`. `--autotest-damage` also needs `--no-crew` (the riggers would patch its holes). `--no-crew` starts with no AI aboard.
-- Check the bomb bay with `--solo --no-enemies --no-crew --autotest-bombs`, the bombsight with `--autotest-bombsight` (add `--debug-over-island` to drop onto an island) and target rings with `--autotest-target`, all with `--no-crew` (the AI aimer works the doors). Check the AI bomb aimer with `--solo --no-enemies --autotest-aimer`. `--camera=bay --debug-bay-doors` looks up at the open doors; `--camera=car` looks at the control car.
-- Check differential thrust with `--solo --no-enemies --autotest-pivot`.
+- Check the bomb bay with `--solo --no-enemies --no-crew --autotest-bombs`, the bombsight with `--autotest-bombsight` (add `--debug-over-island` to drop onto an island) and target rings with `--autotest-target`, all with `--no-crew` (the AI aimer works the doors). Check the AI bomb aimer with `--solo --no-enemies --autotest-aimer`. `--camera=bay --debug-bay-doors` looks up at the open doors; `--camera=car` looks at the control car. `--camera=dorsal` looks down on the dorsal gun position.
+- Check differential thrust with `--solo --no-enemies --autotest-pivot`, and walking the dorsal catwalk with `--solo --no-enemies --no-crew --autotest-dorsal`.
 - In-game debug keys: F1 turns enemy fighters on/off (host), F2 is an outside orbit camera (mouse orbits, wheel zooms), F3 hides the HUD. `--debug-orbit` starts in the orbit view. Check them with `--solo --autotest-debug`.
-- Check networking with a headless `--host --bind=127.0.0.1 --autotest-host=10` plus `--join=127.0.0.1 --autotest-net=7 --autowalk`.
+- Check networking with a headless `--host --bind=127.0.0.1 --autotest-host=10` plus `--join=127.0.0.1 --autotest-net=7 --autowalk`. Add the same `--port=N` to both if a game is already running.
 
 ## Workflow
 - Remote: `origin` = https://github.com/smdriggers/lift.git, branch `main`.
