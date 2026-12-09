@@ -52,7 +52,11 @@ const CELL_GAP := 1.6
 const CELL_ABOVE_KEEL := 2.8
 ## The dorsal catwalk floor sits this far below the top of the hull.
 const DORSAL_BELOW_TOP := 2.2
-const DORSAL_HALF_WIDTH := 1.1
+## A single 0.6 m plank (the user's call, 2026-12-09): ring ladders top out on small landings beside it.
+const DORSAL_HALF_WIDTH := 0.3
+## The landing at the top of each ring ladder (and the foot of the dorsal-gun ladder) reaches this
+## far out from the centreline, on the ladder's side.
+const DORSAL_LANDING_X := 1.25
 
 
 static func frame_spacing() -> float:

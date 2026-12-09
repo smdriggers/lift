@@ -42,6 +42,7 @@ kit.MATS.update({
     "M_KeelAlu": ((0.6, 0.61, 0.62), 0.75, 0.42, 0.0, False),
     "M_Wire": ((0.35, 0.36, 0.38), 0.8, 0.4, 0.0, False),
     "M_DeckWood": ((0.5, 0.38, 0.25), 0.0, 0.75, 0.0, False),
+    "M_Envelope": ((0.72, 0.73, 0.74), 0.3, 0.55, 0.0, False),
 })
 lattice = keel.lattice
 
@@ -173,8 +174,11 @@ def build_frame(parts, lay):
 
 # --- Dorsal catwalk -----------------------------------------------------------------------------
 def build_dorsal(parts, lay):
+    """Minimal, after refs/hull-catwalk.jpg: one perforated plank on a single lattice girder,
+    hung from the rings on wires; a handline on the port side only; small plates where the
+    ladders come up."""
     fr = lay["frame"]
-    rings = fr["rings"]
+    ay = fr["axis_y"]
     chunks = {}
     z0 = lay["dorsal"][0]["za"]
 
@@ -185,24 +189,28 @@ def build_dorsal(parts, lay):
             parts.append(chunks[k])
         return chunks[k]
 
+    def hull_top(z):
+        return ay + keel.kit.hull_radius(z) - 0.3
+
+    since_post = 99.0
     for d in lay["dorsal"]:
         s = Run((0.0, d["ya"], d["za"]), (0.0, d["yb"], d["zb"]))
         p = part_for(s.c.z)
         hw = d["hw"]
-        # Boards along the walk, on a bearer at the segment's start.
-        x0, x1 = d["x0"], d["x1"]
-        nb = max(1, round((x1 - x0) / 0.2))
-        bw = (x1 - x0) / nb
-        for j in range(nb):
-            xc = x0 + bw * (j + 0.5)
-            p.box(s.p(xc, -0.02, 0.0), (bw - 0.012, 0.04, s.len - 0.006), "M_DeckWood", s.rot)
-        p.box(s.p(0.0, -0.07, -s.h + 0.04), (2 * hw, 0.06, 0.06), ALU, s.rot)
-        # Side trusses: bottom chord at the deck edge, top chord the handrail.
-        for sx in (-1.0, 1.0):
-            lattice(p, s.p(sx * hw, 0.5, -s.h), s.p(sx * hw, 0.5, s.h), 1.0, s.rot @ Vector((0.0, 1.0, 0.0)),
-                    chord=0.04, diag=0.02, pitch=0.8)
-    # Hangers from the main rings: from each deck edge up to the nearest ring joint.
-    for z, r in rings:
+        perf_plank(p, s, hw, 0.1, cell=0.2, hole=0.06)
+        lattice(p, s.p(0.0, -0.2, -s.h), s.p(0.0, -0.2, s.h), 0.3, s.rot @ Vector((0.0, 1.0, 0.0)),
+                chord=0.035, diag=0.016, pitch=1.6)
+        # Port handline: a wire at 1 m on thin stanchions about every 2.5 m.
+        if not d["open"][0]:
+            if since_post > 2.4:
+                p.strut(s.p(-hw, 0.0, -s.h), s.p(-hw, 1.0, -s.h), 0.022, ALU)
+                since_post = 0.0
+            p.strut(s.p(-hw, 1.0, -s.h), s.p(-hw, 1.0, s.h), 0.01, "M_Wire")
+        else:
+            since_post = 99.0
+        since_post += s.len
+    # Wire hangers from each ring's top joints down to the plank's edges.
+    for z, r in fr["rings"]:
         segs = [d for d in lay["dorsal"] if d["za"] - 0.01 <= z <= d["zb"] + 0.01]
         if not segs:
             continue
@@ -210,19 +218,29 @@ def build_dorsal(parts, lay):
         t = (z - d["za"]) / max(1e-4, d["zb"] - d["za"])
         y = d["ya"] + (d["yb"] - d["ya"]) * t
         p = part_for(z)
-        pts = ring_pts(fr, z, r)
+        top_y = ay + r - 0.05
         for sx in (-1.0, 1.0):
-            base = Vector((sx * d["hw"], y + 1.0, z))
-            top = max((q for q in pts if q.x * sx > 0.0), key=lambda q: q.y - abs(q.x) * 0.3)
-            p.strut(base, top, 0.05, ALU)
-            p.strut(Vector((sx * d["hw"], y, z)), top, 0.008, "M_Wire")
+            p.strut(Vector((sx * d["hw"], y - 0.03, z)), Vector((sx * 0.9, top_y - 0.1, z)), 0.008, "M_Wire")
+        p.strut(Vector((-d["hw"] - 0.05, y - 0.05, z)), Vector((d["hw"] + 0.05, y - 0.05, z)), 0.04, ALU)
+    # Landing plates beside the plank, on a bracket under each.
+    for L in lay["dorsal_landings"]:
+        side, y = L["side"], L["y"]
+        xi, xo = side * L["x_in"], side * L["x_out"]
+        zc = (L["z0"] + L["z1"]) * 0.5
+        s = Run((xi, y, zc), (xo, y, zc))
+        p = part_for(zc)
+        cleat_plank(p, s, (L["z1"] - L["z0"]) * 0.5, pitch=0.2)
+        p.strut(Vector((xo, y - 0.04, zc)), Vector((xi * 0.3, y - 0.3, zc)), 0.035, ALU)
+        p.strut(Vector((xo, y, L["z1"] - 0.03)), Vector((xo, y + 1.0, L["z1"] - 0.03)), 0.022, ALU)
+        p.strut(Vector((xo, y + 1.0, L["z1"] - 0.03)), Vector((xo, hull_top(zc), L["z1"] - 0.03)), 0.008, "M_Wire")
     for pos in lay["dorsal_lamps"]:
         p = part_for(pos[2])
-        lamp(p, pos, Vector((pos[0], pos[1] + 0.6, pos[2])))
-        p.strut(Vector((-1.0, pos[1] + 0.6, pos[2])), Vector((1.0, pos[1] + 0.6, pos[2])), 0.03, ALU)
+        lamp(p, pos, Vector((pos[0], hull_top(pos[2]), pos[2])))
     for z, y, hw in lay["dorsal_ends"]:
         p = part_for(z)
-        lattice(p, Vector((-hw, y + 0.5, z)), Vector((hw, y + 0.5, z)), 1.0, Vector((0.0, 1.0, 0.0)), chord=0.04, diag=0.02, pitch=0.8)
+        for sx in (-hw, hw):
+            p.strut(Vector((sx, y, z)), Vector((sx, y + 1.0, z)), 0.022, ALU)
+        p.strut(Vector((-hw, y + 1.0, z)), Vector((hw, y + 1.0, z)), 0.01, "M_Wire")
 
 
 # --- Side catwalks and cross-gangways ---------------------------------------------------------------
@@ -341,12 +359,149 @@ def build_ladders(parts, lay):
 
 
 # --- Gun platforms ---------------------------------------------------------------------------------
+def crescent(p, c, r0, r1, a0, a1, y, n=14, mat="M_DeckWood"):
+    """A C-shaped slatted standing ring about c (x, z), from angle a0 to a1 (0 = aft, +x side first)."""
+    for k in range(n):
+        t0 = a0 + (a1 - a0) * k / n
+        t1 = a0 + (a1 - a0) * (k + 0.82) / n
+        q = []
+        for r, t in ((r0, t0), (r1, t0), (r1, t1), (r0, t1)):
+            q.append(Vector((c[0] + r * math.sin(t), y, c[1] + r * math.cos(t))))
+        top = [p.v(v + Vector((0.0, 0.025, 0.0))) for v in q]
+        bot = [p.v(v) for v in q]
+        faces = [p.face(top, mat), p.face(list(reversed(bot)), mat)]
+        for j in range(4):
+            jj = (j + 1) % 4
+            faces.append(p.face([bot[j], bot[jj], top[jj], top[j]], mat))
+        p._solid(faces)
+    # Rim strips under the slats.
+    for r in (r0 + 0.02, r1 - 0.02):
+        pts = [Vector((c[0] + r * math.sin(a0 + (a1 - a0) * k / 12), y - 0.01, c[1] + r * math.cos(a0 + (a1 - a0) * k / 12))) for k in range(13)]
+        p.polyline(pts, 0.02, ALU, joints=False)
+
+
+def build_dorsal_gun(p, P, lay):
+    """After refs/dorsal-platform-photo.webp: a flat slatted deck let into the envelope's back,
+    canvas flaps laced up round its forward half, a single low wire on thin stanchions, a
+    slatted crescent to stand on round the gun and another aft to port, a centre board, and a
+    square hatch (the ladder's) with its lid thrown open."""
+    ay = lay["frame"]["axis_y"]
+    x0, x1, z0, z1, y = P["x0"], P["x1"], P["z0"], P["z1"], P["y"]
+    zc = (z0 + z1) * 0.5
+    r = keel.kit.hull_radius(zc)
+
+    def hull_y(x, z):
+        rr = keel.kit.hull_radius(z)
+        return ay + math.sqrt(max(rr * rr - x * x, 0.0))
+
+    # Deck: fine transverse slats, with the ladder hatch left open.
+    pitch = 0.07
+    n = round((z1 - z0) / pitch)
+    for k in range(n):
+        za = z0 + (z1 - z0) * k / n
+        zb = za + (z1 - z0) / n - 0.012
+        zm = (za + zb) * 0.5
+        spans = [(x0, x1)]
+        if P["hole"] and P["hole_z0"] - 0.01 < zm < P["hole_z1"] + 0.01:
+            spans = [(x0, P["hole_x0"]), (P["hole_x1"], x1)]
+        for xa, xb in spans:
+            if xb - xa > 0.02:
+                p.box(((xa + xb) * 0.5, y - 0.02, zm), (xb - xa, 0.03, zb - za), "M_Steel")
+    for xx in (x0 + 0.03, -0.6, 0.0, 0.6, x1 - 0.03):
+        p.box((xx, y - 0.06, zc), (0.05, 0.05, z1 - z0), ALU)
+    # Canvas skirt from the deck's edges down to the envelope, so it reads as let into the hull.
+    for sx, xe in ((-1.0, x0), (1.0, x1)):
+        nz = 8
+        for k in range(nz):
+            za = z0 + (z1 - z0) * k / nz
+            zb = z0 + (z1 - z0) * (k + 1) / nz
+            q = [Vector((xe, y - 0.04, za)), Vector((xe, y - 0.04, zb)),
+                 Vector((xe + sx * 0.35, hull_y(xe + sx * 0.35, zb) - 0.02, zb)),
+                 Vector((xe + sx * 0.35, hull_y(xe + sx * 0.35, za) - 0.02, za))]
+            for flip in (False, True):
+                p.face([p.v(v) for v in (reversed(q) if flip else q)], "M_Canvas")
+    for zf in (z0, z1):
+        q = [Vector((x0, y - 0.04, zf)), Vector((x1, y - 0.04, zf)), Vector((x1, hull_y(x1, zf), zf)), Vector((x0, hull_y(x0, zf), zf))]
+        for flip in (False, True):
+            p.face([p.v(v) for v in (reversed(q) if flip else q)], "M_Canvas")
+    # The envelope's own fabric, cut and folded back round the opening: a soft roll along each
+    # side, highest at the forward corners and dying away aft, and a low lip across the front.
+    zm = z0 + (z1 - z0) * 0.6
+    zr = z1 - 0.25
+
+    def fold(sx, xe, u, v):
+        """u 0..1 forward to aft, v 0..1 from the deck edge out over the fold to the envelope."""
+        z = z0 + 0.05 + (zr - z0 - 0.05) * u
+        h = 0.55 * (1.0 - u) ** 1.6 + 0.06
+        w = 0.25 + 0.35 * (1.0 - u)
+        x = xe + sx * w * v
+        base = y + (hull_y(x, z) - 0.02 - y) * v
+        return Vector((x, base + h * math.sin(math.pi * v) ** 0.8, z))
+
+    nu, nv = 10, 6
+    for sx, xe in ((-1.0, x0), (1.0, x1)):
+        grid = [[fold(sx, xe, i / nu, j / nv) for j in range(nv + 1)] for i in range(nu + 1)]
+        for i in range(nu):
+            for j in range(nv):
+                q = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]]
+                for flip in (False, True):
+                    p.face([p.v(v) for v in (reversed(q) if flip else q)], "M_Envelope")
+        p.polyline([grid[i][nv // 2] + Vector((0.0, 0.02, 0.0)) for i in range(nu + 1)], 0.03, "M_Rope", joints=False)
+    # Front lip: an arch of fabric between the two folds' forward ends.
+    nl = 10
+    lip_lo, lip_hi = [], []
+    for k in range(nl + 1):
+        t = k / nl
+        x = x0 + (x1 - x0) * t
+        hl = 0.6 * math.sin(math.pi * t) ** 0.5 * 0.35 + 0.25
+        lip_lo.append(Vector((x, y - 0.02, z0 + 0.02)))
+        lip_hi.append(Vector((x, y + hl, z0 - 0.15)))
+    for k in range(nl):
+        q = [lip_lo[k], lip_lo[k + 1], lip_hi[k + 1], lip_hi[k]]
+        for flip in (False, True):
+            p.face([p.v(v) for v in (reversed(q) if flip else q)], "M_Envelope")
+        q = [lip_hi[k], lip_hi[k + 1], Vector((lip_hi[k + 1].x, hull_y(lip_hi[k + 1].x, z0 - 0.6), z0 - 0.6)),
+             Vector((lip_hi[k].x, hull_y(lip_hi[k].x, z0 - 0.6), z0 - 0.6))]
+        for flip in (False, True):
+            p.face([p.v(v) for v in (reversed(q) if flip else q)], "M_Envelope")
+    # Thin stanchions and a single wire round the open sides and the aft end.
+    corners = [Vector((x0, y, zm)), Vector((x0, y, z1)), Vector((x1, y, z1)), Vector((x1, y, zm))]
+    for q0, q1 in zip(corners, corners[1:]):
+        m = max(1, round((q1 - q0).length / 0.9))
+        for k in range(m + 1):
+            b = q0.lerp(q1, k / m)
+            p.strut(b, b + Vector((0.0, 0.95, 0.0)), 0.02, ALU)
+        p.strut(q0 + Vector((0.0, 0.9, 0.0)), q1 + Vector((0.0, 0.9, 0.0)), 0.008, "M_Wire")
+    # Crescents: round the gun (open aft, where the gunner steps in) and one aft to port.
+    gun = (0.0, z0 + 0.15 + 0.85)
+    crescent(p, gun, 0.45, 0.8, math.radians(40), math.radians(320), y)
+    crescent(p, (x0 + 0.65, z1 - 0.9), 0.25, 0.55, math.radians(-150), math.radians(18), y, n=12)
+    # Centre board from the hatch forward to the gun ring.
+    p.box((0.0, y + 0.012, (gun[1] + 0.8 + z1 - 0.3) * 0.5), (0.3, 0.025, z1 - 0.3 - gun[1] - 0.8), "M_WoodDark")
+    # Hatch coaming and its lid, hinged on the aft edge and thrown open.
+    if P["hole"]:
+        hx0, hx1, hz0, hz1 = P["hole_x0"], P["hole_x1"], P["hole_z0"], P["hole_z1"]
+        for zz in (hz0, hz1):
+            p.box(((hx0 + hx1) * 0.5, y + 0.04, zz), (hx1 - hx0 + 0.06, 0.08, 0.04), "M_Steel")
+        for xx in (hx0, hx1):
+            p.box((xx, y + 0.04, (hz0 + hz1) * 0.5), (0.04, 0.08, hz1 - hz0), "M_Steel")
+        lid_c = Vector(((hx0 + hx1) * 0.5, y + 0.08 + (hz1 - hz0) * 0.5 * math.sin(math.radians(18)), hz1 + (hz1 - hz0) * 0.5 * math.cos(math.radians(18))))
+        p.box(lid_c, (hx1 - hx0, 0.03, hz1 - hz0), "M_Steel", kit.basis_along(Vector((0.0, math.sin(math.radians(18)), math.cos(math.radians(18))))))
+    # Ammunition boxes and a stowed bag by the forward rail.
+    for k, xx in enumerate((x0 + 0.35, x1 - 0.35)):
+        p.box((xx, y + 0.12, z0 + 0.45), (0.3, 0.22, 0.16), "M_Frame")
+    p.cyl((x1 - 0.5, y + 0.1, zm + 0.3), (x1 - 0.5, y + 0.32, zm + 0.3), 0.12, "M_Canvas", segs=10)
+
+
 def build_platforms(parts, lay):
     for i, P in enumerate(lay["platforms"]):
         p = kit.Part("Platform_%d" % i)
         parts.append(p)
         x0, x1, z0, z1, y = P["x0"], P["x1"], P["z0"], P["z1"], P["y"]
-        dorsal = i == 0 and y > 15.0
+        if i == 0 and y > 15.0:
+            build_dorsal_gun(p, P, lay)
+            continue
+        dorsal = False
         # Slatted deck, avoiding the ladder hole.
         nb = max(1, round((x1 - x0) / 0.14))
         bw = (x1 - x0) / nb

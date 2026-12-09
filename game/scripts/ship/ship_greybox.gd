@@ -114,7 +114,7 @@ var _prop_axes: Array[Vector3] = []
 ## What the art scripts need to know about the grey-box's layout (keel segments, lamps, gondola
 ## hangers and catwalks), in ship space. `--dump-layout` writes it to blender/data/ for them.
 var layout: Dictionary = {"keel": [], "keel_lamps": [], "keel_ends": [], "gondolas": [], "frame": {},
-	"ladders": [], "ring_ladders": [], "platforms": [], "dorsal": [], "dorsal_lamps": [], "dorsal_ends": [],
+	"ladders": [], "ring_ladders": [], "platforms": [], "dorsal": [], "dorsal_lamps": [], "dorsal_ends": [], "dorsal_landings": [],
 	"side_catwalks": [], "side_ends": [], "side_lamps": [], "gangways": []}
 var _internals_art: PackedScene = null
 
@@ -270,7 +270,7 @@ func debug_view(view: String) -> Transform3D:
 			return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-2.0, ShipDims.side_catwalk_y() + 0.05, rl.x))
 		"dorsal":
 			# On the dorsal catwalk amidships, looking forward.
-			return Transform3D(Basis.IDENTITY, Vector3(-0.4, ShipDims.dorsal_floor_y(2.0) + 0.05, 2.0))
+			return Transform3D(Basis.IDENTITY, Vector3(-0.1, ShipDims.dorsal_floor_y(2.0) + 0.05, 2.0))
 		"dorsal_gun_ladder":
 			# On the dorsal catwalk at the foot of the ladder up to the dorsal gun.
 			return Transform3D(Basis(Vector3.UP, PI), Vector3(SHAFT_X, ShipDims.dorsal_floor_y(dorsal_gun_z) + 0.05, dorsal_gun_z))
@@ -1143,12 +1143,19 @@ func _plan_ring_ladders(ext: Vector2) -> void:
 			ring_ladders.append(Vector2(z, side))
 
 
-## The dorsal catwalk: a railed walkway inside the envelope above the gas cells, the length of
-## the keel, with each ring ladder coming up through a hole in its floor.
+## The dorsal catwalk: a single narrow plank inside the envelope above the gas cells, the length
+## of the keel (DESIGN.md §5.3). A handline on the port side; on starboard an invisible guard
+## with gaps where the ring ladders come up beside the plank onto small landings (the dorsal
+## gun's ladder starts from one too).
 func _build_dorsal() -> void:
 	var ext := ShipDims.keel_extent()
 	var hw := ShipDims.DORSAL_HALF_WIDTH
-	var holes: Array[Vector2] = [] # (z, side)
+	# The invisible guards stand a body's radius out from the plank's edges, so a walker's centre
+	# can reach the edge (the plank is barely wider than a body).
+	var guard_x := hw + PLAYER_RADIUS
+	# Landings: (z0, z1, side). Guards are gapped from the ladder hole to the landing's end.
+	var landings: Array[Vector3] = []
+	var gaps: Array[Vector3] = []
 	var zs: Array[float] = []
 	var z := ext.x
 	while z < ext.y:
@@ -1157,9 +1164,15 @@ func _build_dorsal() -> void:
 	zs.append(ext.y)
 	for rl: Vector2 in ring_ladders:
 		_shaft_ladder(rl.x, ShipDims.keel_floor_y(rl.x), ShipDims.dorsal_floor_y(rl.x), Vector3.BACK, rl.y)
-		holes.append(rl)
-		zs.append(rl.x - 0.45)
-		zs.append(rl.x + 0.45)
+		landings.append(Vector3(rl.x + 0.45, rl.x + 1.2, rl.y))
+		gaps.append(Vector3(rl.x - 0.45, rl.x + 1.2, rl.y))
+	landings.append(Vector3(dorsal_gun_z - 0.2, dorsal_gun_z + 1.2, SHAFT_SIDE))
+	gaps.append(landings[landings.size() - 1])
+	for l: Vector3 in gaps:
+		zs.append(l.x)
+		zs.append(l.y)
+	for l: Vector3 in landings:
+		zs.append(l.x)
 	zs.sort()
 	_b.visuals = _internals_art == null
 	for i: int in zs.size() - 1:
@@ -1172,23 +1185,19 @@ func _build_dorsal() -> void:
 		var c := (a + b) * 0.5
 		var rot := GreyboxBuilder.basis_along(b - a)
 		var seg := (b - a).length()
-		var x0 := -hw
-		var x1 := hw
-		for h: Vector2 in holes:
-			if za >= h.x - 0.46 and zb <= h.x + 0.46:
-				# Floor only on the far side of the ladder hole.
-				if h.y > 0.0:
-					x1 = h.y * SHAFT_X - 0.45
-				else:
-					x0 = h.y * SHAFT_X + 0.45
-		_b.box(c + rot * Vector3((x0 + x1) * 0.5, -0.03, 0.0), Vector3(x1 - x0, 0.06, seg), &"plank", true, rot)
-		(layout["dorsal"] as Array).append({"za": za, "zb": zb, "ya": a.y, "yb": b.y, "x0": x0, "x1": x1, "hw": hw, "index": i})
-		for sx: float in [-hw, hw]:
-			_b.box(c + rot * Vector3(sx, 0.5, 0.0), Vector3(0.05, 1.0, seg), &"", true, rot)
-			_b.strut(a + Vector3(sx, 1.0, 0.0), b + Vector3(sx, 1.0, 0.0), 0.05, &"gunmetal")
-		if i % 3 == 0:
-			_b.strut(a + Vector3(-hw, 0.0, 0.0), a + Vector3(-hw, 1.0, 0.0), 0.05, &"gunmetal")
-			_b.strut(a + Vector3(hw, 0.0, 0.0), a + Vector3(hw, 1.0, 0.0), 0.05, &"gunmetal")
+		_b.box(c + rot * Vector3(0.0, -0.03, 0.0), Vector3(2.0 * hw, 0.06, seg), &"plank", true, rot)
+		var open := [false, false] # port, starboard guard gapped for a landing
+		for l: Vector3 in gaps:
+			if za >= l.x - 0.001 and zb <= l.y + 0.001:
+				open[0 if l.z < 0.0 else 1] = true
+		(layout["dorsal"] as Array).append({"za": za, "zb": zb, "ya": a.y, "yb": b.y, "hw": hw, "index": i, "open": open})
+		for k: int in 2:
+			if open[k]:
+				continue
+			var sx := -1.0 if k == 0 else 1.0
+			_b.box(c + rot * Vector3(sx * guard_x, 0.5, 0.0), Vector3(0.05, 1.0, seg), &"", true, rot)
+			if k == 0:
+				_b.strut(a + Vector3(-hw, 1.0, 0.0), b + Vector3(-hw, 1.0, 0.0), 0.03, &"gunmetal")
 		if i % KEEL_LAMP_EVERY == 0:
 			var lamp := OmniLight3D.new()
 			lamp.light_color = Color(1.0, 0.82, 0.55)
@@ -1197,12 +1206,24 @@ func _build_dorsal() -> void:
 			lamp.position = c + Vector3(0.0, 1.6, 0.0)
 			add_child(lamp)
 			(layout["dorsal_lamps"] as Array).append([lamp.position.x, lamp.position.y, lamp.position.z])
-	# End rails.
+	# The landings: floor from the plank's edge out past the ladder, guarded round the outside.
+	for l: Vector3 in landings:
+		var side := l.z
+		var y := ShipDims.dorsal_floor_y((l.x + l.y) * 0.5)
+		var xi := side * hw
+		var xo := side * ShipDims.DORSAL_LANDING_X
+		var cx := (xi + xo) * 0.5
+		var w := absf(xo - xi)
+		_b.box(Vector3(cx, y - 0.03, (l.x + l.y) * 0.5), Vector3(w, 0.06, l.y - l.x), &"plank", true)
+		_b.box(Vector3(xo, y + 0.5, (l.x + l.y) * 0.5), Vector3(0.05, 1.0, l.y - l.x), &"", true)
+		_b.box(Vector3(cx, y + 0.5, l.y), Vector3(w, 1.0, 0.05), &"", true)
+		(layout["dorsal_landings"] as Array).append({"z0": l.x, "z1": l.y, "side": side, "y": y, "x_in": hw, "x_out": ShipDims.DORSAL_LANDING_X})
+	# End stops.
 	for end_z: float in [ext.x, ext.y]:
 		var y := ShipDims.dorsal_floor_y(end_z)
 		(layout["dorsal_ends"] as Array).append([end_z, y, hw])
-		_b.box(Vector3(0.0, y + 0.5, end_z), Vector3(2.0 * hw, 1.0, 0.05), &"", true)
-		_b.strut(Vector3(-hw, y + 1.0, end_z), Vector3(hw, y + 1.0, end_z), 0.05, &"gunmetal")
+		_b.box(Vector3(0.0, y + 0.5, end_z), Vector3(2.0 * guard_x, 1.0, 0.05), &"", true)
+		_b.strut(Vector3(-hw, y + 1.0, end_z), Vector3(hw, y + 1.0, end_z), 0.03, &"gunmetal")
 	_b.visuals = true
 
 
@@ -1210,6 +1231,8 @@ func _build_dorsal() -> void:
 
 ## Half-width of the gap left in a cross-gangway where its ring ladder passes through.
 const GANGWAY_LADDER_GAP := 0.4
+## The player's and crew's capsule radius (Player, CrewBot), for walkways only a body wide.
+const PLAYER_RADIUS := 0.3
 const GANGWAY_HALF_WIDTH := 0.3
 
 ## Narrow catwalks along both flanks at mid-height, the outer edge against the envelope (just

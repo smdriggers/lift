@@ -24,6 +24,9 @@ extends Node
 ##   --debug-holes                        host: hole the gas cells after 1 s
 ##   --debug-engine-fire                  host: set engine 1 on fire after 1 s
 ##   --start-altitude=M --fog-countdown=S override the start altitude and fog clock
+##   --port=N                             host/join on port N (tests beside a running game)
+##   --autotest-dorsal                    walk the dorsal catwalk forward from amidships
+##   --camera=dorsal                      a fixed camera above and aft of the dorsal gun position
 ##   --no-clouds                          no volumetric clouds (frame-time comparison)
 ##   --dump-layout[=PATH]                 write the grey-box layout the Blender scripts build from
 ##                                        (default blender/data/ship_layout.json) and quit
@@ -122,9 +125,9 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		"solo":
 			err = Net.start_solo()
 		"host":
-			err = Net.start_host(Net.DEFAULT_PORT, str(_args.get("bind", "*")))
+			err = Net.start_host(int(_args.get("port", Net.DEFAULT_PORT)), str(_args.get("bind", "*")))
 		"client":
-			err = Net.join(address)
+			err = Net.join(address, int(_args.get("port", Net.DEFAULT_PORT)))
 	if err != OK:
 		_back_to_menu("Could not start %s: %s" % [mode, error_string(err)])
 		return
@@ -149,6 +152,10 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	elif str(_args.get("camera", "")) == "gondola":
 		var gc := game.ship.gondola_centre(1)
 		game.use_outside_camera(gc + Vector3(6.5, -1.5, -8.0), gc + Vector3(0.0, 0.0, 0.5))
+	elif str(_args.get("camera", "")) == "dorsal":
+		var zt := game.ship.dorsal_gun_z
+		var top := Vector3(0.0, ShipDims.AXIS_Y + ShipDims.hull_radius(zt), zt - 0.8)
+		game.use_outside_camera(top + Vector3(0.0, 3.6, 5.2), top)
 	elif str(_args.get("camera", "")) == "bay":
 		game.use_outside_camera(Vector3(-9.0, -9.0, BombBay.BAY_Z + 7.0), Vector3(0.0, 0.0, BombBay.BAY_Z))
 	if _args.has("autotest-shot"):
@@ -163,6 +170,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_buoyancy()
 	if _args.has("autotest-walk"):
 		_autotest_walk()
+	if _args.has("autotest-dorsal"):
+		_autotest_dorsal()
 	if _args.has("autotest-comms"):
 		_autotest_comms()
 	if _args.has("autotest-dc"):
@@ -694,7 +703,7 @@ func _autotest_holes() -> void:
 			feet = Vector3(signf(point.x) * ShipDims.side_catwalk_x(point.z), ShipDims.side_catwalk_y() + 0.05, point.z)
 		else:
 			# On the dorsal catwalk beside the hole.
-			feet = Vector3(signf(point.x) * 0.5, ShipDims.dorsal_floor_y(point.z) + 0.05, point.z + 0.6)
+			feet = Vector3(signf(point.x) * 0.15, ShipDims.dorsal_floor_y(point.z) + 0.05, point.z + 0.6)
 		p.position = feet
 		p.velocity = Vector3.ZERO
 		for k: int in 3:
@@ -1026,6 +1035,26 @@ func _has_climb(g: ShipNavGraph, id: int) -> bool:
 		if g.is_climb(id, n):
 			return true
 	return false
+
+
+## Walk forward along the dorsal catwalk from amidships, past several ring-ladder landings, and
+## check the player covers the distance and is still on the plank.
+func _autotest_dorsal() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var p := game.local_player()
+	var z0 := 20.0
+	p.position = Vector3(0.0, ShipDims.dorsal_floor_y(z0) + 0.05, z0)
+	p.rotation.y = 0.0
+	await get_tree().create_timer(0.5).timeout
+	p.debug_autowalk = true
+	await get_tree().create_timer(8.0).timeout
+	p.debug_autowalk = false
+	await get_tree().create_timer(0.3).timeout
+	var moved := z0 - p.position.z
+	var on_plank := absf(p.position.x) <= ShipDims.DORSAL_HALF_WIDTH + 0.05 		and absf(p.position.y - ShipDims.dorsal_floor_y(p.position.z)) < 0.2
+	var ok := moved > 15.0 and on_plank
+	print("DORSAL_TEST %s walked %.1f m forward, on the plank=%s at %s" % ["PASS" if ok else "FAIL", moved, on_plank, p.position])
+	get_tree().quit(0 if ok else 1)
 
 
 func _autotest_gondola() -> void:
