@@ -977,3 +977,5 @@ func _build_bomb_bay() -> void:
 	panel.bay = bomb_bay
 	bomb_bay.station = panel
 	_add_station(panel, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.5, ShipDims.keel_floor_y(BombBay.PANEL_Z), BombBay.PANEL_Z)))
+	# The bombsight at the aft end of the bay, starboard side of the catwalk.
+	_add_station(BombsightStation.make(), Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(0.5, ShipDims.keel_floor_y(BombBay.SIGHT_Z), BombBay.SIGHT_Z)))

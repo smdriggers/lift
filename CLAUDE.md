@@ -67,7 +67,7 @@ Godot is the `_console.exe` in the install folder above. Run these from the repo
 - Check buoyancy, damage and the fog floor with `--solo --no-enemies --autotest-buoyancy`, `--solo --no-enemies --no-crew --autotest-damage` and `--solo --start-altitude=40 --fog-countdown=10 --autotest-fog`.
 - Check crew and gondolas with `--solo --no-enemies --autotest-crew` and `--solo --no-enemies --autotest-gondola`, engine damage with `--solo --no-enemies --autotest-engine`, turrets with `--solo --no-enemies --autotest-jam` and `--autotest-turret`, holes on cell faces and tops with `--solo --no-enemies --autotest-holes`, control surfaces with `--solo --no-enemies --autotest-controls`, and trim with `--solo --no-enemies --autotest-trim`.
 - Check AI crew with `--solo --no-enemies --autotest-nav`, `--autotest-comms`, `--autotest-dc`, `--autotest-botdeath`, `--autotest-helm`, and `--solo --no-enemies --no-crew --autotest-walk`. `--autotest-damage` also needs `--no-crew` (the riggers would patch its holes). `--no-crew` starts with no AI aboard.
-- Check the bomb bay with `--solo --no-enemies --autotest-bombs`. `--camera=bay --debug-bay-doors` looks up at the open doors.
+- Check the bomb bay with `--solo --no-enemies --autotest-bombs` and the bombsight with `--autotest-bombsight` (add `--debug-over-island` to drop onto an island). `--camera=bay --debug-bay-doors` looks up at the open doors.
 - Check networking with a headless `--host --bind=127.0.0.1 --autotest-host=10` plus `--join=127.0.0.1 --autotest-net=7 --autowalk`.
 
 ## Workflow

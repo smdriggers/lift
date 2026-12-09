@@ -538,19 +538,25 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
   - It isn't a comms post: there's no AI bomb aimer yet.
 - **Weight:** the ship is weighed off with a full load (24 × 113 kg = 2.7 t, `BuoyancySim.ordnance_mass`, placed at the bay for trim). Each bomb's weight leaves the moment it drops.
 - **Falling bombs:** the host broadcasts each drop (slot, world position, ship velocity). Every peer flies the bomb, nose following its velocity, until it strikes an island top (`TestWorld.island_tops`) or the fog floor, where it bursts (`WorldFx.bomb_burst`).
+- **Bombsight** (`BombsightStation`, `BombsightSim`): on the catwalk just aft of the doors, starboard side.
+  - Its view is an eyepiece (`assets/shaders/bombsight_lens.gdshader`): the screen is black but for a round lens. Barrel distortion bunches the view toward the rim, the rim darkens, and dark graduated crosshairs are etched across the middle (ticks every tenth of the radius, long ones every half).
+  - The sight camera hangs under the hull (25° field of view) and swings so the crosshairs sit where a bomb let go now would land, with forward kept at the top. The landing point is the first island top under the ship the bomb would fall inside, else the fog floor.
+  - `BombsightSim.predict_impact` steps the same gravity-and-drag model as the falling bombs, from the next bomb's slot with the ship's velocity.
+  - W drops one bomb, S a stick, Space works the doors, all through the release panel's rules. It isn't a comms post.
 - The amidships keel speaking tube moved from z −5 to −1.5, out of the bay.
 
 **Verified**
-- 87 unit tests pass (8 new for the racks and doors, 1 for dropping ordnance).
+- 91 unit tests pass (8 for the racks and doors, 1 for dropping ordnance, 4 for the landing-point prediction).
 - Bombs: shut doors held a release. The doors opened in 3 s. A single and then a stick of six dropped, and ordnance aboard went 2712 → 2599 → 1921 kg. All 7 bombs burst in the fog floor about 10 s after release, from 600 m. The doors then shut.
 - Every M1 to M4 autotest and the LAN test still pass.
 
 **Still to do for M5**
-- Bombsight station and bomb aimer (DESIGN.md §7.5 [Proposed]); ground targets; an AI bomb aimer.
+- ~~Bombsight station~~ (done: reticle only, DESIGN.md §7.5); ground targets; an AI bomb aimer.
 - Reloading the racks from the magazine; the magazine itself.
 - Falling bombs only hit island tops and the fog floor, not island sides or buildings, and do no damage yet.
 
 ### M5 commands
 - Bombs: `$GODOT --headless --path game -- --solo --no-enemies --autotest-bombs`.
+- Bombsight: `--solo --no-enemies --autotest-bombsight`. From the sight: doors opened, one bomb dropped from 600 m, and it landed 0.01 m from the reticle 11.3 s later. Over an island (`--debug-over-island` parks the ship 400 m above the nearest one) it landed on the island top, 0.01 m from the crosshairs. Look through it with `--station=Bombsight --debug-bay-doors`.
 - Views: `--view=bomb_bay` (forward end of the catwalk, looking aft) and `--view=bomb_bay_port` (facing the port racks). `--camera=bay` is a fixed camera under the bay. `--debug-bay-doors` opens the doors after 0.5 s. Take the panel with `--station=BombRelease`.
 

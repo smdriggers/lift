@@ -29,6 +29,8 @@ const ROW_Y := [0.2, 0.6, 1.0]
 const STAGGER_Y := 0.2
 ## The release panel stands on the catwalk just forward of the doors.
 const PANEL_Z := BAY_Z - DOOR_HALF_Z - 0.8
+## The bombsight stands on the catwalk just aft of the doors.
+const SIGHT_Z := BAY_Z + DOOR_HALF_Z + 0.5
 
 class Falling:
 	var pos: Vector3
@@ -41,6 +43,8 @@ var station: BombReleaseStation
 var data: BombData
 ## Bombs that have hit something, and those still falling (for tests and the debrief).
 var impacts: int = 0
+## Where the latest bomb struck, world space.
+var last_impact: Vector3 = Vector3(INF, INF, INF)
 var _bombs: Array[Node3D] = []
 var _doors: Array[Node3D] = []
 var _falling: Array[Falling] = []
@@ -263,6 +267,7 @@ func _physics_process(dt: float) -> void:
 		if hit.x != INF or f.age > data.fall_life:
 			if hit.x != INF:
 				impacts += 1
+				last_impact = hit
 				g.fx.bomb_burst(hit, hit.y <= TestWorld.FOG_FLOOR_Y + 0.5)
 			f.node.queue_free()
 			_falling[i] = _falling[_falling.size() - 1]

@@ -38,6 +38,8 @@ extends Node
 ##   --autotest-helm                      from a keel speaking tube: send riggers to the helm and elevator, order a turn and a climb
 ##   --autotest-nav                       crew nav graph: every station reachable, floor under every walked edge
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
+##   --autotest-bombsight                 from the bombsight: open the doors, drop a bomb, check it lands on the reticle
+##   --debug-over-island                  host: move the ship 400 m above the nearest island
 ##   --debug-bay-doors                    host: open the bomb-bay doors after 0.5 s
 ##   --autotest-bombs                     at the bomb release: no drop with doors shut, open them, a single and a stick, impacts, lighter ship
 ##   --quit-after=S
@@ -152,6 +154,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_trim()
 	if _args.has("autotest-bombs"):
 		_autotest_bombs()
+	if _args.has("autotest-bombsight"):
+		_autotest_bombsight()
 	if _args.has("autotest-controls"):
 		_autotest_controls()
 	if _args.has("autotest-holes"):
@@ -166,6 +170,13 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_fog()
 	if _args.has("debug-engine-fire") and multiplayer.is_server():
 		get_tree().create_timer(1.0).timeout.connect(func() -> void: game.engine_damage.sim.ignite(0))
+	if _args.has("debug-over-island") and multiplayer.is_server():
+		var sc := game.ship_controller
+		var best := Vector4(INF, 0.0, 0.0, 0.0)
+		for top: Vector4 in game.world.island_tops:
+			if best.x == INF or Vector2(top.x, top.z).length() < Vector2(best.x, best.z).length():
+				best = top
+		sc.motion.position = Vector3(best.x, best.y + 400.0, best.z)
 	if _args.has("debug-bay-doors") and multiplayer.is_server():
 		get_tree().create_timer(0.5).timeout.connect(func() -> void: (game.ship.stations["BombRelease"] as BombReleaseStation).set_doors(true))
 	if _args.has("debug-holes"):
@@ -408,6 +419,32 @@ func _autotest_bombs() -> void:
 	var ok := entered and held and opened and single and stick and lighter and bay.impacts == dropped and bay.falling_count() == 0 and shut
 	print("BOMBS_TEST %s entered=%s held shut=%s opened=%s single=%s stick=%s bombs aboard %.0f -> %.0f -> %.0f kg (lighter=%s) impacts %d/%d after %.1f s, doors shut again=%s" % [
 		"PASS" if ok else "FAIL", entered, held, opened, single, stick, mass0, mass1, mass2, lighter, bay.impacts, dropped, t, shut])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_bombsight() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sight := game.ship.stations["Bombsight"] as BombsightStation
+	var panel := game.ship.stations["BombRelease"] as BombReleaseStation
+	var bay := game.ship.bomb_bay
+	sight.request_enter()
+	await get_tree().create_timer(0.3).timeout
+	var entered := sight.occupant == multiplayer.get_unique_id() and sight.get_view_camera().current
+	sight.submit(-1)
+	await get_tree().create_timer(panel.sim.data.door_time + 0.3).timeout
+	var opened := panel.door_position() >= 0.999
+	await get_tree().physics_frame
+	var t := PackedFloat32Array([0.0])
+	var predicted := sight.predicted_landing(t)
+	sight.submit(1)
+	var waited := 0.0
+	while bay.impacts < 1 and waited < 40.0:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+	var miss := Vector2(bay.last_impact.x - predicted.x, bay.last_impact.z - predicted.z).length() if bay.impacts > 0 else INF
+	var ok := entered and opened and predicted.x != INF and miss < 5.0
+	print("BOMBSIGHT_TEST %s entered=%s doors=%s predicted fall %.1f s, landed %.1f s later, %.2f m from the reticle" % [
+		"PASS" if ok else "FAIL", entered, opened, t[0], waited, miss])
 	get_tree().quit(0 if ok else 1)
 
 

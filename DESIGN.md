@@ -228,7 +228,7 @@ One invented design:
   - The standard bomb is 250 lb (113 kg), so a full load is about 2.7 t. Each bomb's weight leaves the ship the moment it drops.
   - No AI bomb aimer yet: bots can't be posted to the release panel.
 - **[Proposed]**
-  - A bombsight station in the bomb-bay floor: the bomb aimer guides the ship over the target by calling corrections to the bridge.
+  - ~~A bombsight station in the bomb-bay floor: the bomb aimer guides the ship over the target by calling corrections to the bridge.~~ **[Decided]** The bombsight is only an aiming reticle: looking down through the hull floor, it marks where a bomb dropped now is expected to land. **[Decided]** It's an eye-to-lens view: black but for a round lens with a little fisheye toward the edge and graduated crosshairs, and the landing zone is what you see under the crosshairs. Lining the ship up is left to the crew talking to the bridge. Built as the station "Bombsight" at the aft end of the bay (IMPLEMENTATION.md §14).
   - Bombs are loaded onto the racks from the magazine before or during a sortie.
   - A release can be a single bomb or a stick.
 
