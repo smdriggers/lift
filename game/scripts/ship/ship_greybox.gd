@@ -24,7 +24,7 @@ const CAR_GAP := 1.5            # hull bottom to control-car roof
 const CAR_BELLY_DEPTH := 0.35
 const CAR_LOWER_RADIUS := 0.75
 const CAR_NOSE_LENGTH := 1.6
-const CAR_NOSE_TIP := 0.55
+const CAR_NOSE_TIP := 0.1
 const WALL := 0.1
 const PARTITION_OFFSET := -0.5  # relative to car centre; the bridge is forward of it
 const DOOR_HALF_WIDTH := 0.45
@@ -60,6 +60,9 @@ const END_PLATFORM_Y_ABOVE_KEEL := 3.05
 ## The envelope stops this far short of the nose and tail tips, leaving round gun ports for
 ## the nose and tail turrets.
 const GUN_PORT_INSET := 2.0
+## Art pass (M7): the control car and chin-turret mount, built by
+## blender/scripts/build_control_car.py in ship space. Visual only.
+const CAR_MODEL_PATH := "res://assets/models/control_car.glb"
 const ENGINE_GONDOLAS := [Vector2(-1.0, -30.0), Vector2(1.0, -20.0), Vector2(-1.0, 35.0), Vector2(1.0, 45.0)]
 
 var car_z: float
@@ -112,8 +115,17 @@ func _ready() -> void:
 	_build_envelope()
 	_build_frame_and_gas_cells()
 	_build_keel()
+	# M7 art: the control car and chin-turret model replaces their grey-box look. The grey-box
+	# still builds their collision, ladders, stations and lamps (IMPLEMENTATION.md §5.3).
+	var car_art: PackedScene = null
+	if ResourceLoader.exists(CAR_MODEL_PATH):
+		car_art = load(CAR_MODEL_PATH) as PackedScene
+	_b.visuals = car_art == null
 	_build_control_car()
 	_build_turret_pit()
+	_b.visuals = true
+	if car_art != null:
+		_add_art(car_art, "ControlCarArt")
 	_build_engine_gondolas()
 	_build_hull_turrets()
 	_build_dorsal()
@@ -121,6 +133,35 @@ func _ready() -> void:
 	_build_speaking_tubes()
 	_build_bomb_bay()
 	_b.finish()
+
+
+## Instance an art model exported in ship space. Its materials are copied with fog off, like the
+## grey-box's (the interior stays clear of the sky fog), and M_Glass becomes the ship's glass
+## material, where the window-rain shader will go.
+func _add_art(scene: PackedScene, node_name: String) -> Node3D:
+	var art := scene.instantiate() as Node3D
+	art.name = node_name
+	add_child(art)
+	var swapped: Dictionary = {} # Material -> Material
+	for node: Node in art.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if String(mi.name).ends_with("_glass"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # let the sun in
+		for i: int in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(i)
+			if src == null:
+				continue
+			if not swapped.has(src):
+				if src.resource_name == "M_Glass":
+					swapped[src] = _b.get_material(&"glass")
+				elif src is BaseMaterial3D:
+					var m := src.duplicate() as BaseMaterial3D
+					m.disable_fog = true
+					swapped[src] = m
+				else:
+					swapped[src] = src
+			mi.set_surface_override_material(i, swapped[src])
+	return art
 
 
 func _add_station(s: Station, xf: Transform3D) -> void:
@@ -526,11 +567,19 @@ func _build_control_car() -> void:
 
 	for lamp_z: float in [zf + 2.5, zp + 2.0]:
 		var lamp := OmniLight3D.new()
-		lamp.light_color = Color(1.0, 0.86, 0.62)
-		lamp.light_energy = 0.9
+		lamp.light_color = Color(1.0, 0.82, 0.55)
+		lamp.light_energy = 0.9 if lamp_z < zp else 1.3
 		lamp.omni_range = 5.0
-		lamp.position = Vector3(0.0, f + hgt - 0.3, lamp_z)
+		lamp.shadow_enabled = lamp_z > zp
+		lamp.position = Vector3(0.0, f + hgt - 0.35, lamp_z)
 		add_child(lamp)
+	var probe := ReflectionProbe.new()
+	probe.name = "NavCommsProbe"
+	probe.position = Vector3(0.0, f + hgt * 0.5, (zp + zr) * 0.5)
+	probe.size = Vector3(w * 2.0, hgt, zr - zp)
+	probe.box_projection = true
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	add_child(probe)
 
 
 func _build_bridge_fixtures(f: float, zf: float, zp: float) -> void:
@@ -545,10 +594,11 @@ func _build_bridge_fixtures(f: float, zf: float, zp: float) -> void:
 	var face_stbd := Basis(Vector3.UP, -PI * 0.5)
 	_add_station(GasValveStation.make(), Transform3D(face_stbd, Vector3(1.32, f, zf + 2.2)))
 	_add_station(BallastStation.make(), Transform3D(face_stbd, Vector3(1.32, f, zf + 3.3)))
-	# Engine telegraphs in the front corners: one per side, each orders that side's gondolas.
+	# Engine telegraphs in the front corners (aft of the round nose): one per side, each orders
+	# that side's gondolas.
 	for side: int in [-1, 1]:
-		_b.box(Vector3(float(side) * 1.1, f + 0.55, zf + 0.45), Vector3(0.25, 1.1, 0.25), &"", true)
-		_add_station(TelegraphStation.make(side), Transform3D(Basis.IDENTITY, Vector3(float(side) * 1.1, f, zf + 0.45)))
+		_b.box(Vector3(float(side) * 1.1, f + 0.55, zf + 1.0), Vector3(0.25, 1.1, 0.25), &"", true)
+		_add_station(TelegraphStation.make(side), Transform3D(Basis.IDENTITY, Vector3(float(side) * 1.1, f, zf + 1.0)))
 	# Speaking tube by the partition, port side: crew orders from the bridge (DESIGN.md §4.4).
 	_add_station(CommsStation.make_tube("Tube_Bridge", "the bridge speaking tube"), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.9, f, zp - 0.4)))
 

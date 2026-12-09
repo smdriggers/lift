@@ -23,6 +23,8 @@ const GONDOLA_SIDES := [-1, 1, -1, 1]
 @export var bomb_data: BombData
 ## Altitude the ship starts (and is weighed off) at, m.
 @export var start_altitude: float = DEFAULT_START_ALTITUDE
+## Compass heading at the start, degrees (0 = world -Z).
+@export var start_heading_deg: float = 0.0
 ## Ship-space points at the bottom of the ship, checked against the fog floor.
 var lowest_points: PackedVector3Array = PackedVector3Array([Vector3.ZERO])
 
@@ -81,6 +83,7 @@ func _ready() -> void:
 		data = ShipData.new()
 	motion = ShipMotion.new(data)
 	motion.position = Vector3(0.0, start_altitude, 0.0)
+	motion.yaw = -deg_to_rad(start_heading_deg)
 	net_position = motion.position
 	engines = EngineSim.new(GONDOLA_SIDES.size())
 	if buoyancy_data == null:

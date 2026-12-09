@@ -104,7 +104,7 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 
 | Space | Location | Stations / contents | Status |
 |---|---|---|---|
-| **Control car: bridge** | Front gondola, forward room. **[Decided]** Streamlined, Airstream-like: the lower edges curve round into the belly and the nose is rounded. The bridge is glazed floor to ceiling, and the glass wraps round the curved lower edges and the nose, so you can see down past your feet while lining up a bombing run. | Helm (rudder) wheel, elevator (altitude) wheel, gas-venting control, ballast release, engine telegraphs, compass, speaking tubes | Decided (ballast release here: Proposed) |
+| **Control car: bridge** | Front gondola, forward room. **[Decided]** Streamlined, Airstream-like: the lower edges curve round into the belly and the nose is rounded in plan, almost a half circle, like the real cars in the reference photos. The bridge is glazed floor to ceiling, and the glass wraps round the curved lower edges and the nose, so you can see down past your feet while lining up a bombing run. | Helm (rudder) wheel, elevator (altitude) wheel, gas-venting control, ballast release, engine telegraphs, compass, speaking tubes | Decided (ballast release here: Proposed) |
 | **Control car: nav & comms** | Front gondola, separate room aft of the bridge | Chart tables, radio operator's desk and set, gauge panel, pigeon crate | Decided |
 | **Chin turret** | Pokes out of the keel forward of and above the control gondola | 1 turret gun | Decided |
 | **Keel corridor** | Full length, bottom of hull | Main walkway, tanks, ballast bags, berths, quarters. Crew quarters are open bays beside the walkway inside the keel frame: cots, folding tables, and hammocks slung parallel to the walkway along its side (`refs/keel-crew-quarters.jpg`) | Decided |
@@ -269,6 +269,7 @@ Damage is located: a hit damages the part it struck.
 - Exposed structure and machinery everywhere, functional and visible. Lattice girders are the main motif.
 - Materials: cool grey metal and aluminum against warm brass, copper, leather and wood.
 - Sparse, hard lighting with deep shadows inside the hull.
+- **Sky and weather [Decided]:** the sky outside ranges across the whole day and every weather: night, dawn, midday and brilliant sunsets; cloudless to fully overcast; clear to stormy. Lighting must work in all of them, and at night the ship's own lamps carry the interior.
 - All gondolas feel cramped.
 - Rain on the control car glass (a dedicated shader; the glass is separate meshes).
 - Full brief: `zeppelin-blender-brief.md`. References: `refs/`.
@@ -289,3 +290,4 @@ Damage is located: a hit damages the part it struck.
 - Enemy roster beyond fighters.
 - Airship vs. airship design (heavy guns, enemy crews).
 - Story, factions and setting names.
+- Weather and time of day in play: does a sortie pick them, do they change during it, and do they affect flight, visibility or combat (storm turbulence, lightning, night gunnery)? For now they are visual only.

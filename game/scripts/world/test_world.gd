@@ -1,7 +1,7 @@
 class_name TestWorld
 extends Node3D
 
-## M0 test sky: floating islands, clouds, the sun and the fog floor, all in WORLD space.
+## The test world: floating islands, the volumetric cloud layer, the sun and the fog floor, in WORLD space.
 ## Each frame this node takes the inverse of the ship's pose, so the world moves around the
 ## static ship interior (IMPLEMENTATION.md §3.1). Deterministic (seeded) so every peer matches.
 
@@ -9,7 +9,6 @@ const FOG_FLOOR_Y := 0.0
 ## Five islands, each with a target ring (DESIGN.md §7.5), all within ISLAND_RANGE of the start.
 const ISLAND_COUNT := 5
 const ISLAND_RANGE := 4000.0
-const CLOUD_COUNT := 110
 const WORLD_HALF_EXTENT := 7000.0
 const SEED := 1337
 
@@ -26,6 +25,11 @@ var island_tops: Array[Vector4] = []
 var targets: Array[Vector4] = []
 var _target_marks: Array[Node3D] = []
 var _struck_mat: StandardMaterial3D
+var sun: DirectionalLight3D
+var clouds: CloudLayer
+var lightning: LightningFx
+var _cloud_base: float = 420.0
+var _fog_floor_mat: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -35,7 +39,14 @@ func _ready() -> void:
 	_build_fog_floor()
 	_build_islands(rng)
 	_build_targets(BombData.new())
-	_build_clouds(rng)
+	clouds = CloudLayer.new()
+	clouds.name = "Clouds"
+	clouds.ship = ship
+	add_child(clouds)
+	lightning = LightningFx.new()
+	lightning.name = "Lightning"
+	lightning.world = self
+	add_child(lightning)
 
 
 func _process(_delta: float) -> void:
@@ -59,13 +70,15 @@ func _process(_delta: float) -> void:
 
 
 func _build_sun() -> void:
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.rotation_degrees = Vector3(-38.0, 30.0, 0.0)
-	sun.light_energy = 1.25
-	sun.light_color = Color(1.0, 0.96, 0.9)
 	sun.shadow_enabled = true
+	# The first split covers the room you're standing in, so girders and frames cast sharp shadows.
 	sun.directional_shadow_max_distance = 300.0
+	sun.directional_shadow_split_1 = 0.02
+	sun.directional_shadow_split_2 = 0.08
+	sun.directional_shadow_split_3 = 0.3
+	sun.directional_shadow_blend_splits = true
 	add_child(sun)
 
 
@@ -80,6 +93,7 @@ func _build_fog_floor() -> void:
 	mi.name = "FogFloor"
 	mi.mesh = plane
 	mi.material_override = mat
+	_fog_floor_mat = mat
 	mi.position = Vector3(0.0, FOG_FLOOR_Y, 0.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -166,22 +180,57 @@ func show_struck(struck: PackedByteArray) -> void:
 				(c as MeshInstance3D).material_override = _struck_mat
 
 
-func _build_clouds(rng: RandomNumberGenerator) -> void:
-	var puff := SphereMesh.new()
-	puff.radial_segments = 16
-	puff.rings = 8
-	var puffs: Array[Transform3D] = []
-	for i: int in CLOUD_COUNT:
-		var centre := Vector3(rng.randf_range(-WORLD_HALF_EXTENT, WORLD_HALF_EXTENT), rng.randf_range(300.0, 1400.0), rng.randf_range(-WORLD_HALF_EXTENT, WORLD_HALF_EXTENT))
-		for j: int in rng.randi_range(3, 6):
-			var s := Vector3(rng.randf_range(60.0, 200.0), rng.randf_range(25.0, 55.0), rng.randf_range(60.0, 200.0))
-			var offset := Vector3(rng.randf_range(-150.0, 150.0), rng.randf_range(-15.0, 15.0), rng.randf_range(-150.0, 150.0))
-			puffs.append(Transform3D(Basis.from_scale(s), centre + offset))
-	var mat := GreyboxBuilder.make_material(Color(0.96, 0.97, 0.99), 0.0, 1.0, true)
-	mat.emission_enabled = true
-	mat.emission = Color(0.55, 0.58, 0.62)
-	var mmi := _multimesh("Clouds", puff, puffs, mat)
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## Lights the world for the hour and the weather: the sun (or moon), the sky shader, fog,
+## exposure and how many clouds show. Directions are world space, and this node is the world.
+func apply_sky(l: SkyLighting) -> void:
+	var travel := -l.light_dir
+	var up := Vector3.UP if absf(travel.y) < 0.99 else Vector3.FORWARD
+	sun.basis = Basis.looking_at(travel, up)
+	sun.light_color = l.light_color
+	sun.light_energy = l.light_energy
+	sun.shadow_blur = l.shadow_blur
+	sun.visible = l.light_energy > 0.001
+	if environment != null:
+		var mat := environment.sky.sky_material as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("zenith_color", l.zenith)
+			mat.set_shader_parameter("horizon_color", l.horizon)
+			mat.set_shader_parameter("ground_color", l.ground)
+			mat.set_shader_parameter("glow_color", l.glow_color)
+			mat.set_shader_parameter("glow", l.glow)
+			mat.set_shader_parameter("sun_dir", l.sun_dir)
+			mat.set_shader_parameter("sun_color", l.light_color if l.sun_height > 0.0 else Color(1.0, 0.5, 0.2))
+			mat.set_shader_parameter("sun_disc", l.sun_disc)
+			mat.set_shader_parameter("stars", l.stars)
+			mat.set_shader_parameter("milky_way", l.milky_way)
+			mat.set_shader_parameter("moon_dir", l.moon_dir)
+			mat.set_shader_parameter("moon_disc", l.moon_disc)
+			mat.set_shader_parameter("moon_phase", l.moon_phase)
+		environment.tonemap_exposure = l.exposure
+		environment.fog_light_color = l.fog_color
+		environment.fog_density = l.fog_density
+		environment.fog_sun_scatter = l.fog_sun_scatter
+		_base_fog_density = l.fog_density
+	if _fog_floor_mat != null:
+		_fog_floor_mat.albedo_color = l.fog_floor_color
+	if clouds != null:
+		clouds.apply(l)
+	_cloud_base = l.cloud_base
+
+
+## A lightning strike at world (x, z) (Game relays these from the host).
+func strike_lightning(x: float, z: float) -> void:
+	if ship != null:
+		lightning.strike(x, z, _cloud_base, ship.display_pose.origin)
+
+
+## Lightning's flash, 0..1, on the sky and the clouds.
+func set_flash(f: float) -> void:
+	clouds.set_flash(f)
+	if environment != null:
+		var mat := environment.sky.sky_material as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("flash", f)
 
 
 func _multimesh(node_name: String, m: Mesh, xforms: Array[Transform3D], mat: Material) -> MultiMeshInstance3D:

@@ -4,7 +4,7 @@ For: a Claude session driving Blender through Blender MCP.
 Source: design conversations on 2026-12-07, brought up to date with the playable grey-box on 2026-12-08. See also `DESIGN.md` (game design), `IMPLEMENTATION.md` §5 (pipeline conventions: naming, marker empties, export paths, how art goes into the game) and `CLAUDE.md` ("Blender work").
 
 ## Where things stand
-- The whole ship is already playable in Godot as a **procedural grey-box**: `game/scripts/ship/ship_greybox.gd` builds every space from the numbers in `game/scripts/ship/ship_dims.gd` and its own constants. Nothing has been modelled in Blender yet; `blender/scripts/` and `game/assets/models/` are empty.
+- The whole ship is already playable in Godot as a **procedural grey-box**: `game/scripts/ship/ship_greybox.gd` builds every space from the numbers in `game/scripts/ship/ship_dims.gd` and its own constants. The **control car** (with the chin-turret mount) is modelled: `blender/scripts/build_control_car.py` exports `game/assets/models/control_car.glb`, and Godot lays it over the grey-box car (see §1). Nothing else is modelled yet.
 - The grey-box also carries the gameplay: collision, ladders, stations, the crew's waypoint graph and where gas-cell holes are patched from. Art has to fit it (see "Fitting the grey-box" below).
 - To look round the grey-box, run the game with `--solo --no-enemies --view=<name>` (views listed in `CLAUDE.md`), or press F2 in game for an outside orbit camera.
 
@@ -12,6 +12,7 @@ Source: design conversations on 2026-12-07, brought up to date with the playable
 A first-person, dieselpunk airship crew sim. Players walk around inside a war zeppelin, run between stations and fight aircraft and other airships over a world of floating islands. Everything below is for a walkable first-person interior. It will be imported into Godot 4.
 
 ## How to work
+- **Running scripts:** if Blender MCP is in safe mode (no `exec`, `open` or `os`), run the build script headless instead: `blender --background --factory-startup --python blender/scripts/build_<asset>.py -- --export`. Then import the exported `.glb` into the live Blender through MCP to `look` at it.
 - Build things as reusable Python scripts or Geometry Nodes setups, not one-off manual edits, so parts can be regenerated and tweaked.
 - Make modular pieces: one girder family, one walkway family, and so on, repeated along the hull.
 - Start with grey-box block-outs at correct scale. Detail comes later.
@@ -63,7 +64,8 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 ## Spaces
 
 ### 1. Control car (bridge + navigation + comms) — front gondola
-- A streamlined, Airstream-like car: the lower edges curve round into the belly and the nose is rounded in plan. The bridge is glazed floor to ceiling, and the glass wraps round the curved lower edges and the nose so the crew can see down past their feet. Glazed ceiling panels over the front of the bridge. The Godot grey-box (`ShipGreybox._build_car_shell`) sets the sizes: 0.75 m lower radius, belly 0.35 m under the floor, nose rounded over 1.6 m to 55% width.
+- A streamlined, Airstream-like car: the lower edges curve round into the belly and the nose is rounded in plan. The bridge is glazed floor to ceiling, and the glass wraps round the curved lower edges and the nose so the crew can see down past their feet. Glazed ceiling panels over the front of the bridge. The Godot grey-box (`ShipGreybox._build_car_shell`) sets the sizes: 0.75 m lower radius, belly 0.35 m under the floor, nose rounded over 1.6 m to a narrow flat tip, 10% of the width, so it's almost a half circle in plan, like the reference cars.
+- **Built (M7):** `build_control_car.py`. It keeps the floor-to-ceiling bridge glass and takes its styling from photos of real control cars (Graf Zeppelin and museum cars): dark-painted framing in panes about 0.5 m wide, lapped aluminium strakes with rivet rows on the solid parts, arched nav/comms windows between metal piers, a rubbing strake round the belly and a leather buffer under it. The bridge structure is **perforated aluminium girders** (round lightening holes between flanges, as in the Graf Zeppelin's control room): a console ring at the sill, diagonal braces, overhead beams and the wheel pedestals. The wheels have the same perforated web. Reuse `Part.girder` for the girder kit (build order item 2). The station-drawn parts (wheels, telegraphs, gas-valve and ballast panels, tube horns, the comms board, the turret gun) aren't modelled; they stay as the stations draw them.
 - The glazed bridge is the main view out and where the window-rain shader will be applied, so the glass must be separate meshes with their own material.
 - Two rooms in one gondola: the bridge (helm and navigating) forward, and a separate nav/comms room aft of it.
 - A ladder or shaft in the room leads up to the keel.
@@ -111,7 +113,7 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 - Its size and heft come from the Browning M2: large and heavy, with spade grips, a pintle or ring mount, and a belt feed from an ammo box.
 
 ## Build order
-1. The control car interior, with its window glass as separate meshes ready for the rain shader in Godot.
+1. ~~The control car interior, with its window glass as separate meshes ready for the rain shader in Godot.~~ Done (M7, `build_control_car.py`).
 2. The girder and walkway module kit.
 3. The keel corridor bay.
 4. An engine gondola.

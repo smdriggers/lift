@@ -23,6 +23,10 @@ extends Node
 ##   --debug-holes                        host: hole the gas cells after 1 s
 ##   --debug-engine-fire                  host: set engine 1 on fire after 1 s
 ##   --start-altitude=M --fog-countdown=S override the start altitude and fog clock
+##   --no-clouds                          no volumetric clouds (frame-time comparison)
+##   --debug-lightning                    host: a strike ahead of the ship after 1.5 s, held lit
+##   --start-heading=D                    host: compass heading at the start
+##   --time=H --clouds=C --storm=S        host: hour of day (0-24), cloud cover and storm (0-1)
 ##   --autotest-fog                       sink into the fog floor; check countdown and loss
 ##   --autotest-crew                      shoot the chin-turret gunner; check death and keel respawn
 ##   --no-crew                            no AI crew aboard (every station starts free)
@@ -101,7 +105,11 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	game.debug_station = str(_args.get("station", ""))
 	game.debug_no_crew = _args.has("no-crew")
 	game.debug_start_altitude = _arg_float("start-altitude", NAN)
+	game.debug_start_heading = _arg_float("start-heading", 0.0)
+	game.debug_lightning = _args.has("debug-lightning")
+	game.debug_no_clouds = _args.has("no-clouds")
 	game.debug_fog_countdown = _arg_float("fog-countdown", -1.0)
+	game.net_sky = Vector3(_arg_float("time", game.net_sky.x), _arg_float("clouds", game.net_sky.y), _arg_float("storm", game.net_sky.z))
 	game.debug_autogun = _args.has("autogun")
 	game.combat_enabled = not _args.has("no-enemies")
 	add_child(game)
@@ -253,8 +261,8 @@ func _autotest_client(seconds: float) -> void:
 			if st.occupant == b.occupant_id() and b.position.distance_to(st.stand_transform().origin) < 0.3:
 				posted += 1
 	var ok := count >= 2 and moved > 5.0 and host_player != null and multiplayer.get_unique_id() != 1 and bots.size() >= 1 and posted >= 1
-	print("NET_TEST %s players=%d ship_moved=%.1fm host_player=%s peer_id=%d bots=%d at_posts=%d" % [
-		"PASS" if ok else "FAIL", count, moved, host_player != null, multiplayer.get_unique_id(), bots.size(), posted])
+	print("NET_TEST %s players=%d ship_moved=%.1fm host_player=%s peer_id=%d bots=%d at_posts=%d sky=%s" % [
+		"PASS" if ok else "FAIL", count, moved, host_player != null, multiplayer.get_unique_id(), bots.size(), posted, game.net_sky])
 	get_tree().quit(0 if ok else 1)
 
 

@@ -34,7 +34,7 @@ lift/
 ├── zeppelin-crew-concept.md   # Superseded by DESIGN.md; kept for history
 ├── refs/                   # Reference images
 ├── blender/
-│   ├── scripts/            # Python build scripts run through Blender MCP
+│   ├── scripts/            # Python build scripts (Blender MCP, or headless with --background)
 │   └── *.blend             # Source scenes (see "Large files" below)
 └── game/                   # The Godot project (project.godot lives here)
     ├── assets/
@@ -165,7 +165,7 @@ Keep simulation logic in plain classes (`RefCounted` / static functions in `scri
 
 ### 4.10 World [Proposed]
 - **Fog and the ship:** environment fog is for the world outside. Anything aboard the ship uses materials with fog disabled, so the interior never fogs over. New ship materials must do the same.
-- **Sky:** a procedural sky plus volumetric clouds. Choose between Godot volumetric fog and a cloud shader before the M7 art pass (deferred from M1; the test sky is enough for greybox milestones).
+- **Sky [Decided: cloud shader]:** a sky shader (`assets/shaders/sky.gdshader`) and a raymarched volumetric cloud layer (`assets/shaders/clouds.gdshader`), both lit from the host's sky state. See §15 (lighting). Godot's volumetric fog was rejected for clouds: it only reaches a short way from the camera, and the clouds have to be seen for kilometres.
 - **Islands:** imported meshes placed in world space. For distant islands, swap in impostors or reduced LODs.
 - **Fog floor:** an altitude plane drawn with a fog volume and shader. `FogFloor` checks the ship's lowest point against the plane and drives the countdown.
 - **Window rain:** a `window_rain.gdshader` applied to the glass meshes in the control car.
@@ -233,7 +233,7 @@ Taken from `zeppelin-blender-brief.md`:
 | **M4** | AI crew | ~~Navmesh~~ Waypoint nav graph, crew orders over comms, AI at the engines, AI gunners, patching and resupply tasks. Solo play is viable. **In progress, see §13.** |
 | **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. **In progress, see §14:** bay, racks, doors, release panel, bombsight, AI bomb aimer and target rings done; reloading from a magazine and bomb damage to come. |
 | **M6** | Campaign shell | Mission data, briefing, debrief, upgrades, save and load, crew roster. |
-| **M7** | Art pass | Final modelling and materials for the control car, engine gondolas and keel. Lighting, rain shader, audio. |
+| **M7** | Art pass | Final modelling and materials for the control car, engine gondolas and keel. Lighting, rain shader, audio. **Started, see §15:** control car done. |
 | **M8** | Airship combat | Heavy guns and enemy airships (design first). |
 
 Get each milestone playable before starting the next. Work out the remaining M0 tasks with the user before starting. **[Open]**
@@ -562,7 +562,7 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 - **Differential thrust** (`EngineSim.differential`, `ShipMotion.differential`): the thrust split between port and starboard gondolas (-1..1) adds a turn rate of up to `ShipData.max_differential_yaw_rate_deg` (3°/s) at any speed, building up with `differential_yaw_response` (0.5/s). Before this only the summed throttle reached the motion, so splitting the engines did nothing. Checked by `--solo --no-enemies --autotest-pivot` (port Astern, starboard Flank: 34° to port in 20 s).
 - **Debug keys** (`DebugTools`, `scripts/ui/debug_tools.gd`), listed on the status line: F1 turns enemy fighters on/off (host only; off also clears the sky), F2 is an outside orbit camera in ship space (mouse orbits, wheel zooms, the player stands still meanwhile), F3 hides the HUD. `--debug-orbit` starts in the orbit view; `--autotest-debug` checks all three.
 - **Streamlined control car** (`ShipGreybox._build_car_shell`): a generated shell replaces the box walls.
-  - In cross-section the straight sides curve round (0.75 m radius) into a flat belly 0.35 m under the floor. The nose is rounded in plan over 1.6 m, down to 55% of the width at a flat glazed tip.
+  - In cross-section the straight sides curve round (0.75 m radius) into a flat belly 0.35 m under the floor. The nose is rounded in plan over 1.6 m, down to 10% of the width at a flat glazed tip: almost a half circle (was 55%; rounder to match the reference cars in M7). The engine telegraphs moved 0.55 m aft, to 1.0 m behind the tip, to stay inside the curve.
   - The bridge is glass all round (mesh `Bridge_glass`), floor to ceiling, round the curved lower edges, across the nose and over the forward 2 m of roof. Brass mullions follow the curve about every metre.
   - Nav/comms is metal (`ControlCarShell`) with its band of windows. The floor narrows through the nose. Collision is invisible walls following the plan, plus a roof over the glazed part.
   - `--camera=car` looks at it from off the port bow.
@@ -584,4 +584,76 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 - AI bomb aimer: `--solo --no-enemies --autotest-aimer`. With the ship parked over ring 0, the default crew's aimer opened the doors and struck the ring with one bomb.
 - Target rings: `--solo --no-enemies --autotest-target`. The ship was lined up from the bombsight 400 m over ring 0 and dropped one bomb, which landed 0.1 m from the ring's centre and struck it (1/5). `--debug-over-island` now parks the ship over ring 0's island.
 - Views: `--view=bomb_bay` (forward end of the catwalk, looking aft) and `--view=bomb_bay_port` (facing the port racks). `--camera=bay` is a fixed camera under the bay. `--debug-bay-doors` opens the doors after 0.5 s. Take the panel with `--station=BombRelease`.
+
+---
+
+## 15. M7 status (2026-12-08, in progress)
+
+**Done**
+- **Control car model** (build order item 1, §5.4): `blender/scripts/build_control_car.py` builds the bridge, nav/comms, the hatch shaft and ladder up to the keel, the hangers, and the chin-turret mount (tub, hangers, shaft, ladder). It exports `game/assets/models/control_car.glb` in ship space.
+  - The script copies the `ShipDims` and `ShipGreybox` numbers it needs at the top, so keep them in step. Geometry is written in Godot ship space and converted to Blender as it goes.
+  - Objects: `ControlCar_shell` (solidified 5 cm outward, `M_CarSkin` outside and `M_CarPaint` inside), `Bridge_glass` and `NavComms_glass` (`M_Glass`), `ControlCar_frames`, `ControlCar_trim` (plating, rivets, fender), `ControlCar_floor`, `ControlCar_interior`, `ControlCar_shaft` and `ChinTurret_mount`. Marker empties sit at each station and ladder.
+  - Styling comes from photos of real control cars: dark framing in panes about 0.5 m wide, lapped strakes with rivet rows, arched nav/comms windows with wood trim inside, a belly rubbing strake and a leather buffer under the car. The bridge stays glazed floor to ceiling (DESIGN.md §5.2).
+  - **Perforated aluminium girders** (`Part.perf_web` / `Part.girder`: a web with real round lightening holes between two flanges), after photos of the Graf Zeppelin's control room. They're laid out as a real frame in which every member ends on a node:
+    - Two rings follow the glazing: the console ring (lower chord, f + 0.91, with a shelf on top) and the head ring (upper chord, f + 2.1).
+    - Both rings are bracketed to the window frames at every frame station. Girder posts carry the console ring off the floor there.
+    - Diagonals only join nodes on neighbouring frames: console to head ring in the side bays, a V in the nose, and one under the port console.
+    - Three overhead beams sit on head-ring nodes at ZF + 1.6, 2.6 and 3.6, with gussets, and hang from the roof ribs.
+    - The repeater dials bolt to the forward beam. The gas-valve pull chains hang from a bar bracketed off the middle beam, between the starboard panels.
+    - The helm pedestal is tied forward to the console ring.
+    - The helm and elevator pedestals are box girders. All of it is in `ControlCar_girders`, material `M_Alu`.
+  - The upper edges of the roof are rounded (0.3 m). Nothing walks there, so the grey-box collision stays square.
+  - The interactive parts drawn by the stations (wheels, telegraphs, gas-valve and ballast panels, tube horns, comms board, turret gun) aren't modelled.
+- **In Godot** (`ShipGreybox`): if `CAR_MODEL_PATH` exists, `GreyboxBuilder.visuals` is off while the car and turret pit are built. They then make only their colliders, ladders, stations and lamps, and `_add_art` instances the model.
+  - `_add_art` copies each imported material with fog off, as the grey-box's are. `M_Glass` becomes the grey-box glass material, where the window-rain shader will go.
+  - Without the `.glb` the grey-box look comes back.
+- The nose is rounder (§14, streamlined control car). The engine telegraphs moved to 1.0 m behind the tip.
+- **Wheels** (`WheelStation._build`): the helm and elevator wheels are aluminium now: a rim, a web with eight lightening holes (`WheelStation.perforated_ring`), three spokes, and a wooden knob on the rim that shows how far the wheel is turned. Same size as before.
+
+**Verified**
+- 109 unit tests pass (including `test_sky_lighting` and `test_lightning_sim`). `--autotest-fog`, `--autotest-net` and `--autotest-host` pass with the sky changes. `--autotest-nav` (561 points, nothing unreachable, no walked edge without floor), `--autotest-bridge` and `--autotest-helm` pass.
+- The views `bridge`, `bridge_stbd`, `nav`, `ladder`, `ladder_base` and `turret`, and `--camera=car`, look right.
+
+**Still to do for M7**
+- The girder and walkway kit, the keel bay, an engine gondola, then everything else (§5.4).
+- The window-rain shader on `M_Glass`; audio (thunder with the lightning).
+
+**Lighting (M7, first pass)**
+- **Sky state [Decided range, DESIGN.md §10.1]:** `Game.net_sky` = (hour 0-24, cloud cover 0-1, storm 0-1). The host sets it and it replicates with the other `net_` properties, so every peer lights the same sky. It's fixed for a session for now; weather in play is open (DESIGN.md §11).
+- **`SkyLighting`** (`scripts/sim/sky_lighting.gd`, tested in `test_sky_lighting.gd`) is a pure model that turns the state into everything the look needs:
+  - the sun's path: rising in the east (+X), south (+Z) at midday, setting in the west, with the moon taking over at night
+  - light colour, strength and shadow softness
+  - sky colours, the sunset glow, the sun's disc and the stars
+  - exposure, fog colour and density, the fog floor's colour, and the clouds' number and colour
+  
+  Its tunable values are in `SkyData` (`scripts/data/sky_data.gd`).
+- **`TestWorld.apply_sky`** applies it to the sun (a `DirectionalLight3D` in world space), the sky shader, the fog, the fog floor and the clouds. `sky.gdshader` gets directions in world space; `environment.sky_rotation` keeps them right as the ship turns (checked at heading 270).
+- **Environment** (`Game._make_environment`):
+  - AgX tonemapping, so the bright sky and polished metal don't clip to white.
+  - Ambient light from the sky at 0.45, with SSAO tuned for contact shadows and SSIL for light bounced off floors and walls.
+  - Gentle glow.
+  - 2x MSAA in `project.godot`.
+- **Sun shadows:** the first cascade covers about 6 m, so girders and window frames cast sharp shadows. Glass meshes (`*_glass` and the grey-box `glass` key) cast no shadows, to let the light in. The hull shades the control car except when the sun is low, as on the real ships, so the bridge gets direct sun at dawn and dusk.
+- **Volumetric clouds** (`CloudLayer`, `scripts/world/cloud_layer.gd`, running `clouds.gdshader`):
+  - It's a full-screen quad that raymarches a cloud slab in world space (`cloud_base` to `cloud_top`).
+  - The shapes come from seamless noise textures: Perlin for shape, inverted cellular for detail, and a 2D weather map for where clouds tower.
+  - The march stops at the scene's depth, so the ship, islands and fog floor hide the clouds behind them. It draws before other transparents, so the bridge glass shows them.
+  - Lighting: the sun or moon (a five-tap march toward the light, Henyey-Greenstein phase, powder), ambient from the sky, and lightning.
+  - Distant clouds fade into the horizon haze.
+  - Steps grow with distance and are jittered with interleaved gradient noise.
+  - The wind drift is local to each peer, so it's visual only.
+  - At low cover the clouds are scattered cumulus that the ship flies among (base 420 m). At full overcast and in storms the base rises to 850-950 m, so the clouds are a ceiling over the ship, not a fog round it, and storm clouds tower to 3.4 km.
+  - Cost: about 2.7 ms a frame (28.6 ms without, 31.3 ms with) on the Intel integrated GPU this was built on. `--no-clouds` turns them off to compare.
+- **Night sky** (`sky.gdshader`): two layers of jittered stars with their own brightness and colour, the Milky Way (a noisy band with dark lanes and extra faint stars), and the moon. The moon has a disc with a phase (`SkyData.moon_phase`), maria and a halo. The night sky dims toward the horizon. The sky shader doesn't use `TIME`, so its radiance only rebuilds when the sky changes.
+- **Lightning:**
+  - `LightningSim` (pure, tested) decides when and where strikes land. It only runs in storms of 0.45 or more, with a mean interval of 25 s falling to 5 s in a full storm, 0.6-6 km from the ship.
+  - The host steps it and calls `Game._rpc_lightning` on every peer.
+  - `LightningFx` (`scripts/world/lightning_fx.gd`) draws the strike: a jagged ribbon bolt with branches from the cloud base to the fog floor, flickering in three pulses over about 0.35 s. It also lights the clouds round the strike, briefly brightens the sky, and adds a shadow-casting light from the strike's direction that lights the ship's interior.
+  - There's no thunder yet (audio is still to come).
+- **Lamps:** the control car's lamps are warm. The nav/comms lamp casts shadows, and a `ReflectionProbe` (box-projected, updated once) covers the nav room. At night the lamps light the interior.
+
+### M7 commands
+- `--debug-lightning` (host): one strike ahead of the ship after 1.5 s, held lit, for screenshots. `--no-clouds`: no volumetric clouds.
+- Sky and weather (host): `--time=H` (0-24), `--clouds=C` and `--storm=S` (0-1), e.g. `--solo --view=bridge --time=17.7 --start-heading=270` for a sunset ahead, `--time=23` for night, `--time=14 --clouds=1 --storm=1` for a storm. `--start-heading=D` sets the compass heading at the start. `--autotest-net` prints the client's received `sky=`.
+- Build and export the car: `blender --background --factory-startup --python blender/scripts/build_control_car.py -- --export`, then `$GODOT --headless --path game --import`. Blender MCP's safe mode blocks `exec` and `open`, so the script runs headless. Import the `.glb` into the live Blender through MCP to look at it.
 
