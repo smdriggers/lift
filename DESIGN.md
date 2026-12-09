@@ -94,10 +94,11 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 ## 5. The ship
 
 ### 5.1 Scale and frame [Decided]
-- Based on the layout of the USS Shenandoah: **680 ft (207 m) long and 79 ft (24 m) in diameter**, at full scale.
-- A rigid frame of triangular lattice girders holds about 20 gas cells in netting.
+- **LZ 127 Graf Zeppelin's size and hull shape** (the user's call, 2026-12-09, replacing the Shenandoah's 207 × 24 m): **236.6 m long and 30.5 m in diameter**, at full scale, after `refs/graf-zeppelin-plan.webp`. A blunt nose, a long nearly parallel middle, a long tail cone, and long low cruciform fins. The interior layout (keel, gondolas, control car, catwalks) keeps its own plan, stretched to the new length.
+- A rigid frame of triangular lattice girders: LZ 127's main rings, 10–15 m apart, hold 17 gas cells in netting.
+- **No axial corridor:** LZ 127's walkway through the cells along the hull's axis was tried and dropped (the user's call, 2026-12-09).
 - **Keel corridor:** a one-plank-wide gangway along the bottom of the hull, the full length of the ship. It's the main route through the ship. **[Decided]** Floor hatches down to the control car and the chin turret open beside the gangway, never across it, so the keel can be walked end to end. Along it are fuel tanks, oil, water ballast bags, food lockers, berths, crew quarters and speaking tubes.
-- Walking the whole keel at a jog (6.6 ft/s) takes about 103 seconds. That's intentional.
+- Walking the whole keel at a jog (6.6 ft/s) takes about 102 seconds. That's intentional.
 - **[Proposed]** Sprinting is 6 m/s, so the keel takes about half a minute at a run.
 
 ### 5.2 Spaces and stations
@@ -119,7 +120,7 @@ There are no dedicated gun gondolas. **[Decided]** (deprecated)
 
 **Prototype layout [Proposed]** (M3 grey-box):
 - **Engine gondolas:** the engine controls (repeater and reply handle) are at the forward wall. The two engines sit aft of amidships, either side of the centre aisle. The gun is in the forward half, at an open window in the outboard wall, so it covers that side of the ship. A door amidships on the inboard side opens onto the catwalk. The gun keeps the turret gun's model for now. **[Decided]**
-- **Nose and tail turrets:** each sits on a platform inside its hull tip and fires through an open gun port where the envelope stops just short of the tip.
+- **Nose and tail turrets:** glazed domes in the spirit of a Lancaster's or B-17's tail turret (the user's call, 2026-12-09): the envelope ends in a clean circular cut at each tip, capped by a framed glass hemisphere facing straight forward (nose) or straight aft (tail). A platform at the side catwalks' height runs from a ladder at the keel's end into each dome.
 - **Dorsal gun:** a railed platform on the hull's back at the forward end of the dorsal catwalk, reached by a short ladder up from the catwalk.
 
 **Gun count:** 8 guns (chin, dorsal, nose, tail, and one inside each of the 4 engine gondolas).
@@ -165,6 +166,7 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
 ### 6.4 Gas cell damage [Decided]
 - Gas cells take damage as holes. Patching works like boarding up holes in Sea of Thieves.
 - **[Proposed]** Each hole leaks at a rate set by its size. A patch stops the leak but doesn't restore lost gas. Gas can only be refilled between missions.
+- **[Decided]** Bullet holes leak slowly (the user's call, 2026-12-09): historically, holes in the gas cells weren't what brought most zeppelins down. A riddled ship loses lift over minutes, not seconds; fire, engines and control damage are the faster threats.
 - **[Proposed]** Hits close together enlarge one hole rather than making many.
 - **[Decided]** A hole stays roughly where it was hit, so leaks are spread around the ship and a crew has to move to reach them. Holes high on the ship take longer to reach. That's part of the difficulty.
   - **Bottom of the cell:** patched from the keel walkway.

@@ -6,7 +6,7 @@
 - `DESIGN.md`: what the game is. It's the source of truth for design.
 - `IMPLEMENTATION.md`: architecture, systems, pipeline, milestones and conventions. It's the source of truth for how we build.
 - `zeppelin-blender-brief.md`: modelling brief for every space on the ship. Read it before any Blender work.
-- `refs/`: reference images (Shenandoah cutaway, bridge, comms, engine gondola, keel catwalk, guns, rain on glass).
+- `refs/`: reference images (Graf Zeppelin plan, Shenandoah cutaway, bridge, comms, engine gondola, keel catwalk, guns, rain on glass).
 - `zeppelin-crew-concept.md` is the original brainstorm and is superseded. Don't take decisions from it.
 
 ## Status tags
@@ -17,7 +17,7 @@ Docs mark items **[Decided]**, **[Proposed]** or **[Open]**.
 - When the user makes a decision, update the relevant doc in the same change.
 
 ## Key decisions (summary)
-- **Scale:** full Shenandoah scale: 207 m long, 24 m in diameter. You can't climb girders; movement is on walkways, ladders and floors only.
+- **Scale:** LZ 127 Graf Zeppelin's size and hull shape: 236.6 m long, 30.5 m in diameter (`refs/graf-zeppelin-plan.webp`). You can't climb girders; movement is on walkways, ladders and floors only.
 - **Control car:** front gondola. The bridge is forward, with nav/comms in a separate room aft of it in the same gondola.
 - **Chin turret:** pokes out of the keel forward of and above the control car.
 - **Engine gondolas:** four, two per side. Each has two engines either side of a centre aisle, and a gun inside firing from an open side window.
@@ -64,12 +64,12 @@ Full layout: `IMPLEMENTATION.md` §2.
 Godot is the `_console.exe` in the install folder above. Run these from the repo root. Full list: `IMPLEMENTATION.md` §9 to §12.
 - Tests: `<godot> --headless --path game -s res://tests/run_tests.gd`. They must pass before committing.
 - After adding or renaming a `class_name`, rescan first: `<godot> --headless --path game --import`.
-- Write the art layout with `--dump-layout` (then rerun the `blender/scripts/build_*.py` that use it). Check visually with `-- --solo --view=<bridge|bridge_stbd|catwalk_N|nav|ladder|keel_aft|keel_mid|turret|gondola_N|gondola_walk_N|top_ladder|nose_ladder|tail_ladder|ladder_base|turret_ladder|dorsal|dorsal_gun_ladder|quarters|ballast_fwd|bomb_bay|bomb_bay_port|side_catwalk|side_gangway> --autotest-shot=<scratchpad png>`, then view the PNG.
+- Write the art layout with `--dump-layout` (then rerun the `blender/scripts/build_*.py` that use it). Check visually with `-- --solo --view=<bridge|bridge_stbd|catwalk_N|nav|ladder|keel_aft|keel_mid|turret|gondola_N|gondola_walk_N|top_ladder|nose_ladder|tail_ladder|ladder_base|turret_ladder|dorsal|dorsal_gun_ladder|quarters|ballast_fwd|bomb_bay|bomb_bay_port|side_catwalk|side_gangway|nose_turret|tail_turret> --autotest-shot=<scratchpad png>`, then view the PNG.
 - Check gunnery with `--solo --station=ChinTurret --autogun --autotest-gunnery=90` and the bridge with `--solo --autotest-bridge`.
 - Check buoyancy, damage and the fog floor with `--solo --no-enemies --autotest-buoyancy`, `--solo --no-enemies --no-crew --autotest-damage` and `--solo --start-altitude=40 --fog-countdown=10 --autotest-fog`.
 - Check crew and gondolas with `--solo --no-enemies --autotest-crew` and `--solo --no-enemies --autotest-gondola`, engine damage with `--solo --no-enemies --autotest-engine`, turrets with `--solo --no-enemies --autotest-jam` and `--autotest-turret`, holes on cell faces and tops with `--solo --no-enemies --autotest-holes`, control surfaces with `--solo --no-enemies --no-crew --autotest-controls`, and trim with `--solo --no-enemies --autotest-trim`.
 - Check AI crew with `--solo --no-enemies --autotest-nav`, `--autotest-comms`, `--autotest-dc`, `--autotest-botdeath`, `--autotest-helm`, and `--solo --no-enemies --no-crew --autotest-walk`. `--autotest-damage` also needs `--no-crew` (the riggers would patch its holes). `--no-crew` starts with no AI aboard.
-- Check the bomb bay with `--solo --no-enemies --no-crew --autotest-bombs`, the bombsight with `--autotest-bombsight` (add `--debug-over-island` to drop onto an island) and target rings with `--autotest-target`, all with `--no-crew` (the AI aimer works the doors). Check the AI bomb aimer with `--solo --no-enemies --autotest-aimer`. `--camera=bay --debug-bay-doors` looks up at the open doors; `--camera=car` looks at the control car. `--camera=dorsal` looks down on the dorsal gun position.
+- Check the bomb bay with `--solo --no-enemies --no-crew --autotest-bombs`, the bombsight with `--autotest-bombsight` (add `--debug-over-island` to drop onto an island) and target rings with `--autotest-target`, all with `--no-crew` (the AI aimer works the doors). Check the AI bomb aimer with `--solo --no-enemies --autotest-aimer`. `--camera=bay --debug-bay-doors` looks up at the open doors; `--camera=car` looks at the control car. `--camera=dorsal` looks down on the dorsal gun position; `--camera=nose` and `--camera=tail` look at the end turrets.
 - Check differential thrust with `--solo --no-enemies --autotest-pivot`, and walking the dorsal catwalk with `--solo --no-enemies --no-crew --autotest-dorsal`.
 - In-game debug keys: F1 turns enemy fighters on/off (host), F2 is an outside orbit camera (mouse orbits, wheel zooms), F3 hides the HUD. `--debug-orbit` starts in the orbit view. Check them with `--solo --autotest-debug`.
 - Check networking with a headless `--host --bind=127.0.0.1 --autotest-host=10` plus `--join=127.0.0.1 --autotest-net=7 --autowalk`. Add the same `--port=N` to both if a game is already running.

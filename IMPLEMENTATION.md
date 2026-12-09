@@ -66,7 +66,7 @@ lift/
 ## 3. Core architecture
 
 ### 3.1 The ship-fixed reference frame [Decided: validate in M0]
-**The problem:** players walk around inside a 207 m ship that moves at up to 27 m/s, turns and pitches. Moving-platform character controllers jitter and fight the physics engine at that speed and scale. The world is also large, and 32-bit float precision degrades far from the origin.
+**The problem:** players walk around inside a 237 m ship that moves at up to 27 m/s, turns and pitches. Moving-platform character controllers jitter and fight the physics engine at that speed and scale. The world is also large, and 32-bit float precision degrades far from the origin.
 
 **The approach:** the ship never moves.
 - The ship's interior (colliders, stations, players, AI crew) sits at the scene origin with an identity transform. Everything inside the ship is simulated in **ship space**, which is static. That gives stable character physics and simple networking.
@@ -343,7 +343,7 @@ In addition to the M0 commands:
 Branch `m2-buoyancy-damage`. Still grey-box; every number is a starting tunable in a `Resource`.
 
 **Built**
-- **`BuoyancySim`** (`scripts/sim/`, unit-tested): 20 gas cells sized from the hull and scaled to the Shenandoah's 59,500 m³.
+- **`BuoyancySim`** (`scripts/sim/`, unit-tested): 17 gas cells (LZ 127's), sized from the hull and its ring spacing and scaled to LZ 127's 75,000 m³ of lifting gas. `structure_mass` went from 35 t to 48.6 t with the rescale, so the ship weighs off at the same fraction of its capacity.
   - Gas is tracked per cell as *standard volume* (sea-level m³), so its lift is constant until the cells are full. Above that, the **pressure height**, the cells vent automatically: a soft ceiling.
   - Masses: structure, crew, ammo, fuel (burned with throttle), ordnance, and 8 × 900 kg water-ballast bags.
   - Gas valves, hole leaks (rate × hole area × fill), patching.
@@ -409,7 +409,7 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
   - **Chin:** M1.
   - **Four gondola window guns:** inside each gondola.
   - **Dorsal gun (`TopTurret`):** a railed platform on the hull's back at the forward end of the dorsal catwalk, up a short ladder from the catwalk.
-  - **Nose and tail:** short ladders from the ends of the keel to platforms inside the hull tips. The envelope stops 2 m short of each tip, leaving round **gun ports**.
+  - **Nose and tail:** ladders from the ends of the keel to platforms at the side catwalks' height, running out into framed glass domes that cap the hull's tips, where the envelope is cut off cleanly (`end_turret_centre`, `_end_turret`; art: `build_end_turrets` in `build_hull_internals.py`, glazing on `EndTurret_*_glass`). Views `nose_turret`, `tail_turret`; outside, `--camera=nose|tail`.
 - **Hold-E jobs:** one interaction for every repair. A collider carries meta `hold` (a node with `hold_available`, `hold_time`, `hold_prompt` and `hold_done`) and `hold_id`. The player holds E on it until the time runs out, and the HUD shows the prompt and a progress bar. Gas-cell patching now uses it.
 - **Engine damage** (`EngineDamageSim`, `EngineDamageData`, `EngineDamage`), from DESIGN.md §8 [Proposed]:
   - Enemy rounds that hit a gondola's box damage its engine (4 per hit). The box is checked before the hull, so the nearer of the two takes the round.
@@ -424,7 +424,7 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
   - The jam is part of the turret's replicated state, so the next gunner inherits it.
 - **Turret damage:** enemy rounds within 0.35 m of a gun's receiver damage its mount (10 per hit). At zero the gun is disabled and won't fire. To repair it, leave the gun, look at it and hold E: 3 s per step, +34 health. A damaged, empty mount offers the repair instead of the station.
 - **Ring ladders and the dorsal catwalk** (DESIGN.md §5.3 [Decided]):
-  - A ladder at every frame ring inside the keel's length (17 of the 21 rings), from the keel up between two gas cells to the dorsal catwalk, about 21 m amidships. A ring is skipped where it would clash with a floor hatch. A ladder moves to the port side where a starboard gondola door is in the way.
+  - A ladder at every main ring inside the keel's length (14 of the 18 rings), from the keel up between two gas cells to the dorsal catwalk, about 21 m amidships. A ring is skipped where it would clash with a floor hatch. A ladder moves to the port side where a starboard gondola door is in the way.
   - The dorsal catwalk runs the keel's length inside the envelope, 2.2 m under the top of the hull, 2.2 m wide and railed. Each ring ladder comes up through a hole in it.
   - The gas cells are drawn smaller to make room: a 1.6 m gap at each ring, and their tops just under the catwalk. Gas volumes are unchanged.
 - **Hole patch points** (DESIGN.md §6.4 [Decided], `GasDamage.patch_for`): hits more than 0.55 of the hull radius below the axis are patched from the keel as before. Hits above that band go on top of the cell, beside the dorsal catwalk. Hits between go on the cell's end face beside the nearer ring ladder, at about the height of the hit. If neither ring has a ladder, the hole falls back to the keel. In a 2-minute fight: 27 keel, 23 ladder and 6 dorsal holes.
@@ -654,6 +654,7 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 - Gondola and gun pass (2026-12-09): the views `gondola_0` (port, mirrored) and `gondola_1` (starboard) and `--camera=gondola` look right.
 - Keel and connections (2026-12-09): the views `keel_mid`, `quarters`, `gondola_walk_1` and the new `catwalk_1` look right. 109 unit tests and `--autotest-nav`, `-gondola`, `-walk`, `-bombs`, `-dc`, `-damage`, `-holes`, `-net`/`-host` pass.
 - **Known: "7 RIDs of type Texture were leaked" at exit** (since the lighting pass). It comes from the nav/comms room's `ReflectionProbe` (`ShipGreybox`, the `NavCommsProbe`): without it the warning goes. The probe's reflection atlas belongs to the 3D world's scenario and Godot 4.7.2 frees it after the rendering device has shut down. Freeing the probe on exit, switching it to update always and swapping in a fresh `World3D` on exit don't help, and 4.7 has no call to release a scenario's atlas. It's harmless: it happens only at shutdown, once per run. Fix by removing the probe (losing its box-projected reflections in nav/comms) or with a Godot update.
+- **Rescale to LZ 127 (2026-12-09, the user's call):** `ShipDims` now holds the Graf Zeppelin's size (236.6 × 30.5 m) and an outline table (`PROFILE`) measured off `refs/graf-zeppelin-plan.webp` (Hermite-interpolated); the blender kit reads the same table from the layout dump instead of keeping a copy. Rings come from the plan's ring stations (`RING_STATIONS`, non-uniform), so `frame_spacing()` is gone: use `cell_length(i)`. The keel also stops where the tail cone narrows under `KEEL_MIN_RADIUS`. Hand-placed positions moved with the new length (control car −71, gondolas midway between rings, bomb bay −6, quarters, fuel tanks, ballast bags, speaking tubes). The nose and tail guns sit in framed glass domes capping the hull's tips, where the envelope ends in a clean circular cut at 1.9 m radius (`ShipGreybox.end_turret_centre`, `_end_turret`), reached by platforms at the side catwalks' height; the gas cells are drawn short of those platforms. The fins are LZ 127's outline (`ControlSurfaces.outline()`). LZ 127's axial corridor was built and then dropped (tunnelling the cells for it rendered badly, and it wasn't wanted).
 - Hull internals and bomb bay (2026-12-09): the views `dorsal`, `side_catwalk`, `side_gangway`, `top_ladder`, `bomb_bay`, `bomb_bay_port` and `--camera=bay --debug-bay-doors` look right. 109 unit tests and every autotest pass (nav, gondola, walk, bombs, bombsight, aimer, target, crew, botdeath, dc, damage, holes, bridge, fog, net/host). Frame times: keel 20.4 ms, dorsal 18.5 ms, side catwalk 17.9 ms, bomb bay 20.0 ms, bridge 25.6 ms. Two test fixes:
   - `--autotest-aimer` had failed since the lighting pass: it lines the ship up from `display_pose`, which only follows the motion on a rendered frame, and the test runs before the first ones, so its three corrections stacked and parked the ship 2.5 km off. It now moves `display_pose` with the ship.
   - `--autotest-crew` checked that the turret's occupant was 0 just after the gunner died, but an AI gunner can take it over within that time; it now checks that the dead player let go of it.

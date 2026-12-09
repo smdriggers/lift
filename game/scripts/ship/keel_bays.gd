@@ -12,8 +12,8 @@ extends Node3D
 
 const BAG_RADIUS := 0.45
 ## Crew quarters span this stretch of keel.
-const QUARTERS := Vector2(10.5, 27.5)
-const FUEL_TANK_Z := [-64.0, -34.0, -12.0, 32.0, 60.0, 88.0]
+const QUARTERS := Vector2(12.0, 31.5)
+const FUEL_TANK_Z := [-73.0, -39.0, -14.0, 36.0, 68.0, 92.0]
 
 var game: Game
 var _bags: Array[MeshInstance3D] = []

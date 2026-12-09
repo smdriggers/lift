@@ -29,14 +29,24 @@ from mathutils import Matrix, Vector
 
 EXPORT = "--export" in sys.argv
 
-# --- Mirrors of ShipDims and ShipGreybox (keep in step with the .gd files) ---------------------
-LENGTH = 207.3
-RADIUS = 12.0
-AXIS_Y = 11.5
-KEEL_FLOOR_OFFSET = 0.5
-PROFILE_EXPONENT = 0.45
-CONTROL_CAR_Z = -62.0
+# --- Hull: read from the layout Godot dumps (ShipDims; `--dump-layout`), so the two can't drift --
+def _load_profile():
+    import json
+    here = os.path.dirname(os.path.abspath(__file__))
+    path = os.path.join(here, "..", "data", "ship_layout.json")
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["profile"]
 
+
+_PROFILE = _load_profile()
+LENGTH = _PROFILE["length"]
+RADIUS = _PROFILE["radius"]
+AXIS_Y = _PROFILE["axis_y"]
+KEEL_FLOOR_OFFSET = _PROFILE["keel_floor_offset"]
+CONTROL_CAR_Z = _PROFILE["control_car_z"]
+_TABLE = [tuple(p) for p in _PROFILE["table"]]
+
+# --- Mirrors of ShipGreybox (keep in step with the .gd file) -----------------------------------
 CAR_HALF_WIDTH = 1.6
 CAR_HALF_LENGTH = 4.5
 CAR_HEIGHT = 2.4
@@ -70,10 +80,27 @@ PIER = 0.3
 ARCH_SPRING = 0.78     # arch springline above the sill (f + 1.0); the band top is f + 2.0
 
 
+def _profile_slope(i):
+    a = _TABLE[max(i - 1, 0)]
+    b = _TABLE[min(i + 1, len(_TABLE) - 1)]
+    return (b[1] - a[1]) / (b[0] - a[0])
+
+
 def hull_radius(z):
+    """ShipDims.hull_radius: cubic Hermite through the measured LZ 127 outline."""
     u = (z + LENGTH * 0.5) / LENGTH
-    k = min(max(4.0 * u * (1.0 - u), 0.0), 1.0)
-    return RADIUS * k ** PROFILE_EXPONENT
+    if u <= 0.0 or u >= 1.0:
+        return 0.0
+    i = 0
+    while i < len(_TABLE) - 2 and _TABLE[i + 1][0] < u:
+        i += 1
+    (x0, y0), (x1, y1) = _TABLE[i], _TABLE[i + 1]
+    m0, m1 = _profile_slope(i), _profile_slope(i + 1)
+    h = x1 - x0
+    t = (u - x0) / h
+    t2, t3 = t * t, t * t * t
+    r = (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * m0 + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * h * m1
+    return RADIUS * min(max(r, 0.0), 1.0)
 
 
 def keel_floor_y(z):

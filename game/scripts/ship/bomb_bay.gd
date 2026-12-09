@@ -15,7 +15,7 @@ extends Node3D
 ## the racks' collision boxes stay. Without it the bay draws itself in boxes.
 const MODEL_PATH := "res://assets/models/bomb_bay.glb"
 
-const BAY_Z := -5.0
+const BAY_Z := -6.0
 ## Half-length of the door opening along the ship, and half-width across it.
 const DOOR_HALF_Z := 2.1
 ## Matches the envelope's 7.5° panels at the hull bottom (12 m × sin 7.5°), so the hole is clean.

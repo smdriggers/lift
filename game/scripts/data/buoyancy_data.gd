@@ -10,7 +10,7 @@ extends Resource
 
 @export_group("Masses (kg)")
 ## Hull, frame, gondolas and engines.
-@export var structure_mass: float = 35000.0
+@export var structure_mass: float = 48600.0
 @export var crew_mass: float = 1600.0
 @export var ammo_mass: float = 1400.0
 @export var fuel_mass: float = 7000.0
@@ -22,7 +22,7 @@ extends Resource
 @export var ballast_drain_rate: float = 300.0
 ## Where each ballast bag hangs along the keel, ship-space z (forward = negative). Four forward,
 ## four aft, so choosing which bag to drop also trims the ship.
-@export var ballast_bag_z: PackedFloat32Array = PackedFloat32Array([-82.0, -72.0, -52.0, -42.0, 42.0, 52.0, 72.0, 82.0])
+@export var ballast_bag_z: PackedFloat32Array = PackedFloat32Array([-91.0, -81.0, -59.0, -48.0, 48.0, 59.0, 82.0, 93.0])
 
 @export_group("Trim")
 ## Fore-and-aft imbalance needed for one degree of trim, kg·m. The ship is weighed off level;
@@ -38,7 +38,9 @@ extends Resource
 ## Bridge gas valves fully open, standard m³/s across the whole ship.
 @export var vent_rate: float = 45.0
 ## Leak through an open hole, standard m³/s per m² of hole (scaled by how full the cell is).
-@export var leak_rate_per_m2: float = 6.0
+## Slow on purpose (the user's call, 2026-12-09): bullet holes in a cell lose gas only slowly, and
+## historically weren't what brought most zeppelins down. Was 6.0.
+@export var leak_rate_per_m2: float = 1.5
 ## Hole area added by one hit, m².
 @export var hole_area_per_hit: float = 0.012
 ## A hit this close to an existing unpatched hole in the same cell enlarges that hole, m.

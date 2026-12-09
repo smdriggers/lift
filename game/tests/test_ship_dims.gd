@@ -8,7 +8,13 @@ func test_keel_floor_is_zero_amidships() -> void:
 
 
 func test_hull_radius_profile() -> void:
-	check_near(ShipDims.hull_radius(0.0), ShipDims.RADIUS, 0.0001, "full radius amidships")
+	var widest := 0.0
+	var z := -ShipDims.LENGTH * 0.5
+	while z < ShipDims.LENGTH * 0.5:
+		widest = maxf(widest, ShipDims.hull_radius(z))
+		z += 0.1
+	check_near(widest, ShipDims.RADIUS, 0.01, "greatest radius is RADIUS")
+	check(ShipDims.hull_radius(0.0) > ShipDims.RADIUS - 0.5, "nearly full radius amidships")
 	check_near(ShipDims.hull_radius(-ShipDims.LENGTH * 0.5), 0.0, 0.0001, "zero at the nose")
 	check_near(ShipDims.hull_radius(ShipDims.LENGTH * 0.5), 0.0, 0.0001, "zero at the tail")
 
@@ -17,7 +23,7 @@ func test_keel_runs_most_of_the_ship() -> void:
 	var ext := ShipDims.keel_extent()
 	check(ext.x < -85.0, "keel reaches well forward (got %.1f)" % ext.x)
 	check(ext.y > 85.0, "keel reaches well aft (got %.1f)" % ext.y)
-	check_near(ext.x, -ext.y, 0.6, "keel is symmetric")
+	check(ext.y > ShipDims.station_z(0.0), "keel reaches aft of main ring 0, under the fins (got %.1f)" % ext.y)
 	check(ext.x < ShipDims.CONTROL_CAR_Z - 10.0, "keel passes over the control car and chin turret")
 
 
@@ -36,7 +42,7 @@ func test_full_keel_jog_takes_about_a_minute_and_a_half() -> void:
 
 
 func test_gas_cells_cover_the_frame() -> void:
-	check(ShipDims.GAS_CELL_COUNT == 20, "about 20 cells")
+	check(ShipDims.GAS_CELL_COUNT == 17, "LZ 127's 17 cells")
 	check(ShipDims.gas_cell_index(0.0) >= 0, "a cell amidships")
 	check(ShipDims.gas_cell_index(-ShipDims.LENGTH * 0.5) == -1, "no cell at the nose tip")
 	for i: int in ShipDims.GAS_CELL_COUNT:
