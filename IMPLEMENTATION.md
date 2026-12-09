@@ -487,7 +487,7 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 - **Keel hatches moved beside the walkway** (user decision, 2026-12-08): the control-car and chin-turret hatches were centred on the keel and took the whole walkway, so the keel couldn't be walked without jumping them. Both now sit on the starboard side at x = 0.75, like the ring ladders, and the centre plank runs past them unbroken. The car's roof hatch, shaft and ladder moved with them (the pigeon crate went to port), and so did the turret pit's. The keel's sloped wall is cut low over each hatch and for 1 m aft of it, where a climber steps off, since there's no headroom that far out otherwise. Each hatch ladder's grab zone is a 0.35 m slot beside its rungs, so you take it already under the opening.
 - **Nav graph** (`ShipNavGraph`, `ShipNavBuilder`; see §4.6 for the deviation from a navmesh): 321 points covering the keel, the control car (through the roof hatch and the partition door), the turret pit, the four gondola catwalks and aisles, the nose and tail ladders and platforms, all 17 ring ladders, the dorsal catwalk and the dorsal-gun ladder. Every station's stand point hangs off it. `attach_point` splits an edge to stop part-way, for example halfway up a ring ladder to patch a cell face.
 - **Crew bots** (`CrewBot`, `CrewWalker`, `CrewData`): host-simulated, run at 4.5 m/s on errands (a player sprints at 6), climb at 1.6 m/s like players. Named, in khaki overalls and a peaked cap. Spawned through a `MultiplayerSpawner` like the fighters.
-- **Default solo crew** (`CrewData.default_posts`) [Proposed], at their posts when the host starts: four engineers (one per gondola), two gunners (chin and dorsal), and two riggers on damage control. `--no-crew` starts with none.
+- **Default solo crew** (`CrewData.default_posts`) [Proposed], at their posts when the host starts: four engineers (one per gondola), two gunners (chin and dorsal), a helmsman, an elevator man, a bomb aimer and three riggers on damage control: twelve in all (M5). `--no-crew` starts with none.
 - **Stand-ins removed** (DESIGN.md §4.4): a gondola with a bot answers after the delay, with a player only when they move the reply handle, and with nobody it holds its throttle.
 - **Taking over from a bot:** E on a bot-crewed station takes it ("Take over ..."). The bot steps aside to the nearest nav point, stands by, and retakes the post when you leave: it keeps its job until moved.
 - **AI gunners:** see §4.6. A bot at a shot-out mount repairs it itself at a player's pace; a player can lend a hand on a bot-crewed mount.
@@ -543,7 +543,15 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
   - The sight camera hangs under the hull (25° field of view) and swings so the crosshairs sit where a bomb let go now would land, with forward kept at the top. The landing point is the first island top under the ship the bomb would fall inside, else the fog floor.
   - `BombsightSim.predict_impact` steps the same gravity-and-drag model as the falling bombs, from the next bomb's slot with the ship's velocity.
   - W drops one bomb, S a stick, Space works the doors, all through the release panel's rules. It isn't a comms post.
-- **Target rings** (`TestWorld.targets`, `Game.net_targets_struck`, DESIGN.md §7.5 [Proposed]): four concentric red-and-white discs, 30 m radius, on the 6 islands nearest the start that are at least 60 m across (`BombData` target settings). The host checks each bomb's landing point against the rings and replicates which are struck; struck rings turn black and the status line counts them.
+- **Target rings** (`TestWorld.targets`, `Game.net_targets_struck`, DESIGN.md §7.5): four concentric red-and-white discs, 30 m radius (`BombData.target_radius`), on every island. The test sky now has just five islands (was 70), all 600 m to 4 km from the start, and their buildings stand clear of the rings. The host checks each bomb's landing point against the rings and replicates which are struck; struck rings turn black and the status line counts them.
+- **AI bomb aimer** (`BombsightStation._physics_process`, `BombData` aimer settings): a bot at the sight opens the doors when an unstruck ring comes within 1.5 km and shuts them when none is left. It only moves the lever when that changes, so a player at the release panel can still override it. It drops one bomb when the crosshairs are within 60% of a ring's radius of its centre, then leaves that ring alone until the bomb has landed plus 2 s. The bombsight is now a comms post; the release panel still isn't.
+- **Twelve crew:** the default crew gains a helmsman, an elevator man, the bomb aimer and a third rigger. With a helmsman aboard the autopilot is off from the start and the ship holds its heading. `--autotest-bombs`, `--autotest-bombsight`, `--autotest-target` and `--autotest-controls` now need `--no-crew` (the aimer works the doors; the controls test needs the autopilot's rudder).
+- **Debug keys** (`DebugTools`, `scripts/ui/debug_tools.gd`), listed on the status line: F1 turns enemy fighters on/off (host only; off also clears the sky), F2 is an outside orbit camera in ship space (mouse orbits, wheel zooms, the player stands still meanwhile), F3 hides the HUD. `--debug-orbit` starts in the orbit view; `--autotest-debug` checks all three.
+- **Streamlined control car** (`ShipGreybox._build_car_shell`): a generated shell replaces the box walls.
+  - In cross-section the straight sides curve round (0.75 m radius) into a flat belly 0.35 m under the floor. The nose is rounded in plan over 1.6 m, down to 55% of the width at a flat glazed tip.
+  - The bridge is glass all round (mesh `Bridge_glass`), floor to ceiling, round the curved lower edges, across the nose and over the forward 2 m of roof. Brass mullions follow the curve about every metre.
+  - Nav/comms is metal (`ControlCarShell`) with its band of windows. The floor narrows through the nose. Collision is invisible walls following the plan, plus a roof over the glazed part.
+  - `--camera=car` looks at it from off the port bow.
 - The amidships keel speaking tube moved from z −5 to −1.5, out of the bay.
 
 **Verified**
@@ -552,13 +560,14 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 - Every M1 to M4 autotest and the LAN test still pass.
 
 **Still to do for M5**
-- ~~Bombsight station~~ (done: reticle only, DESIGN.md §7.5); ~~ground targets~~ (target rings for now; mission targets with M6); an AI bomb aimer.
+- ~~Bombsight station~~ (done: reticle only, DESIGN.md §7.5); ~~ground targets~~ (target rings for now; mission targets with M6); ~~an AI bomb aimer~~ (done).
 - Reloading the racks from the magazine; the magazine itself.
 - Falling bombs only hit island tops and the fog floor, not island sides or buildings, and do no damage yet.
 
 ### M5 commands
 - Bombs: `$GODOT --headless --path game -- --solo --no-enemies --autotest-bombs`.
 - Bombsight: `--solo --no-enemies --autotest-bombsight`. From the sight: doors opened, one bomb dropped from 600 m, and it landed 0.01 m from the reticle 11.3 s later. Over an island (`--debug-over-island` parks the ship 400 m above the nearest one) it landed on the island top, 0.01 m from the crosshairs. Look through it with `--station=Bombsight --debug-bay-doors`.
-- Target rings: `--solo --no-enemies --autotest-target`. The ship was lined up from the bombsight 400 m over ring 0 and dropped one bomb, which landed 0.1 m from the ring's centre and struck it (1/6). `--debug-over-island` now parks the ship over ring 0's island.
+- AI bomb aimer: `--solo --no-enemies --autotest-aimer`. With the ship parked over ring 0, the default crew's aimer opened the doors and struck the ring with one bomb.
+- Target rings: `--solo --no-enemies --autotest-target`. The ship was lined up from the bombsight 400 m over ring 0 and dropped one bomb, which landed 0.1 m from the ring's centre and struck it (1/5). `--debug-over-island` now parks the ship over ring 0's island.
 - Views: `--view=bomb_bay` (forward end of the catwalk, looking aft) and `--view=bomb_bay_port` (facing the port racks). `--camera=bay` is a fixed camera under the bay. `--debug-bay-doors` opens the doors after 0.5 s. Take the panel with `--station=BombRelease`.
 

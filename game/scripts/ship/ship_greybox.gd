@@ -18,6 +18,13 @@ const CAR_HALF_WIDTH := 1.6
 const CAR_HALF_LENGTH := 4.5
 const CAR_HEIGHT := 2.4
 const CAR_GAP := 1.5            # hull bottom to control-car roof
+## Streamlined car: the belly sits this far under the floor, the lower edges curve round with
+## this radius, and the nose is rounded in plan over CAR_NOSE_LENGTH down to CAR_NOSE_TIP of
+## the full width.
+const CAR_BELLY_DEPTH := 0.35
+const CAR_LOWER_RADIUS := 0.75
+const CAR_NOSE_LENGTH := 1.6
+const CAR_NOSE_TIP := 0.55
 const WALL := 0.1
 const PARTITION_OFFSET := -0.5  # relative to car centre; the bridge is forward of it
 const DOOR_HALF_WIDTH := 0.45
@@ -432,25 +439,30 @@ func _build_control_car() -> void:
 	var outer_w := 2.0 * (w + WALL)
 
 	# Floor: carpet runner on the bridge, riveted plates in nav/comms.
-	_b.box(Vector3(0.0, f - WALL * 0.5, (zf + zp) * 0.5), Vector3(outer_w, WALL, zp - zf), &"carpet")
-	_b.box(Vector3(0.0, f - WALL * 0.5, (zp + zr) * 0.5), Vector3(outer_w, WALL, zr - zp), &"plank")
+	# Floor plates stop short of the curved lower edges.
+	var floor_w := 2.0 * (w - 0.1)
+	# Through the rounded nose the floor narrows with it, in short slices.
+	var nose_end := zf + CAR_NOSE_LENGTH
+	var slices := 8
+	for k: int in slices:
+		var za := lerpf(zf, nose_end, float(k) / slices)
+		var zb := lerpf(zf, nose_end, float(k + 1) / slices)
+		var sw := 2.0 * (w * _car_width_scale(za, zf) - 0.1)
+		_b.box(Vector3(0.0, f - WALL * 0.5, (za + zb) * 0.5), Vector3(sw, WALL, zb - za), &"carpet")
+	_b.box(Vector3(0.0, f - WALL * 0.5, (nose_end + zp) * 0.5), Vector3(floor_w, WALL, zp - nose_end), &"carpet")
+	_b.box(Vector3(0.0, f - WALL * 0.5, (zp + zr) * 0.5), Vector3(floor_w, WALL, zr - zp), &"plank")
 
-	# Side walls: solid below and above a band of windows.
+	# The streamlined shell: the bridge is glazed floor to ceiling and the glass wraps round the
+	# curved lower edges and the nose, so the crew can see down past their feet while lining up
+	# a bombing run. Nav/comms is solid below and above a band of windows.
+	var glass_end := zf + 2.0
+	_build_car_shell(f, zf, zp, zr, glass_end)
 	for side: float in [-1.0, 1.0]:
 		var x := side * (w + WALL * 0.5)
-		var side_name := "Starboard" if side > 0.0 else "Port"
-		_b.box(Vector3(x, f + 0.5, car_z), Vector3(WALL, 1.0, zr - zf), &"car_wall")
-		_b.box(Vector3(x, f + 2.2, car_z), Vector3(WALL, 0.4, zr - zf), &"car_wall")
-		_glass_panel("Bridge_%s_glass" % side_name, Vector3(x, f + 1.5, (zf + zp) * 0.5), Vector3(WALL * 0.5, 1.0, zp - zf))
-		_glass_panel("NavComms_%s_glass" % side_name, Vector3(x, f + 1.5, (zp + zr) * 0.5), Vector3(WALL * 0.5, 1.0, zr - zp))
 		# Curtains, half drawn, in nav/comms.
 		_b.box(Vector3(x - side * 0.08, f + 1.55, zp + 0.5), Vector3(0.03, 0.95, 0.6), &"curtain", false)
 		_b.box(Vector3(x - side * 0.08, f + 1.55, zr - 1.6), Vector3(0.03, 0.95, 0.6), &"curtain", false)
 
-	# Glazed front.
-	_b.box(Vector3(0.0, f + 0.5, zf - WALL * 0.5), Vector3(outer_w, 1.0, WALL), &"car_wall")
-	_glass_panel("Bridge_Front_glass", Vector3(0.0, f + 1.5, zf - WALL * 0.5), Vector3(2.0 * w, 1.0, WALL * 0.5))
-	_b.box(Vector3(0.0, f + 2.2, zf - WALL * 0.5), Vector3(outer_w, 0.4, WALL), &"car_wall")
 	# Rear wall.
 	_b.box(Vector3(0.0, f + hgt * 0.5, zr + WALL * 0.5), Vector3(outer_w, hgt, WALL), &"car_wall")
 	# Partition between bridge and nav/comms, with a doorway.
@@ -459,10 +471,8 @@ func _build_control_car() -> void:
 		_b.box(Vector3(side * (DOOR_HALF_WIDTH + pw * 0.5), f + hgt * 0.5, zp), Vector3(pw, hgt, 0.08), &"car_wall")
 	_b.box(Vector3(0.0, f + 2.2, zp), Vector3(DOOR_HALF_WIDTH * 2.0, 0.4, 0.08), &"car_wall")
 
-	# Roof: glazed panels over the front of the bridge, hatch up to the keel at the rear.
+	# Roof: glazed over the front of the bridge (part of the shell), hatch up to the keel at the rear.
 	var ry := f + hgt + WALL * 0.5
-	var glass_end := zf + 2.0
-	_glass_panel("Bridge_Roof_glass", Vector3(0.0, ry, (zf + glass_end) * 0.5), Vector3(2.0 * w, WALL * 0.5, glass_end - zf))
 	_b.box(Vector3(0.0, ry, (glass_end + hatch_z0) * 0.5), Vector3(outer_w, WALL, hatch_z0 - glass_end), &"car_wall")
 	var hw := HATCH_HALF_WIDTH
 	var hx := HATCH_X
@@ -979,3 +989,142 @@ func _build_bomb_bay() -> void:
 	_add_station(panel, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.5, ShipDims.keel_floor_y(BombBay.PANEL_Z), BombBay.PANEL_Z)))
 	# The bombsight at the aft end of the bay, starboard side of the catwalk.
 	_add_station(BombsightStation.make(), Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(0.5, ShipDims.keel_floor_y(BombBay.SIGHT_Z), BombBay.SIGHT_Z)))
+
+
+# --- Control car shell (streamlined) -------------------------------------------------------
+
+## Half cross-section of the control car (starboard side), from the belly's centreline up the
+## side to the roof edge: a flat belly, a big rounded lower edge, a straight side.
+func _car_profile(f: float, with_roof: bool) -> PackedVector2Array:
+	var w := CAR_HALF_WIDTH
+	var yb := f - CAR_BELLY_DEPTH
+	var r := CAR_LOWER_RADIUS
+	var pts := PackedVector2Array([Vector2(0.0, yb), Vector2(w - r, yb)])
+	for k: int in range(1, 9):
+		var a := -PI * 0.5 + PI * 0.5 * float(k) / 8.0
+		pts.append(Vector2(w - r + r * cos(a), yb + r + r * sin(a)))
+	for y: float in [f + 1.0, f + 2.0, f + CAR_HEIGHT + WALL]:
+		if y > pts[pts.size() - 1].y + 0.01:
+			pts.append(Vector2(w, y))
+	if with_roof:
+		pts.append(Vector2(0.0, f + CAR_HEIGHT + WALL))
+	return pts
+
+
+## How much of the car's width is left at z: the nose is rounded in plan over CAR_NOSE_LENGTH.
+func _car_width_scale(z: float, zf: float) -> float:
+	var u := clampf((z - zf) / CAR_NOSE_LENGTH, 0.0, 1.0)
+	return CAR_NOSE_TIP + (1.0 - CAR_NOSE_TIP) * sqrt(1.0 - (1.0 - u) * (1.0 - u))
+
+
+## True where the shell is glass: the bridge all round except the belly; the forward roof;
+## the window band in nav/comms.
+func _car_glass(z: float, a: Vector2, b: Vector2, f: float, zp: float, roof: bool, glass_end: float) -> bool:
+	if roof:
+		return z < glass_end
+	var ym := (a.y + b.y) * 0.5
+	var flat_belly := absf(a.y - b.y) < 0.001 and ym < f
+	if z < zp:
+		return not flat_belly
+	return ym > f + 1.0 and ym < f + 2.0
+
+
+func _build_car_shell(f: float, zf: float, zp: float, zr: float, glass_end: float) -> void:
+	var metal := SurfaceTool.new()
+	var glass := SurfaceTool.new()
+	metal.begin(Mesh.PRIMITIVE_TRIANGLES)
+	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Stations along the car: fine through the nose, then at the partition and roof glass edge.
+	var zs: Array[float] = []
+	for k: int in 9:
+		zs.append(zf + CAR_NOSE_LENGTH * (1.0 - cos(PI * 0.5 * float(k) / 8.0)))
+	for z: float in [glass_end, zp, zr]:
+		if z > zs[zs.size() - 1] + 0.01:
+			zs.append(z)
+	zs.sort()
+	for i: int in zs.size() - 1:
+		var z0 := zs[i]
+		var z1 := zs[i + 1]
+		var s0 := _car_width_scale(z0, zf)
+		var s1 := _car_width_scale(z1, zf)
+		var zm := (z0 + z1) * 0.5
+		var roof := zm < glass_end
+		var prof := _car_profile(f, roof)
+		for side: float in [-1.0, 1.0]:
+			for j: int in prof.size() - 1:
+				var a := prof[j]
+				var b := prof[j + 1]
+				var is_roof := roof and j == prof.size() - 2
+				var st := glass if _car_glass(zm, a, b, f, zp, is_roof, glass_end) else metal
+				var p00 := Vector3(side * a.x * s0, a.y, z0)
+				var p01 := Vector3(side * a.x * s1, a.y, z1)
+				var p10 := Vector3(side * b.x * s0, b.y, z0)
+				var p11 := Vector3(side * b.x * s1, b.y, z1)
+				_two_sided_quad(st, p00, p01, p11, p10)
+	# The nose: a flat glazed face across the tip of the profile.
+	var tip := _car_profile(f, true)
+	var s := _car_width_scale(zf, zf)
+	var centre := Vector3(0.0, (tip[0].y + tip[tip.size() - 1].y) * 0.5, zf)
+	for side: float in [-1.0, 1.0]:
+		for j: int in tip.size() - 1:
+			var a := Vector3(side * tip[j].x * s, tip[j].y, zf)
+			var b := Vector3(side * tip[j + 1].x * s, tip[j + 1].y, zf)
+			_two_sided_tri(glass, centre, a, b)
+	# The aft end: close the belly under the floor behind the rear wall.
+	var aft := _car_profile(f, false)
+	var ac := Vector3(0.0, f, zr)
+	for side: float in [-1.0, 1.0]:
+		for j: int in aft.size() - 1:
+			if aft[j + 1].y > f + 0.01:
+				break
+			_two_sided_tri(metal, ac, Vector3(side * aft[j].x, aft[j].y, zr), Vector3(side * aft[j + 1].x, aft[j + 1].y, zr))
+	_b.mesh(metal.commit(), Transform3D.IDENTITY, &"car_wall", "ControlCarShell")
+	_b.mesh(glass.commit(), Transform3D.IDENTITY, &"glass", "Bridge_glass")
+
+	# Brass mullions following the curve, about every metre along the bridge.
+	var prof_side := _car_profile(f, false)
+	var mz: Array[float] = [zf + 0.02, zf + CAR_NOSE_LENGTH * 0.5]
+	var zq := zf + CAR_NOSE_LENGTH
+	while zq <= zp + 0.01:
+		mz.append(zq)
+		zq += 1.0
+	for zm2: float in mz:
+		var sc := _car_width_scale(zm2, zf)
+		for side: float in [-1.0, 1.0]:
+			for j: int in range(1, prof_side.size() - 1):
+				var a := prof_side[j]
+				var b := prof_side[j + 1]
+				_b.strut(Vector3(side * a.x * sc * 1.005, a.y, zm2), Vector3(side * b.x * sc * 1.005, b.y, zm2), 0.05, &"brass")
+
+	# Collision: walls that follow the plan, a roof over the glazed part.
+	var hgt := CAR_HEIGHT
+	for i: int in zs.size() - 1:
+		var z0 := zs[i]
+		var z1 := zs[i + 1]
+		for side: float in [-1.0, 1.0]:
+			var a := Vector3(side * CAR_HALF_WIDTH * _car_width_scale(z0, zf), f + hgt * 0.5, z0)
+			var b := Vector3(side * CAR_HALF_WIDTH * _car_width_scale(z1, zf), f + hgt * 0.5, z1)
+			var d := b - a
+			var rot := GreyboxBuilder.basis_along(d)
+			_b.box((a + b) * 0.5 + rot * Vector3(side * WALL * 0.5, 0.0, 0.0), Vector3(WALL, hgt, d.length() + 0.05), &"", true, rot)
+	_b.box(Vector3(0.0, f + hgt * 0.5, zf - WALL * 0.5), Vector3(2.0 * CAR_HALF_WIDTH * CAR_NOSE_TIP, hgt, WALL), &"", true)
+	_b.box(Vector3(0.0, f + hgt + WALL * 0.5, (zf + glass_end) * 0.5), Vector3(2.0 * CAR_HALF_WIDTH, WALL, glass_end - zf), &"", true)
+
+
+func _two_sided_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	_two_sided_tri(st, a, b, c)
+	_two_sided_tri(st, a, c, d)
+
+
+## Both faces of a triangle, each with its own flat normal (the car is seen from inside and out).
+func _two_sided_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var n := (b - a).cross(c - a)
+	if n.length() < 1e-8:
+		return
+	n = n.normalized()
+	for v: Vector3 in [a, b, c]:
+		st.set_normal(n)
+		st.add_vertex(v)
+	for v: Vector3 in [a, c, b]:
+		st.set_normal(-n)
+		st.add_vertex(v)

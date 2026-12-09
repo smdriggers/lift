@@ -20,12 +20,17 @@ extends Resource
 @export var fall_life: float = 120.0
 
 @export_group("Targets")
-## Painted target rings on the islands nearest the start (DESIGN.md §7.5 [Proposed]).
-@export var target_count: int = 6
-## A bomb landing within this of a ring's centre strikes it, m.
+## Every island has a painted target ring (DESIGN.md §7.5). A bomb landing within this of
+## a ring's centre strikes it, m.
 @export var target_radius: float = 30.0
-## Only islands at least this wide get a ring, m.
-@export var target_min_island_radius: float = 60.0
+
+@export_group("AI bomb aimer")
+## The AI aimer opens the doors when an unstruck target ring is this close (horizontally), m.
+@export var aimer_open_range: float = 1500.0
+## It drops a bomb when the crosshairs are within this fraction of a ring's radius of its centre.
+@export var aimer_release_fraction: float = 0.6
+## After dropping on a ring it waits this long past the bomb's fall before trying it again, s.
+@export var aimer_retry_after_fall: float = 2.0
 
 @export_group("Release")
 ## Clamshell doors, shut to fully open (or back), s.

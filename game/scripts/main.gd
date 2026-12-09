@@ -8,6 +8,7 @@ extends Node
 ##   --view=bridge|nav|ladder|keel_aft    start the local player at a debug viewpoint
 ##   --pitch=DEG                          initial look pitch
 ##   --camera=outside                     fixed camera outside the hull
+##   --camera=car                         fixed camera off the control car's port bow, a little below it
 ##   --camera=bay                         fixed camera under the bomb bay, looking up at its doors
 ##   --autotest-shot=PATH [--shot-delay=S]  save a screenshot, then quit
 ##   --autotest-net=S [--autowalk]        client check: players replicated and ship moving
@@ -40,6 +41,9 @@ extends Node
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
 ##   --autotest-bombsight                 from the bombsight: open the doors, drop a bomb, check it lands on the reticle
 ##   --autotest-target                    line up on a target ring from the bombsight, drop a bomb, check the ring is struck
+##   --autotest-aimer                     the default crew's bomb aimer opens the doors over ring 0 and strikes it
+##   --autotest-debug                     F1 clears the fighters and stops waves, F2 orbit camera on and back, F3 hides the HUD
+##   --debug-orbit                        start in the F2 outside orbit view
 ##   --debug-over-island                  host: move the ship 400 m above the nearest target ring's island
 ##   --debug-bay-doors                    host: open the bomb-bay doors after 0.5 s
 ##   --autotest-bombs                     at the bomb release: no drop with doors shut, open them, a single and a stick, impacts, lighter ship
@@ -123,6 +127,9 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 
 	if str(_args.get("camera", "")) == "outside":
 		game.use_outside_camera()
+	elif str(_args.get("camera", "")) == "car":
+		var c := Vector3(0.0, game.ship.car_floor_y + 1.0, game.ship.car_z)
+		game.use_outside_camera(c + Vector3(-8.0, -3.0, -9.0), c)
 	elif str(_args.get("camera", "")) == "bay":
 		game.use_outside_camera(Vector3(-9.0, -9.0, BombBay.BAY_Z + 7.0), Vector3(0.0, 0.0, BombBay.BAY_Z))
 	if _args.has("autotest-shot"):
@@ -159,6 +166,10 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_bombsight()
 	if _args.has("autotest-target"):
 		_autotest_target()
+	if _args.has("autotest-aimer"):
+		_autotest_aimer()
+	if _args.has("autotest-debug"):
+		_autotest_debug()
 	if _args.has("autotest-controls"):
 		_autotest_controls()
 	if _args.has("autotest-holes"):
@@ -173,6 +184,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_fog()
 	if _args.has("debug-engine-fire") and multiplayer.is_server():
 		get_tree().create_timer(1.0).timeout.connect(func() -> void: game.engine_damage.sim.ignite(0))
+	if _args.has("debug-orbit"):
+		get_tree().create_timer(0.5).timeout.connect(func() -> void: game.debug_tools.toggle_orbit())
 	if _args.has("debug-over-island") and multiplayer.is_server():
 		var sc := game.ship_controller
 		var best: Vector4 = game.world.targets[0] if not game.world.targets.is_empty() else game.world.island_tops[0]
@@ -477,11 +490,81 @@ func _autotest_target() -> void:
 		waited += 0.25
 	await get_tree().create_timer(0.2).timeout
 	var struck := game.targets_struck() == 1 and game.net_targets_struck[0] == 1
-	var ok := targets >= 3 and aim_off < 5.0 and struck
+	var ok := targets == TestWorld.ISLAND_COUNT and targets == game.world.island_tops.size() and aim_off < 5.0 and struck
 	print("TARGET_TEST %s rings=%d crosshairs %.1f m off ring 0, bomb landed %.1f m from its centre, struck=%s (%d/%d)" % [
 		"PASS" if ok else "FAIL", targets, aim_off, Vector2(bay.last_impact.x - target.x, bay.last_impact.z - target.z).length(), struck,
 		game.targets_struck(), targets])
 	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_aimer() -> void:
+	var sight := game.ship.stations["Bombsight"] as BombsightStation
+	var panel := game.ship.stations["BombRelease"] as BombReleaseStation
+	var sc := game.ship_controller
+	var waited := 0.0
+	while sight.occupant >= 0 and waited < 20.0:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+	var manned := sight.occupant < 0
+	var crew := game.bots().size()
+	# Park the ship 400 m over ring 0 with the crosshairs on it; the aimer does the rest.
+	var target := game.world.targets[0]
+	sc.motion.position = Vector3(target.x, target.y + 400.0, target.z)
+	for k: int in 3:
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var p := sight.predicted_landing()
+		if p.x != INF:
+			sc.motion.position += Vector3(target.x - p.x, 0.0, target.z - p.z)
+	var t := 0.0
+	var opened := false
+	while game.targets_struck() < 1 and t < 40.0:
+		await get_tree().create_timer(0.25).timeout
+		t += 0.25
+		opened = opened or panel.door_position() >= 0.999
+	var dropped := panel.sim.data.capacity() - panel.loaded_count()
+	var ok := manned and crew == 12 and opened and game.targets_struck() == 1 and dropped >= 1 and dropped <= 2
+	print("AIMER_TEST %s crew=%d aimer at the sight=%s doors opened=%s struck=%d after %.1f s, bombs used=%d" % [
+		"PASS" if ok else "FAIL", crew, manned, opened, game.targets_struck(), t, dropped])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_debug() -> void:
+	var dt := game.debug_tools
+	# Wait for the first wave.
+	var t := 0.0
+	while game.alive_fighters().is_empty() and t < 30.0:
+		await get_tree().create_timer(0.5).timeout
+		t += 0.5
+	var had := game.alive_fighters().size()
+	_press(KEY_F1)
+	await get_tree().create_timer(1.0).timeout
+	var cleared := game.alive_fighters().is_empty() and not game.waves.enabled
+	await get_tree().create_timer(6.0).timeout
+	var stayed_clear := game.alive_fighters().is_empty()
+	_press(KEY_F2)
+	await get_tree().process_frame
+	var orbit_on := dt.orbiting() and get_viewport().get_camera_3d().name == "DebugOrbitCamera"
+	_press(KEY_F2)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var back := not dt.orbiting() and get_viewport().get_camera_3d() == game.local_player().camera
+	_press(KEY_F3)
+	await get_tree().process_frame
+	var hud_hidden := not game.hud.visible
+	_press(KEY_F1)
+	await get_tree().create_timer(0.5).timeout
+	var ok := had > 0 and cleared and stayed_clear and orbit_on and back and hud_hidden and game.waves.enabled
+	print("DEBUG_TEST %s fighters %d -> cleared=%s stayed clear=%s  orbit on=%s back=%s  hud hidden=%s  F1 again on=%s" % [
+		"PASS" if ok else "FAIL", had, cleared, stayed_clear, orbit_on, back, hud_hidden, game.waves.enabled])
+	get_tree().quit(0 if ok else 1)
+
+
+func _press(key: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = key
+	ev.pressed = true
+	Input.parse_input_event(ev)
 
 
 func _autotest_trim() -> void:
@@ -811,7 +894,7 @@ func _autotest_dc() -> void:
 	for b: CrewBot in game.bots():
 		if b.damage_control:
 			tasks.append("%s: %s" % [b.crew_name, b.net_task])
-	var ok: bool = done and riggers == 2 and kinds == [GasDamage.Kind.FACE, GasDamage.Kind.DORSAL, GasDamage.Kind.KEEL]
+	var ok: bool = done and riggers >= 2 and kinds == [GasDamage.Kind.FACE, GasDamage.Kind.DORSAL, GasDamage.Kind.KEEL]
 	print("DC_TEST %s riggers=%d hole kinds=%s all fixed=%s in %.0f s (sim)  holes open=%d  engine 2 burning=%s %.2f  rudder %.2f  claims left=%d\n  %s" % [
 		"PASS" if ok else "FAIL", riggers, kinds, done, sim_s, gd.open_count(), game.engine_damage.is_burning(1),
 		game.engine_damage.health_fraction(1), game.control_surfaces.health_fraction(ControlSurfaceSim.RUDDER), game.job_claims.size(), "\n  ".join(tasks)])

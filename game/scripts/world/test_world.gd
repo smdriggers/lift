@@ -6,7 +6,9 @@ extends Node3D
 ## static ship interior (IMPLEMENTATION.md §3.1). Deterministic (seeded) so every peer matches.
 
 const FOG_FLOOR_Y := 0.0
-const ISLAND_COUNT := 70
+## Five islands, each with a target ring (DESIGN.md §7.5), all within ISLAND_RANGE of the start.
+const ISLAND_COUNT := 5
+const ISLAND_RANGE := 4000.0
 const CLOUD_COUNT := 110
 const WORLD_HALF_EXTENT := 7000.0
 const SEED := 1337
@@ -101,8 +103,9 @@ func _build_islands(rng: RandomNumberGenerator) -> void:
 	var buildings: Array[Transform3D] = []
 	var placed := 0
 	while placed < ISLAND_COUNT:
-		var pos := Vector3(rng.randf_range(-WORLD_HALF_EXTENT, WORLD_HALF_EXTENT), 0.0, rng.randf_range(-WORLD_HALF_EXTENT, WORLD_HALF_EXTENT))
-		if Vector2(pos.x, pos.z).length() < 600.0:
+		var pos := Vector3(rng.randf_range(-ISLAND_RANGE, ISLAND_RANGE), 0.0, rng.randf_range(-ISLAND_RANGE, ISLAND_RANGE))
+		var dist := Vector2(pos.x, pos.z).length()
+		if dist < 600.0 or dist > ISLAND_RANGE:
 			continue
 		placed += 1
 		pos.y = rng.randf_range(250.0, 950.0)
@@ -116,6 +119,10 @@ func _build_islands(rng: RandomNumberGenerator) -> void:
 			var a := rng.randf() * TAU
 			var d := rng.randf() * r * 0.6
 			var s := Vector3(rng.randf_range(10.0, 30.0), rng.randf_range(8.0, 40.0), rng.randf_range(10.0, 30.0))
+			# Buildings stand clear of the target ring in the middle.
+			d = maxf(d, BombData.new().target_radius + maxf(s.x, s.z) * 0.75 + 5.0)
+			if d > r * 0.92:
+				continue
 			var bpos := pos + Vector3(cos(a) * d, s.y * 0.5, sin(a) * d)
 			buildings.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(s), bpos))
 	_multimesh("IslandRock", cone, rocks, GreyboxBuilder.make_material(Color(0.42, 0.36, 0.3), 0.0, 1.0, true))
@@ -123,7 +130,7 @@ func _build_islands(rng: RandomNumberGenerator) -> void:
 	_multimesh("IslandBuildings", BoxMesh.new(), buildings, GreyboxBuilder.make_material(Color(0.66, 0.6, 0.54), 0.0, 0.9, true))
 
 
-## Concentric red-and-white rings on the islands nearest the start, for the bomb aimer.
+## Concentric red-and-white rings on every island, nearest the start first, for the bomb aimer.
 func _build_targets(data: BombData) -> void:
 	var tops := island_tops.duplicate()
 	tops.sort_custom(func(a: Vector4, b: Vector4) -> bool: return Vector2(a.x, a.z).length() < Vector2(b.x, b.z).length())
@@ -131,10 +138,6 @@ func _build_targets(data: BombData) -> void:
 	var white := GreyboxBuilder.make_material(Color(0.92, 0.9, 0.85), 0.0, 0.9)
 	_struck_mat = GreyboxBuilder.make_material(Color(0.12, 0.11, 0.1), 0.0, 1.0)
 	for top: Vector4 in tops:
-		if targets.size() >= data.target_count:
-			break
-		if top.w < data.target_min_island_radius:
-			continue
 		var mark := Node3D.new()
 		mark.name = "Target_%d" % targets.size()
 		mark.position = Vector3(top.x, top.y, top.z)

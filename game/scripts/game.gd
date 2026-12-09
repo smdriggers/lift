@@ -22,6 +22,7 @@ var spawner: MultiplayerSpawner
 var enemy_spawner: MultiplayerSpawner
 var projectiles: ProjectileManager
 var fx: WorldFx
+var debug_tools: DebugTools
 var gas_damage: GasDamage
 var engine_damage: EngineDamage
 var control_surfaces: ControlSurfaces
@@ -160,6 +161,11 @@ func _ready() -> void:
 	sync.name = "Sync"
 	sync.replication_config = cfg
 	add_child(sync)
+
+	debug_tools = DebugTools.new()
+	debug_tools.name = "DebugTools"
+	debug_tools.game = self
+	add_child(debug_tools)
 
 	hud = Hud.new()
 	hud.name = "Hud"
@@ -387,6 +393,8 @@ func status_text() -> String:
 	lines.append("Engines  " + engine_damage.status_text() + "     Controls  " + control_surfaces.status_text())
 	lines.append("Wave %d   fighters %d   kills %d   hull hits taken %d   targets struck %d/%d" % [waves.net_wave, waves.net_alive, net_kills, net_ship_hits,
 		targets_struck(), net_targets_struck.size()])
+	if debug_tools != null:
+		lines.append(debug_tools.status_text())
 	return "\n".join(lines)
 
 

@@ -77,7 +77,8 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 - **[Proposed]** The bridge's standing orders are part of the panel: a course for the helm and an altitude for the elevator. An AI at the helm or elevator wheel steers for them, so the captain can leave the bridge.
 - **[Proposed]** A player can take over any station an AI is crewing. The AI steps aside, stands by and takes the station back when the player leaves.
 - **[Proposed]** AI on damage control take the most urgent job first: fires, then gas-cell holes, engine repairs, control cables, then unmanned gun mounts. They work each job as long as a player would.
-- **[Proposed]** Solo play starts with eight AI crew at their posts: an engineer in each of the four gondolas, gunners at the chin turret and the dorsal gun, and two riggers on damage control.
+- ~~**[Proposed]** Solo play starts with eight AI crew at their posts: an engineer in each of the four gondolas, gunners at the chin turret and the dorsal gun, and two riggers on damage control.~~ **[Decided]** Solo play starts with twelve AI crew. **[Proposed]** Their posts: an engineer in each of the four gondolas, gunners at the chin turret and the dorsal gun, a helmsman, an elevator man, a bomb aimer at the bombsight, and three riggers on damage control.
+- **[Proposed]** An AI bomb aimer opens the bay doors when an unstruck target comes within 1.5 km and shuts them when none is left in range. It drops one bomb whenever the crosshairs sit on a target, then waits for that bomb to land before trying the same target again. Lining up the run is the bridge's job.
 - **[Proposed]** Orders can be given from the bridge's main comms panel and from any speaking-tube point on the ship. Each order is a station assignment ("Jensen → Engine Gondola 2 Port"). A few task orders cover the cases a station doesn't: "patch gas cells in section X", "resupply turret Y".
 - **[Proposed]** AI crew walk the ship like players do, so a reassignment takes real travel time.
 - **[Proposed]** At turrets, AI gunners have a skill level that sets how well they lead targets. They are noticeably worse than a good human gunner.
@@ -103,7 +104,7 @@ A first-person crew simulation aboard a dieselpunk war zeppelin. You run between
 
 | Space | Location | Stations / contents | Status |
 |---|---|---|---|
-| **Control car: bridge** | Front gondola, forward room | Helm (rudder) wheel, elevator (altitude) wheel, gas-venting control, ballast release, engine telegraphs, compass, speaking tubes | Decided (ballast release here: Proposed) |
+| **Control car: bridge** | Front gondola, forward room. **[Decided]** Streamlined, Airstream-like: the lower edges curve round into the belly and the nose is rounded. The bridge is glazed floor to ceiling, and the glass wraps round the curved lower edges and the nose, so you can see down past your feet while lining up a bombing run. | Helm (rudder) wheel, elevator (altitude) wheel, gas-venting control, ballast release, engine telegraphs, compass, speaking tubes | Decided (ballast release here: Proposed) |
 | **Control car: nav & comms** | Front gondola, separate room aft of the bridge | Chart tables, radio operator's desk and set, gauge panel, pigeon crate | Decided |
 | **Chin turret** | Pokes out of the keel forward of and above the control gondola | 1 turret gun | Decided |
 | **Keel corridor** | Full length, bottom of hull | Main walkway, tanks, ballast bags, berths, quarters. Crew quarters are open bays beside the walkway inside the keel frame: cots, folding tables, and hammocks slung parallel to the walkway along its side (`refs/keel-crew-quarters.jpg`) | Decided |
@@ -229,7 +230,7 @@ One invented design:
   - No AI bomb aimer yet: bots can't be posted to the release panel.
 - **[Proposed]**
   - ~~A bombsight station in the bomb-bay floor: the bomb aimer guides the ship over the target by calling corrections to the bridge.~~ **[Decided]** The bombsight is only an aiming reticle: looking down through the hull floor, it marks where a bomb dropped now is expected to land. **[Decided]** It's an eye-to-lens view: black but for a round lens with a little fisheye toward the edge and graduated crosshairs, and the landing zone is what you see under the crosshairs. Lining the ship up is left to the crew talking to the bridge. Built as the station "Bombsight" at the aft end of the bay (IMPLEMENTATION.md §14).
-  - **[Proposed]** Ground targets, for now: painted red-and-white target rings (outer ring 30 m in radius) on the six islands nearest the start that are big enough to hold one. A bomb landing inside a ring strikes it; the ring turns black and the status line counts struck rings. Real mission targets come with the mission data (M6).
+  - **[Proposed]** Ground targets, for now: painted red-and-white target rings (outer ring 30 m in radius). **[Decided]** The test sky has only five islands, all within 4 km of the start, and every one has a target ring. A bomb landing inside a ring strikes it; the ring turns black and the status line counts struck rings. Real mission targets come with the mission data (M6).
   - Bombs are loaded onto the racks from the magazine before or during a sortie.
   - A release can be a single bomb or a stick.
 

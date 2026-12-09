@@ -35,7 +35,8 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 ## Spaces
 
 ### 1. Control car (bridge + navigation + comms) — front gondola
-- A glazed nose with wraparound windows and glazed ceiling panels. This is the main view out and where the window-rain shader will be applied, so the glass must be separate meshes with their own material.
+- A streamlined, Airstream-like car: the lower edges curve round into the belly and the nose is rounded in plan. The bridge is glazed floor to ceiling, and the glass wraps round the curved lower edges and the nose so the crew can see down past their feet. Glazed ceiling panels over the front of the bridge. The Godot grey-box (`ShipGreybox._build_car_shell`) sets the sizes: 0.75 m lower radius, belly 0.35 m under the floor, nose rounded over 1.6 m to 55% width.
+- The glazed bridge is the main view out and where the window-rain shader will be applied, so the glass must be separate meshes with their own material.
 - Two rooms in one gondola: the bridge (helm and navigating) forward, and a separate nav/comms room aft of it.
 - A ladder or shaft in the room leads up to the keel.
 - **Fixtures:** a helm wheel, a separate side-facing elevator wheel for altitude, the gas-venting control (lever or similar), speaking tubes with horn mouthpieces, engine telegraph dials, a compass, fold-down chart tables, a radio operator's desk with a radio set and headphones, and curtained side windows.

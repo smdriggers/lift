@@ -27,7 +27,8 @@ extends Resource
 ## The solo crew (DESIGN.md §4.2) and where each starts: station names, or "" for a rigger on
 ## damage control. [Proposed]
 @export var default_posts: PackedStringArray = PackedStringArray([
-	"Engine_0", "Engine_1", "Engine_2", "Engine_3", "ChinTurret", "TopTurret", "", ""])
+	"Engine_0", "Engine_1", "Engine_2", "Engine_3", "ChinTurret", "TopTurret", "", "",
+	"Helm", "Elevator", "Bombsight", ""])
 
 ## AI helmsman (HelmsmanSim): rudder per degree off course, and per deg/s of turn (damping).
 @export var helm_gain: float = 0.06

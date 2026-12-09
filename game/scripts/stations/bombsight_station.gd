@@ -16,6 +16,11 @@ const ISLAND_SEARCH := 2500.0
 var _camera: Camera3D
 var _lens: CanvasLayer
 var _fall_time: float = -1.0
+## Host, AI aimer: target index -> time (s) before it tries that ring again.
+var _ai_wait: Dictionary = {}
+## Host, AI aimer: whether a target ring was in range last tick. It works the door lever only
+## when that changes, so a player at the release panel can still open or shut them.
+var _ai_in_range: int = -1
 
 
 static func make() -> BombsightStation:
@@ -146,6 +151,55 @@ func _process(_delta: float) -> void:
 		look = game().ship_controller.display_pose.affine_inverse() * p
 	if _camera.global_position.distance_to(look) > 0.01:
 		_camera.look_at(look, Vector3.FORWARD)
+
+
+# --- AI bomb aimer (host) -------------------------------------------------------------
+# A bot at the sight opens the doors when an unstruck target ring comes into range and shuts
+# them when none is left in range. It drops one bomb whenever the crosshairs sit on a ring, then waits for that
+# bomb to land before trying the same ring again. Lining up is the bridge's job.
+
+func _occupant_changed(previous: int, current: int) -> void:
+	super(previous, current)
+	_ai_in_range = -1
+	_ai_wait.clear()
+
+
+func _physics_process(delta: float) -> void:
+	if not is_multiplayer_authority() or occupant >= 0:
+		return
+	var g := game()
+	var panel := _panel()
+	if g == null or panel == null:
+		return
+	var data := panel.sim.data
+	for k: Variant in _ai_wait.keys():
+		_ai_wait[k] = float(_ai_wait[k]) - delta
+		if float(_ai_wait[k]) <= 0.0:
+			_ai_wait.erase(k)
+	var ship_pos := g.ship_controller.display_pose.origin
+	var in_range := false
+	for i: int in g.world.targets.size():
+		var tg := g.world.targets[i]
+		if i < g.net_targets_struck.size() and g.net_targets_struck[i] == 0 and Vector2(tg.x - ship_pos.x, tg.z - ship_pos.z).length() < data.aimer_open_range:
+			in_range = true
+	var want := 1 if in_range and panel.loaded_count() > 0 else 0
+	if want != _ai_in_range:
+		_ai_in_range = want
+		panel.set_doors(want == 1)
+	if not in_range or panel.door_position() < 0.999:
+		return
+	var t := PackedFloat32Array([0.0])
+	var p := predicted_landing(t)
+	if p.x == INF:
+		return
+	for i: int in g.world.targets.size():
+		if _ai_wait.has(i) or (i < g.net_targets_struck.size() and g.net_targets_struck[i] != 0):
+			continue
+		var tg := g.world.targets[i]
+		if absf(p.y - tg.y) < 2.0 and Vector2(p.x - tg.x, p.z - tg.z).length() <= tg.w * data.aimer_release_fraction:
+			panel.release(1)
+			_ai_wait[i] = t[0] + data.aimer_retry_after_fall
+			return
 
 
 func local_input(event: InputEvent) -> bool:
