@@ -129,7 +129,7 @@ There are no dedicated gun gondolas. **[Decided]** (deprecated)
 - A ladder or shaft connects the control car to the keel.
 - **Ring ladders [Decided]:** a ladder runs up at each frame ring, in the gap between two gas cells, from the keel to the dorsal catwalk (`refs/hull-ring-ladders.jpg`). From a ladder you can reach the end faces of the cells either side of it, at any height.
 - **Dorsal catwalk [Decided]:** runs along the top of the ship inside the envelope, above the cells. It goes forward to the observation point and dorsal gun, which sit on top of the envelope up a short ladder.
-- **[Proposed, future]** **Side catwalks** along both flanks at about mid-height, between the cells and the envelope.
+- **Side catwalks [Decided]:** a narrow catwalk (0.5 m) along each flank at mid-height, between the cells and the envelope. Its outer edge is against the envelope (just inside the frame rings); there's no rail on the inside, over the drop beside the cells. **[Proposed]** A narrow cross-gangway at every ring ladder spans the gap between two cells from flank to flank; you step off the ladder onto it sideways. Holes square on the flanks are patched from the side catwalks.
 
 ### 5.4 Mood along the ship [Decided]
 Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in in the middle (comms: leather seats, canvas bunk, overhead pipes). Raw and industrial at the engines. See `zeppelin-blender-brief.md`.
@@ -228,7 +228,7 @@ One invented design:
   - The bomb release panel stands on the catwalk at the bay's forward end. It works the door lever and releases a single bomb, a stick of six, or a salvo of everything left.
   - Bombs only leave with the doors fully open; closing them stops a stick. Bombs go bottom row first, alternating port and starboard.
   - The standard bomb is 250 lb (113 kg), so a full load is about 2.7 t. Each bomb's weight leaves the ship the moment it drops.
-  - No AI bomb aimer yet: bots can't be posted to the release panel.
+  - ~~No AI bomb aimer yet.~~ A bot can be posted to the bombsight (the AI bomb aimer, §4); the release panel isn't a post.
 - **[Proposed]**
   - ~~A bombsight station in the bomb-bay floor: the bomb aimer guides the ship over the target by calling corrections to the bridge.~~ **[Decided]** The bombsight is only an aiming reticle: looking down through the hull floor, it marks where a bomb dropped now is expected to land. **[Decided]** It's an eye-to-lens view: black but for a round lens with a little fisheye toward the edge and graduated crosshairs, and the landing zone is what you see under the crosshairs. Lining the ship up is left to the crew talking to the bridge. Built as the station "Bombsight" at the aft end of the bay (IMPLEMENTATION.md §14).
   - **[Proposed]** Ground targets, for now: painted red-and-white target rings (outer ring 30 m in radius). **[Decided]** The test sky has only five islands, all within 4 km of the start, and every one has a target ring. A bomb landing inside a ring strikes it; the ring turns black and the status line counts struck rings. Real mission targets come with the mission data (M6).

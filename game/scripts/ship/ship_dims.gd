@@ -77,6 +77,32 @@ static func gas_cell_index(z: float) -> int:
 
 
 ## Height of the dorsal catwalk floor at z. It follows the top of the hull.
+# --- Side catwalks (DESIGN.md §5.3) ----------------------------------------------
+
+## Floor of the side catwalks, below the hull axis: they run along both flanks at mid-height.
+const SIDE_CATWALK_BELOW_AXIS := 0.5
+## Narrow: 0.5 m of plank.
+const SIDE_CATWALK_HALF_WIDTH := 0.25
+## The outer edge sits this far in from the envelope, just inside the frame rings.
+const SIDE_CATWALK_INSET := 0.4
+
+
+static func side_catwalk_y() -> float:
+	return AXIS_Y - SIDE_CATWALK_BELOW_AXIS
+
+
+## Distance of a side catwalk's centreline from the ship's centreline at z (either side).
+static func side_catwalk_x(z: float) -> float:
+	return hull_radius(z) - SIDE_CATWALK_INSET - SIDE_CATWALK_HALF_WIDTH
+
+
+## Fore and aft ends of the side catwalks: a metre past the first and last ring ladders.
+static func side_catwalk_extent(ring_ladders: Array[Vector2]) -> Vector2:
+	if ring_ladders.is_empty():
+		return Vector2.ZERO
+	return Vector2(ring_ladders[0].x - 1.0, ring_ladders[ring_ladders.size() - 1].x + 1.0)
+
+
 static func dorsal_floor_y(z: float) -> float:
 	return AXIS_Y + hull_radius(z) - DORSAL_BELOW_TOP
 

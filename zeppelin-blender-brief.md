@@ -1,7 +1,12 @@
 # Lift: Blender Build Brief
 
 For: a Claude session driving Blender through Blender MCP.
-Source: design conversations on 2026-12-07. See also `DESIGN.md` (game design) and `IMPLEMENTATION.md` §5 (pipeline conventions: naming, marker empties, export paths).
+Source: design conversations on 2026-12-07, brought up to date with the playable grey-box on 2026-12-08. See also `DESIGN.md` (game design), `IMPLEMENTATION.md` §5 (pipeline conventions: naming, marker empties, export paths, how art goes into the game) and `CLAUDE.md` ("Blender work").
+
+## Where things stand
+- The whole ship is already playable in Godot as a **procedural grey-box**: `game/scripts/ship/ship_greybox.gd` builds every space from the numbers in `game/scripts/ship/ship_dims.gd` and its own constants. Nothing has been modelled in Blender yet; `blender/scripts/` and `game/assets/models/` are empty.
+- The grey-box also carries the gameplay: collision, ladders, stations, the crew's waypoint graph and where gas-cell holes are patched from. Art has to fit it (see "Fitting the grey-box" below).
+- To look round the grey-box, run the game with `--solo --no-enemies --view=<name>` (views listed in `CLAUDE.md`), or press F2 in game for an outside orbit camera.
 
 ## The game, in one paragraph
 A first-person, dieselpunk airship crew sim. Players walk around inside a war zeppelin, run between stations and fight aircraft and other airships over a world of floating islands. Everything below is for a walkable first-person interior. It will be imported into Godot 4.
@@ -13,6 +18,29 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 - Check your work with viewport screenshots as you go.
 - Export as glTF for Godot.
 - Work in meters: 1 ft = 0.3048 m.
+
+## Fitting the grey-box [Proposed]
+- **Art is visual only at first.** Godot keeps the grey-box's collision, ladders, stations, nav graph and hole points, and hides each grey-box space's visuals once its model lands. So a model must match the grey-box's walkable surfaces: floors, walkways, ladders, doorways and hatches where the table below puts them, within a few centimetres. Detail can go anywhere that isn't walked through.
+- **If a size has to change,** change it in `ship_dims.gd` / `ship_greybox.gd` too, in the same change, and rerun `--autotest-nav` (every walked edge must still have floor under it).
+- **Coordinates.** Godot ship space: origin on the centreline at the keel floor amidships, +Y up, −Z forward (the nose is at −103.65 m). In Blender, forward is +Y and up is +Z, so a Godot point (x, y, z) is Blender (x, −z, y). The glTF exporter maps it back.
+- **Origins.** Unique spaces (control car, keel, envelope, turrets) export in ship space, origin at the ship origin, so they drop in at identity. Repeated modules (a keel bay, an engine gondola) export about their own origin, and Godot places each copy where the grey-box puts it.
+
+## Grey-box dimensions (Godot ship space, metres)
+| Part | Size and place |
+|---|---|
+| Hull | 207.3 m long, radius 12.0 m, axis 11.5 m above the keel floor amidships. Profile: radius = 12 × (4u(1−u))^0.45, u = 0 at the nose to 1 at the tail. Gun ports cut 2 m in from each tip. |
+| Frame rings | 21 rings, 9.57 m apart, from z −95.65 to +95.65. 20-sided, 0.25 m inside the envelope, girders 0.22 m; longitudinals on every second side. |
+| Gas cells | 20, one between each pair of rings, 1.6 m gap between cells at each ring. Amidships: radius 9.15 m, axis 12.0 m up. Cell bottoms 2.8 m above the keel floor. |
+| Keel corridor | z −96.5 to +96.5, following the hull bottom (floor 0.5 m above it; rises to 7.2 m at the ends). Triangular section 3.0 m wide by 2.8 m high, a 0.7 m plank, bays every 2.5 m. |
+| Ring ladders | 18, at frame rings, 0.75 m off the centreline (starboard, except port at z −19.1), keel floor to dorsal catwalk. Rungs every 0.3 m, 0.44 m wide. |
+| Dorsal catwalk | 2.2 m wide, floor 2.2 m below the top of the hull (21.3 m up amidships), railed both sides at 1.0 m, keel length. |
+| Side catwalks | Both flanks, floor 11.0 m up (0.5 m below the axis), 0.5 m wide, outer edge 0.4 m inside the envelope, z −87.1 to +87.1. No inner rail. A 0.6 m cross-gangway at every ring ladder, with a 0.8 m gap where the ladder passes. |
+| Control car | Centre z −62.0, floor 2.33 m below the keel floor amidships, hung 1.5 m below the hull bottom. 3.2 m wide, 9.0 m long, 2.4 m high. Bridge forward of a partition 0.5 m aft of centre; nav/comms aft. Shell: see §1 below. Hatch to the keel at its aft end, starboard, 0.75 m off the centreline (z −58.7 to −57.6). |
+| Chin turret | Gun tub at z −71.5, radius 1.7 m, floor 0.33 m above the keel floor amidships (2.7 m below the keel floor there), down a ladder through a hatch beside the walkway. |
+| Engine gondolas | Four, 2.8 m wide, 2.6 m high, 8.5 m long. Centres: (−9.10, −1.19, −30), (9.26, −1.40, −20), (−9.00, −1.05, 35), (8.73, −0.71, 45). Engines 0.6 × 1.1 × 2.8 m either side of the aisle, aft; gun window 1.9 m forward of centre, 1.4 m wide. A 0.8 m external catwalk from a door in the keel's side wall. |
+| Nose and tail guns | Platforms 3.05 m above the keel's ends, 2.4 m wide, up a short ladder, running out to the gun ports. |
+| Dorsal gun | Forward end of the dorsal catwalk (z −94), platform 2.6 × 3.7 m on top of the envelope (17.1 m up), up a short ladder. |
+| Bomb bay | See §4 below. |
 
 ## Overall ship (full scale, not reduced)
 - Based on the USS Shenandoah's layout. Length is 680 ft (about 207 m), diameter is 79 ft (about 24 m).
@@ -50,6 +78,8 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 - **Floor hatches:** the shafts down to the control car and the chin turret open beside the walkway on the starboard side, never across it, with the ladder rails standing up out of the hatch.
 - **Ring ladders:** a ladder at every frame ring runs from the keel, in the gap between two gas cells, up to the dorsal catwalk. See `refs/hull-ring-ladders.jpg`.
 - **Dorsal catwalk:** a walkway along the top of the ship inside the envelope, above the cells, leading forward to the observation point and dorsal gun.
+- **Side catwalks:** a narrow walkway along each flank at mid-height, between the cells and the envelope, its outer edge against the envelope and no rail on the inside. Narrow cross-gangways at the ring ladders join them, spanning the gap between two cells. See `refs/hull-catwalk.jpg` for the feel.
+- **Nose and tail:** a short ladder at each end of the keel climbs to a platform running out to the gun port in the hull's tip.
 
 ### 3. Engine gondola (x4)
 - **Two engines per gondola,** side by side, with a narrow center walkway between them.
@@ -89,6 +119,7 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 
 ## Not decided yet
 - The magazine (ammo stores) layout.
+- How art goes into the game beyond the visual-only first pass (for example, collision taken from the models with `-col` meshes) is **[Proposed]** above; ask before changing it.
 
 ## Reference images
 See the `refs` folder in this repo.

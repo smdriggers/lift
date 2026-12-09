@@ -113,7 +113,7 @@ Keep simulation logic in plain classes (`RefCounted` / static functions in `scri
   - `handle_input(action)` is called for a player occupant; `ai_tick(delta)` is called for an AI occupant.
 - Station types: `HelmStation`, `ElevatorStation`, `VentStation`, `BallastStation`, `TelegraphStation`, `EngineStation`, `TurretStation`, `BombAimStation`, `BombRackStation`, `NavStation`, `RadioStation`, `CommsPanel`.
 - Each physical control (wheel, lever, telegraph handle) animates from the networked station state, so everyone sees the same thing.
-- Station positions come from **marker empties** in the Blender export (see 5.3).
+- Station positions come from **marker empties** in the Blender export (see 5.2). Until the import script exists, stations come from the grey-box (§5.3).
 
 ### 4.3 Ballistics [Decided]
 - Projectiles are **not** rigid bodies. Each is a lightweight data record (position, velocity, owner, type) held in a `ProjectileManager` that steps them every physics tick:
@@ -192,7 +192,15 @@ Taken from `zeppelin-blender-brief.md`:
 - **Marker empties:** empties named `STATION_<type>_<id>`, `LADDER_<id>`, `SPAWN_<id>` and `HITBOX_<component>_<id>`. A Godot import script (`EditorScenePostImport`) turns these into station, ladder, spawn and hitbox nodes.
 - **Shading:** materials are simple PBR, with color on the Principled BSDF inputs. The final look is done in Godot.
 
-### 5.3 Build order [Decided]
+### 5.3 Fitting the grey-box [Proposed]
+- The grey-box (`ShipGreybox`, sizes in `ShipDims`) is the gameplay layout: collision, ladders, stations, the nav graph and hole points all come from it. The first art pass is **visual only**: each model is laid over its grey-box space, whose visuals are then hidden, and gameplay keeps using the grey-box.
+- So models match the grey-box's walkable surfaces. A size that has to change is changed in the grey-box code in the same change, then checked with `--autotest-nav` and the views.
+- Unique spaces export in ship space (origin at the ship origin). Repeated modules (keel bay, engine gondola) export about their own origin and are placed by the grey-box.
+- The marker empties (§5.2) are still named as planned, but nothing reads them yet: the `EditorScenePostImport` script isn't written. Until it is, they're for checking a model against the grey-box.
+- `zeppelin-blender-brief.md` has the dimensions table and the coordinate mapping (Godot (x, y, z) = Blender (x, −z, y)).
+- Git LFS: `.gitattributes` tracks `*.blend`, `*.glb` and big image formats through LFS. Run `git lfs install` once per clone.
+
+### 5.4 Build order [Decided]
 1. Control car interior: the bridge forward and nav/comms aft, with the glass as separate meshes. Include the chin turret mount above it.
 2. The girder and walkway module kit.
 3. The keel corridor bay module.
@@ -221,9 +229,9 @@ Taken from `zeppelin-blender-brief.md`:
 | **M0** | Foundations | Godot project in `game/`, version pinned. Ship-fixed frame spike: walk around a grey-box keel and control car while the ship flies and turns through a test sky. Two peers on LAN walking together. Unit tests running. **Done (2026-12-07), see §9.** |
 | **M1** | Anti-aircraft slice | Control car blockout with helm and telegraphs; one turret with physics ballistics (lead + drop, ship velocity inherited); fighters doing strafe runs; plane damage and kills; tracers; a basic HUD. **Is shooting planes fun?** **Done (2026-12-08), see §10.** |
 | **M2** | Buoyancy & damage | `BuoyancySim` + `ShipMotion` fully wired. Venting, ballast and gauges. Gas cell holes and patching. Fog floor countdown and ship loss. **Done (2026-12-08), see §11.** |
-| **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. Ring ladders and the dorsal catwalk to the dorsal gun. Later, timing not set: side catwalks (DESIGN.md §5.3). **In progress, see §12.** |
+| **M3** | Full ship greybox | Girder kit, keel bays along the full length, four engine gondolas with external catwalks, all 8 turrets, ladders, bomb bay room. Engine telegraph loop working. Ring ladders and the dorsal catwalk to the dorsal gun. Side catwalks (DESIGN.md §5.3), added after M5. **In progress, see §12.** |
 | **M4** | AI crew | ~~Navmesh~~ Waypoint nav graph, crew orders over comms, AI at the engines, AI gunners, patching and resupply tasks. Solo play is viable. **In progress, see §13.** |
-| **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. **In progress, see §14:** bay, racks, doors and release done; bombsight and ground targets to come. |
+| **M5** | Bombing | Bomb bay doors, racks, bombsight, ground targets. Weight loss in buoyancy forces coordination with the bridge. **In progress, see §14:** bay, racks, doors, release panel, bombsight, AI bomb aimer and target rings done; reloading from a magazine and bomb damage to come. |
 | **M6** | Campaign shell | Mission data, briefing, debrief, upgrades, save and load, crew roster. |
 | **M7** | Art pass | Final modelling and materials for the control car, engine gondolas and keel. Lighting, rain shader, audio. |
 | **M8** | Airship combat | Heavy guns and enemy airships (design first). |
@@ -457,7 +465,12 @@ Branch `m3-ship-crew`, stacked on `m2-buoyancy-damage`. The mechanics of the ful
 **Still to do for M3**
 - The girder and walkway kit (the art pass). Keel bay contents are grey-box: more bay types (food and ammo lockers, water tanks, the speaking tube) can follow the same pattern.
 - ~~The bomb bay room. Its layout is **[Open]**, waiting on the user's sketches.~~ Built in M5 (§14).
-- Side catwalks: later, timing not set (DESIGN.md §5.3).
+- ~~Side catwalks: later, timing not set (DESIGN.md §5.3).~~ Built (2026-12-08):
+  - `ShipGreybox._build_side_catwalks`, sizes in `ShipDims` (`side_catwalk_y`, `side_catwalk_x`, `side_catwalk_extent`). Floor 0.5 m below the hull axis, 0.5 m wide, outer edge 0.4 m in from the envelope, from a metre before the first ring ladder to a metre past the last. An invisible wall stands at the envelope side; the inside is open.
+  - A 0.6 m cross-gangway at every ring ladder, at the same height, with a 0.8 m gap where the ladder passes. Players strafe off the ladder onto it.
+  - Nav graph: each ring ladder is split at catwalk height, with a step-off point either side and a chain of points along each flank (`ShipNavBuilder._side_catwalks`).
+  - Holes: hits within 20% of the radius of the axis are patched from the side catwalk (`GasDamage.Kind.SIDE`), on the cell's flank 1.3 m above the catwalk floor. `--autotest-holes` and `--autotest-dc` each include one.
+  - Views `side_catwalk` and `side_gangway`.
 - Gondola walls, glass and rails are grey-box.
 - ~~Known quirk: walking forward along the keel into the turret-pit hatch drops you onto its ladder.~~ Fixed in M4: the hatches sit beside the walkway (§13).
 
@@ -509,7 +522,7 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 
 **Still to do for M4**
 - Resupply tasks (DESIGN.md §4.4 [Proposed]): there's no ammo supply to fetch yet.
-- The default solo crew has no helmsman: the autopilot circles until you take the helm or send someone there.
+- ~~The default solo crew has no helmsman: the autopilot circles until you take the helm or send someone there.~~ The twelve-strong crew (M5, §14) includes a helmsman.
 - AI gunners all have the same skill.
 - A bot killed on a ladder stays where it died; no falling.
 
@@ -535,14 +548,14 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
   - S works the door lever; A/D choose Single, Stick of 6 or Salvo; W releases.
   - A lamp per bomb shows what's aboard.
   - The host owns the sim and replicates the loaded slots and the lever.
-  - It isn't a comms post: there's no AI bomb aimer yet.
+  - It isn't a comms post. The AI bomb aimer works the doors and drops from the bombsight instead (below).
 - **Weight:** the ship is weighed off with a full load (24 × 113 kg = 2.7 t, `BuoyancySim.ordnance_mass`, placed at the bay for trim). Each bomb's weight leaves the moment it drops.
 - **Falling bombs:** the host broadcasts each drop (slot, world position, ship velocity). Every peer flies the bomb, nose following its velocity, until it strikes an island top (`TestWorld.island_tops`) or the fog floor, where it bursts (`WorldFx.bomb_burst`).
 - **Bombsight** (`BombsightStation`, `BombsightSim`): on the catwalk just aft of the doors, starboard side.
   - Its view is an eyepiece (`assets/shaders/bombsight_lens.gdshader`): the screen is black but for a round lens. Barrel distortion bunches the view toward the rim, the rim darkens, and dark graduated crosshairs are etched across the middle (ticks every tenth of the radius, long ones every half).
   - The sight camera hangs under the hull (25° field of view) and swings so the crosshairs sit where a bomb let go now would land, with forward kept at the top. The landing point is the first island top under the ship the bomb would fall inside, else the fog floor.
   - `BombsightSim.predict_impact` steps the same gravity-and-drag model as the falling bombs, from the next bomb's slot with the ship's velocity.
-  - W drops one bomb, S a stick, Space works the doors, all through the release panel's rules. It isn't a comms post.
+  - W drops one bomb, S a stick, Space works the doors, all through the release panel's rules. It's a comms post: a bot posted there is the AI bomb aimer (below).
 - **Target rings** (`TestWorld.targets`, `Game.net_targets_struck`, DESIGN.md §7.5): four concentric red-and-white discs, 30 m radius (`BombData.target_radius`), on every island. The test sky now has just five islands (was 70), all 600 m to 4 km from the start, and their buildings stand clear of the rings. The host checks each bomb's landing point against the rings and replicates which are struck; struck rings turn black and the status line counts them.
 - **AI bomb aimer** (`BombsightStation._physics_process`, `BombData` aimer settings): a bot at the sight opens the doors when an unstruck ring comes within 1.5 km and shuts them when none is left. It only moves the lever when that changes, so a player at the release panel can still override it. It drops one bomb when the crosshairs are within 60% of a ring's radius of its centre, then leaves that ring alone until the bomb has landed plus 2 s. The bombsight is now a comms post; the release panel still isn't.
 - **Twelve crew:** the default crew gains a helmsman, an elevator man, the bomb aimer and a third rigger. With a helmsman aboard the autopilot is off from the start and the ship holds its heading. `--autotest-bombs`, `--autotest-bombsight`, `--autotest-target` and `--autotest-controls` now need `--no-crew` (the aimer works the doors; the controls test needs the autopilot's rudder).

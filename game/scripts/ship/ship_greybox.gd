@@ -117,6 +117,7 @@ func _ready() -> void:
 	_build_engine_gondolas()
 	_build_hull_turrets()
 	_build_dorsal()
+	_build_side_catwalks()
 	_build_speaking_tubes()
 	_build_bomb_bay()
 	_b.finish()
@@ -178,6 +179,13 @@ func debug_view(view: String) -> Transform3D:
 					if absf(rl.x - zl) < 0.1:
 						x = rl.y * SHAFT_X
 			return Transform3D(Basis(Vector3.UP, yaw), Vector3(x, ShipDims.keel_floor_y(zl) + 0.05, zl))
+		"side_catwalk":
+			# On the starboard side catwalk amidships, looking forward.
+			return Transform3D(Basis.IDENTITY, Vector3(ShipDims.side_catwalk_x(2.0), ShipDims.side_catwalk_y() + 0.05, 2.0))
+		"side_gangway":
+			# On the cross-gangway at a ring ladder near amidships, looking out to port.
+			var rl := ring_ladders[ring_ladders.size() / 2]
+			return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-2.0, ShipDims.side_catwalk_y() + 0.05, rl.x))
 		"dorsal":
 			# On the dorsal catwalk amidships, looking forward.
 			return Transform3D(Basis.IDENTITY, Vector3(-0.4, ShipDims.dorsal_floor_y(2.0) + 0.05, 2.0))
@@ -965,6 +973,75 @@ func _build_dorsal() -> void:
 		var y := ShipDims.dorsal_floor_y(end_z)
 		_b.box(Vector3(0.0, y + 0.5, end_z), Vector3(2.0 * hw, 1.0, 0.05), &"", true)
 		_b.strut(Vector3(-hw, y + 1.0, end_z), Vector3(hw, y + 1.0, end_z), 0.05, &"gunmetal")
+
+
+# --- Side catwalks (DESIGN.md §5.3) ----------------------------------------------------
+
+## Half-width of the gap left in a cross-gangway where its ring ladder passes through.
+const GANGWAY_LADDER_GAP := 0.4
+const GANGWAY_HALF_WIDTH := 0.3
+
+## Narrow catwalks along both flanks at mid-height, the outer edge against the envelope (just
+## inside the frame rings) and no rail on the inside, over the drop beside the gas cells. A
+## cross-gangway at every ring ladder spans the gap between the cells from flank to flank;
+## crew step off the ladder onto it sideways.
+func _build_side_catwalks() -> void:
+	var ext := ShipDims.side_catwalk_extent(ring_ladders)
+	if ext == Vector2.ZERO:
+		return
+	var y := ShipDims.side_catwalk_y()
+	var hw := ShipDims.SIDE_CATWALK_HALF_WIDTH
+	var zs: Array[float] = []
+	var z := ext.x
+	while z < ext.y:
+		zs.append(z)
+		z += BAY_LENGTH
+	zs.append(ext.y)
+	for rl: Vector2 in ring_ladders:
+		zs.append(rl.x)
+	zs.sort()
+	for i: int in zs.size() - 1:
+		var za := zs[i]
+		var zb := zs[i + 1]
+		if zb - za < 0.01:
+			continue
+		for side: float in [-1.0, 1.0]:
+			var a := Vector3(side * ShipDims.side_catwalk_x(za), y, za)
+			var b := Vector3(side * ShipDims.side_catwalk_x(zb), y, zb)
+			var c := (a + b) * 0.5
+			var rot := GreyboxBuilder.basis_along(b - a)
+			var seg := (b - a).length()
+			_b.box(c + rot * Vector3(0.0, -0.03, 0.0), Vector3(2.0 * hw, 0.06, seg + 0.02), &"plank", true, rot)
+			# The envelope side: an invisible wall so nobody walks out through the fabric.
+			_b.box(c + rot * Vector3(side * (hw + 0.03), 0.9, 0.0), Vector3(0.05, 1.8, seg), &"", true, rot)
+			# Stringer under the outer edge and a bracket out to the frame.
+			_b.strut(a + Vector3(side * hw, -0.08, 0.0), b + Vector3(side * hw, -0.08, 0.0), 0.08, &"girder")
+			var r := ShipDims.hull_radius(za) - 0.3
+			var dy := -1.2
+			_b.strut(a + Vector3(-side * hw, -0.06, 0.0), Vector3(side * sqrt(maxf(r * r - pow(y + dy - ShipDims.AXIS_Y, 2.0), 0.0)), y + dy, za), 0.06, &"girder")
+			if i % (KEEL_LAMP_EVERY * 2) == 0:
+				var lamp := OmniLight3D.new()
+				lamp.light_color = Color(1.0, 0.82, 0.55)
+				lamp.light_energy = 0.8
+				lamp.omni_range = 6.0
+				lamp.position = c + Vector3(-side * 0.3, 1.9, 0.0)
+				add_child(lamp)
+	# Stops at the ends.
+	for end_z: float in [ext.x, ext.y]:
+		for side: float in [-1.0, 1.0]:
+			_b.box(Vector3(side * ShipDims.side_catwalk_x(end_z), y + 0.5, end_z), Vector3(2.0 * hw, 1.0, 0.05), &"", true)
+			_b.strut(Vector3(side * (ShipDims.side_catwalk_x(end_z) - hw), y + 1.0, end_z), Vector3(side * (ShipDims.side_catwalk_x(end_z) + hw), y + 1.0, end_z), 0.05, &"gunmetal")
+	# Cross-gangways at the ring ladders, with a gap where the ladder passes.
+	for rl: Vector2 in ring_ladders:
+		var lx := rl.y * SHAFT_X
+		var cx := ShipDims.side_catwalk_x(rl.x)
+		for piece: Vector2 in [Vector2(-cx, lx - GANGWAY_LADDER_GAP), Vector2(lx + GANGWAY_LADDER_GAP, cx)]:
+			var w := piece.y - piece.x
+			if w <= 0.05:
+				continue
+			_b.box(Vector3((piece.x + piece.y) * 0.5, y - 0.03, rl.x), Vector3(w, 0.06, 2.0 * GANGWAY_HALF_WIDTH), &"plank", true)
+			for dz: float in [-GANGWAY_HALF_WIDTH, GANGWAY_HALF_WIDTH]:
+				_b.strut(Vector3(piece.x, y - 0.08, rl.x + dz), Vector3(piece.y, y - 0.08, rl.x + dz), 0.06, &"girder")
 
 
 # --- Bomb bay (DESIGN.md §7.5) --------------------------------------------------------

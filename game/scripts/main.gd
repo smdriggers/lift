@@ -284,12 +284,12 @@ func _autotest_gunnery(seconds: float) -> void:
 	for st: Station in game.ship.stations.values():
 		if st is TurretStation:
 			guns.append("%s %d%%" % [st.name, int((st as TurretStation).health)])
-	var kinds := [0, 0, 0]
+	var kinds := [0, 0, 0, 0]
 	for k: int in game.gas_damage.net_kind:
 		kinds[k] += 1
 	print("  controls %s" % game.control_surfaces.status_text())
-	print("  %s\n  engines %s\n  guns %s\n  holes by patch point: keel %d  ladders %d  dorsal %d" % [
-		game.ship_controller.buoyancy_text(), game.engine_damage.status_text(), "  ".join(guns), kinds[0], kinds[1], kinds[2]])
+	print("  %s\n  engines %s\n  guns %s\n  holes by patch point: keel %d  ladders %d  dorsal %d  side catwalks %d" % [
+		game.ship_controller.buoyancy_text(), game.engine_damage.status_text(), "  ".join(guns), kinds[0], kinds[1], kinds[2], kinds[3]])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -653,11 +653,12 @@ func _autotest_holes() -> void:
 	var p := game.local_player()
 	var z := ShipDims.gas_cell_z(9) - 2.0
 	var r := ShipDims.hull_radius(z)
-	# One hit on the starboard flank, one on top.
-	for hit: Vector3 in [Vector3(r * 0.95, ShipDims.AXIS_Y + 3.0, z), Vector3(-0.5, ShipDims.AXIS_Y + r * 0.97, z)]:
+	# One hit high on the starboard flank, one on top, one square on the port flank.
+	for hit: Vector3 in [Vector3(r * 0.95, ShipDims.AXIS_Y + 3.0, z), Vector3(-0.5, ShipDims.AXIS_Y + r * 0.97, z), Vector3(-r * 0.99, ShipDims.AXIS_Y + 0.5, z)]:
 		game.register_ship_hit(ShipFrame.ship_to_world_point(sc.display_pose, hit))
 	await get_tree().physics_frame
-	var kinds_ok := gd.net_kind.size() == 2 and gd.kind_of(0) == GasDamage.Kind.FACE and gd.kind_of(1) == GasDamage.Kind.DORSAL
+	var kinds_ok := gd.net_kind.size() == 3 and gd.kind_of(0) == GasDamage.Kind.FACE and gd.kind_of(1) == GasDamage.Kind.DORSAL \
+		and gd.kind_of(2) == GasDamage.Kind.SIDE
 	var results := PackedStringArray()
 	for id: int in gd.net_points.size():
 		var point := gd.net_points[id]
@@ -668,6 +669,9 @@ func _autotest_holes() -> void:
 			for rl: Vector2 in game.ship.ring_ladders:
 				if absf(rl.x - ring) < 0.01:
 					feet = Vector3(rl.y * ShipGreybox.SHAFT_X, point.y - p.head.position.y, ring)
+		elif gd.kind_of(id) == GasDamage.Kind.SIDE:
+			# On the side catwalk opposite the hole.
+			feet = Vector3(signf(point.x) * ShipDims.side_catwalk_x(point.z), ShipDims.side_catwalk_y() + 0.05, point.z)
 		else:
 			# On the dorsal catwalk beside the hole.
 			feet = Vector3(signf(point.x) * 0.5, ShipDims.dorsal_floor_y(point.z) + 0.05, point.z + 0.6)
@@ -682,7 +686,7 @@ func _autotest_holes() -> void:
 		p.debug_hold_interact = true
 		await get_tree().create_timer(sc.buoyancy_data.patch_time + 0.8).timeout
 		p.debug_hold_interact = false
-		results.append("%s focused=%s patched=%s" % [["keel", "ladder", "dorsal"][gd.kind_of(id)], focused, gd.net_open[id] == 0])
+		results.append("%s focused=%s patched=%s" % [["keel", "ladder", "dorsal", "side"][gd.kind_of(id)], focused, gd.net_open[id] == 0])
 	var ok := kinds_ok and gd.open_count() == 0 and sc.net_open_holes == 0
 	print("HOLES_TEST %s kinds ok=%s  %s" % ["PASS" if ok else "FAIL", kinds_ok, "  ".join(results)])
 	get_tree().quit(0 if ok else 1)
@@ -891,15 +895,15 @@ func _autotest_dc() -> void:
 	var r := ShipDims.hull_radius(z)
 	var zk := ShipDims.gas_cell_z(5)
 	var rk := ShipDims.hull_radius(zk)
-	# Holes worked from a ring ladder, the dorsal catwalk and the keel.
+	# Holes worked from a ring ladder, the dorsal catwalk, the keel and a side catwalk.
 	for hit: Vector3 in [Vector3(r * 0.95, ShipDims.AXIS_Y + 3.0, z), Vector3(-0.5, ShipDims.AXIS_Y + r * 0.97, z),
-			Vector3(rk * 0.3, ShipDims.AXIS_Y - rk * 0.95, zk)]:
+			Vector3(rk * 0.3, ShipDims.AXIS_Y - rk * 0.95, zk), Vector3(-rk * 0.99, ShipDims.AXIS_Y + 0.5, zk)]:
 		game.register_ship_hit(ShipFrame.ship_to_world_point(sc.display_pose, hit))
 	game.engine_damage.sim.ignite(1)
 	for k: int in 3:
 		game.control_surfaces.register_hit(ControlSurfaceSim.RUDDER)
 	await get_tree().physics_frame
-	var kinds := [gd.kind_of(0), gd.kind_of(1), gd.kind_of(2)]
+	var kinds := [gd.kind_of(0), gd.kind_of(1), gd.kind_of(2), gd.kind_of(3)]
 	var riggers := 0
 	for b: CrewBot in game.bots():
 		if b.damage_control:
@@ -917,7 +921,7 @@ func _autotest_dc() -> void:
 	for b: CrewBot in game.bots():
 		if b.damage_control:
 			tasks.append("%s: %s" % [b.crew_name, b.net_task])
-	var ok: bool = done and riggers >= 2 and kinds == [GasDamage.Kind.FACE, GasDamage.Kind.DORSAL, GasDamage.Kind.KEEL]
+	var ok: bool = done and riggers >= 2 and kinds == [GasDamage.Kind.FACE, GasDamage.Kind.DORSAL, GasDamage.Kind.KEEL, GasDamage.Kind.SIDE]
 	print("DC_TEST %s riggers=%d hole kinds=%s all fixed=%s in %.0f s (sim)  holes open=%d  engine 2 burning=%s %.2f  rudder %.2f  claims left=%d\n  %s" % [
 		"PASS" if ok else "FAIL", riggers, kinds, done, sim_s, gd.open_count(), game.engine_damage.is_burning(1),
 		game.engine_damage.health_fraction(1), game.control_surfaces.health_fraction(ControlSurfaceSim.RUDDER), game.job_claims.size(), "\n  ".join(tasks)])
