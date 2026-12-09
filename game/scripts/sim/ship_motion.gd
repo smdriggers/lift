@@ -17,6 +17,11 @@ var speed: float = 0.0
 var throttle: float = 0.0
 ## -1 (hard to port) .. 1 (hard to starboard).
 var rudder: float = 0.0
+## Engine thrust split across the ship, -1 .. 1: positive when the starboard engines push
+## harder than the port ones, which swings the nose to port (positive yaw).
+var differential: float = 0.0
+## Current turn rate from the differential, rad/s. Builds up over a few seconds.
+var differential_yaw_rate: float = 0.0
 ## -1 (nose down) .. 1 (nose up).
 var elevator: float = 0.0
 ## Net static lift, N (positive = up). Set each tick from BuoyancySim.
@@ -44,6 +49,9 @@ func step(dt: float) -> void:
 	var steerage := lerpf(data.min_steerage_fraction, 1.0, speed_fraction)
 	var direction := -1.0 if speed < 0.0 else 1.0
 	yaw -= clampf(rudder, -1.0, 1.0) * deg_to_rad(data.max_yaw_rate_deg) * steerage * direction * dt
+	var target_rate := clampf(differential, -1.0, 1.0) * deg_to_rad(data.max_differential_yaw_rate_deg)
+	differential_yaw_rate += (target_rate - differential_yaw_rate) * (1.0 - exp(-data.differential_yaw_response * dt))
+	yaw += differential_yaw_rate * dt
 
 	var target_pitch := clampf(elevator, -1.0, 1.0) * deg_to_rad(data.max_pitch_deg) + trim_pitch
 	pitch += (target_pitch - pitch) * (1.0 - exp(-data.pitch_response * dt))

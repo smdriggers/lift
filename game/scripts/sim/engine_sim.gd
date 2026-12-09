@@ -83,5 +83,14 @@ func total_throttle() -> float:
 	return sum / float(maxi(count(), 1))
 
 
+## Thrust split across the ship, -1 .. 1. sides[i] is -1 for a port gondola, 1 for starboard.
+## Positive when starboard pushes harder than port.
+func differential(sides: Array) -> float:
+	var sum := 0.0
+	for i: int in count():
+		sum += throttles[i] * power[i] * float(sides[i])
+	return sum / float(maxi(count(), 1))
+
+
 static func setting_name(order: int) -> String:
 	return SETTING_NAMES[clampi(order, 0, SETTING_NAMES.size() - 1)]

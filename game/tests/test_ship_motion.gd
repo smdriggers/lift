@@ -90,3 +90,30 @@ func test_trim_tilts_the_ship() -> void:
 	for i: int in 3600:
 		m.step(1.0 / 60.0)
 	check_near(rad_to_deg(m.pitch), -3.0 + 0.5 * m.data.max_pitch_deg, 0.05, "the elevator works on top of trim")
+
+
+func test_split_engines_pivot_to_port_when_stopped() -> void:
+	var m := ShipMotion.new()
+	m.differential = 1.0  # starboard ahead, port astern
+	for i: int in 600:
+		m.step(1.0 / 60.0)
+	check(m.yaw > deg_to_rad(10.0), "pivots to port: %f deg" % rad_to_deg(m.yaw))
+	check_near(m.speed, 0.0, 0.01, "stays stopped")
+	check_near(m.differential_yaw_rate, deg_to_rad(m.data.max_differential_yaw_rate_deg), deg_to_rad(0.1), "reaches full turn rate")
+
+
+func test_split_engines_other_way_pivot_to_starboard() -> void:
+	var m := ShipMotion.new()
+	m.differential = -1.0
+	for i: int in 300:
+		m.step(1.0 / 60.0)
+	check(m.yaw < 0.0, "pivots to starboard")
+
+
+func test_engine_differential() -> void:
+	var e := EngineSim.new(4)
+	e.throttles = PackedFloat32Array([-1.0, 1.0, -1.0, 1.0])
+	check_near(e.differential([-1, 1, -1, 1]), 1.0, 0.001, "full split")
+	check_near(e.total_throttle(), 0.0, 0.001, "no net thrust")
+	e.throttles = PackedFloat32Array([0.8, 0.8, 0.8, 0.8])
+	check_near(e.differential([-1, 1, -1, 1]), 0.0, 0.001, "even thrust")

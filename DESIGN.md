@@ -142,6 +142,7 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
 - **Helm wheel** (bridge) controls the rudder, which sets the turn rate. A full-scale ship turns slowly and turns are planned ahead.
 - **Elevator wheel** (bridge, side-facing) pitches the ship. With forward speed, pitch adds or removes dynamic lift, so you can climb or dive without changing buoyancy.
 - **Engine telegraphs [Decided]:** the bridge sets an order for each gondola (Stop, Slow, Half, Full, Flank, and Astern). The order shows on the gondola's repeater. The gondola crew acknowledges it with the reply handle and sets the throttles. **An engine only follows an order if someone is crewing it.** This is the central link between the bridge and the engine crews.
+- **[Proposed] Steering on the engines:** thrust split across the ship turns her. With one side at Flank and the other Astern she pivots towards the side going astern at about 3°/s, twice the rudder's best, even when stopped (the rudder needs airspeed). Uneven thrust from a damaged engine pulls her round a little too, so the helm has to hold against it.
 - Top speed is about 60 mph (27 m/s) at full power on all four gondolas. That's the Shenandoah's normal speed, and it's a starting tunable.
 
 ### 6.2 Buoyancy [Decided]

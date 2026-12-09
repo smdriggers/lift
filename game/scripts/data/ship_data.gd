@@ -11,6 +11,11 @@ extends Resource
 @export var speed_response: float = 0.05
 ## Turn rate at full rudder and full speed, degrees per second.
 @export var max_yaw_rate_deg: float = 1.5
+## Turn rate with the engines fully split (one side flank, the other astern), degrees per
+## second. Works at any speed, including stopped: the ship pivots on her engines.
+@export var max_differential_yaw_rate_deg: float = 3.0
+## How quickly the differential turn builds up and dies away, 1/s.
+@export var differential_yaw_response: float = 0.5
 ## Rudder authority left at zero airspeed, as a fraction of full authority.
 @export var min_steerage_fraction: float = 0.15
 ## Nose-up / nose-down pitch at full elevator, degrees.

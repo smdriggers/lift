@@ -146,6 +146,7 @@ func _physics_process(delta: float) -> void:
 			engines.set_crew(i, EngineSim.CREW_NONE)
 	engines.step(delta)
 	motion.throttle = engines.total_throttle()
+	motion.differential = engines.differential(GONDOLA_SIDES)
 
 	if autopilot:
 		motion.rudder = 0.6

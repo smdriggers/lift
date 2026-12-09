@@ -42,6 +42,7 @@ extends Node
 ##   --autotest-bombsight                 from the bombsight: open the doors, drop a bomb, check it lands on the reticle
 ##   --autotest-target                    line up on a target ring from the bombsight, drop a bomb, check the ring is struck
 ##   --autotest-aimer                     the default crew's bomb aimer opens the doors over ring 0 and strikes it
+##   --autotest-pivot                     port telegraph ASTERN, starboard FLANK: the ship should swing to port quickly
 ##   --autotest-debug                     F1 clears the fighters and stops waves, F2 orbit camera on and back, F3 hides the HUD
 ##   --debug-orbit                        start in the F2 outside orbit view
 ##   --debug-over-island                  host: move the ship 400 m above the nearest target ring's island
@@ -170,6 +171,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_aimer()
 	if _args.has("autotest-debug"):
 		_autotest_debug()
+	if _args.has("autotest-pivot"):
+		_autotest_pivot()
 	if _args.has("autotest-controls"):
 		_autotest_controls()
 	if _args.has("autotest-holes"):
@@ -526,6 +529,26 @@ func _autotest_aimer() -> void:
 	var ok := manned and crew == 12 and opened and game.targets_struck() == 1 and dropped >= 1 and dropped <= 2
 	print("AIMER_TEST %s crew=%d aimer at the sight=%s doors opened=%s struck=%d after %.1f s, bombs used=%d" % [
 		"PASS" if ok else "FAIL", crew, manned, opened, game.targets_struck(), t, dropped])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_pivot() -> void:
+	var sc := game.ship_controller
+	sc.autopilot = false
+	await get_tree().create_timer(3.0).timeout
+	var port := sc.telegraphs.get(-1) as TelegraphStation
+	var stbd := sc.telegraphs.get(1) as TelegraphStation
+	port.order = 0  # ASTERN
+	stbd.order = 5  # FLANK
+	var h0 := sc.heading_deg()
+	await get_tree().create_timer(20.0).timeout
+	var h1 := sc.heading_deg()
+	# Heading counts clockwise, so a swing to port makes it fall.
+	var swung := wrapf(h0 - h1, -180.0, 180.0)
+	var rate := rad_to_deg(sc.motion.differential_yaw_rate)
+	var ok := swung > 30.0 and rate > 2.0 and sc.motion.differential > 0.8
+	print("PIVOT_TEST %s heading %.0f -> %.0f: swung %.0f deg to port in 20 s, now %.1f deg/s, split %.2f, speed %.1f m/s" % [
+		"PASS" if ok else "FAIL", h0, h1, swung, rate, sc.motion.differential, sc.motion.speed])
 	get_tree().quit(0 if ok else 1)
 
 
