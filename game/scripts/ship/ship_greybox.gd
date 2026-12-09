@@ -63,6 +63,12 @@ const GUN_PORT_INSET := 2.0
 ## Art pass (M7): the control car and chin-turret mount, built by
 ## blender/scripts/build_control_car.py in ship space. Visual only.
 const CAR_MODEL_PATH := "res://assets/models/control_car.glb"
+## The engine gondola module (blender/scripts/build_engine_gondola.py), built as a starboard
+## gondola about its centre; mirrored for port. Visual only.
+const GONDOLA_MODEL_PATH := "res://assets/models/engine_gondola.glb"
+## Propeller turn rate at full throttle (rev/s), and how quickly it spins up or down.
+const PROP_REV_PER_S := 5.0
+const PROP_SPIN_RATE := 0.8
 const ENGINE_GONDOLAS := [Vector2(-1.0, -30.0), Vector2(1.0, -20.0), Vector2(-1.0, 35.0), Vector2(1.0, 45.0)]
 
 var car_z: float
@@ -87,6 +93,10 @@ var bomb_bay: BombBay
 var ring_ladders: Array[Vector2] = []
 ## Where the short ladder from the dorsal catwalk up to the dorsal gun stands.
 var dorsal_gun_z: float = 0.0
+## Each gondola's propeller (art or grey-box disc) and its current spin (rev/s).
+var _props: Array[Node3D] = []
+var _prop_spin: PackedFloat32Array = PackedFloat32Array()
+var _prop_axes: Array[Vector3] = []
 
 
 func _ready() -> void:
@@ -773,6 +783,9 @@ func gondola_centre(i: int) -> Vector3:
 ## the keel's side wall down an external catwalk. Engine controls forward, a gun at an open
 ## window in the outboard wall, and two engines aft of the door either side of a centre aisle.
 func _build_engine_gondolas() -> void:
+	var art_scene: PackedScene = null
+	if ResourceLoader.exists(GONDOLA_MODEL_PATH):
+		art_scene = load(GONDOLA_MODEL_PATH) as PackedScene
 	for idx: int in ENGINE_GONDOLAS.size():
 		var g: Vector2 = ENGINE_GONDOLAS[idx]
 		var side := g.x
@@ -789,6 +802,8 @@ func _build_engine_gondolas() -> void:
 		# Struts up to the hull.
 		_b.strut(attach + Vector3(0.0, 0.0, -3.0), Vector3(c.x, roof_y, z - 3.0), 0.15, &"girder")
 		_b.strut(attach + Vector3(0.0, 0.0, 3.0), Vector3(c.x, roof_y, z + 3.0), 0.15, &"girder")
+		# With the model, the room's grey-box visuals go; its collision stays.
+		_b.visuals = art_scene == null
 		# Floor and roof.
 		_b.box(Vector3(c.x, floor_y - 0.05, z), Vector3(2.0 * hw, 0.1, 2.0 * hl), &"plank")
 		_b.box(Vector3(c.x, roof_y + 0.05, z), Vector3(2.0 * hw, 0.1, 2.0 * hl), &"gondola")
@@ -820,7 +835,17 @@ func _build_engine_gondolas() -> void:
 		prop.bottom_radius = 2.3
 		prop.height = 0.04
 		prop.radial_segments = 24
-		_b.mesh(prop, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), c + Vector3(0.0, 0.0, hl + 0.6)), &"prop", "EngineGondola_%d_Prop" % idx)
+		var prop_mi := _b.mesh(prop, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), c + Vector3(0.0, 0.0, hl + 0.6)), &"prop", "EngineGondola_%d_Prop" % idx)
+		_b.visuals = true
+		if art_scene != null:
+			var art := _add_art(art_scene, "EngineGondola_%d_Art" % idx)
+			art.transform = Transform3D(Basis.from_scale(Vector3(side, 1.0, 1.0)), c)
+			_props.append(art.find_child("EngineGondola_prop", true, false) as Node3D)
+			_prop_axes.append(Vector3.BACK)
+		else:
+			_props.append(prop_mi)
+			_prop_axes.append(Vector3.UP) # the disc is a cylinder laid along z
+		_prop_spin.append(0.0)
 		# Catwalk from the keel door down to the gondola door, with hand rails.
 		var a := Vector3(side * KEEL_HALF_WIDTH, ShipDims.keel_floor_y(z), z)
 		var b := Vector3(xi, floor_y, z)
@@ -837,6 +862,19 @@ func _build_engine_gondolas() -> void:
 		# The gun faces out of the window; its gunner stands in the aisle.
 		var gun_xf := Transform3D(Basis(Vector3.UP, -side * PI * 0.5), Vector3(c.x + side * (hw - 0.5), floor_y, gz))
 		_add_station(TurretStation.make("GondolaGun_%d" % idx, "the gondola %d gun" % (idx + 1), GunData.window_gun()), gun_xf)
+
+
+## Spin each propeller with its gondola's throttle (replicated, so clients see it too).
+func _process(delta: float) -> void:
+	var g := get_tree().get_first_node_in_group("game") as Game
+	if g == null or g.ship_controller == null:
+		return
+	for i: int in _props.size():
+		var target := g.ship_controller.engine_throttle(i) * PROP_REV_PER_S
+		_prop_spin[i] = move_toward(_prop_spin[i], target, PROP_SPIN_RATE * PROP_REV_PER_S * delta)
+		var p := _props[i]
+		if p != null:
+			p.rotate_object_local(_prop_axes[i], _prop_spin[i] * TAU * delta)
 
 
 # --- Hull turrets: top, nose and tail (DESIGN.md §5.2) ---------------------------

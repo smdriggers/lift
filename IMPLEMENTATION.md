@@ -608,14 +608,28 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
   - `_add_art` copies each imported material with fog off, as the grey-box's are. `M_Glass` becomes the grey-box glass material, where the window-rain shader will go.
   - Without the `.glb` the grey-box look comes back.
 - The nose is rounder (§14, streamlined control car). The engine telegraphs moved to 1.0 m behind the tip.
+- **Turret gun model** (brief §6): `blender/scripts/build_turret_gun.py` exports `game/assets/models/turret_gun.glb`, used by every `TurretStation` (chin, dorsal, nose, tail and the four gondola guns).
+  - Three objects about their own pivots: `Gun_mount` (pintle post, base flange, gussets) at the station origin, `Gun_yaw` (swivel collar, yoke, trunnions, travel lock) and `Gun_pitch` (the gun) at the yaw pivot 1.3 m up. `TurretStation._attach_model` reparents them onto the station, its `Yaw` and its `Pitch` nodes, so the slew and elevation are unchanged. Without the `.glb` it draws the grey-box gun.
+  - The look: a riveted stamped receiver with a hinged top cover, Browning-style back plate, spade grips and butterfly trigger, an MG42-style slotted cooling jacket with a carry handle, cooling rings, and a DP-style flared cone flash hider 2.0 m ahead of the trunnions (where `Muzzle` is). A belt runs from the olive ammo box into the feed tray. An anti-aircraft ring sight and bead foresight sit on the sight camera's line (0.34 m above the bore).
+- **Engine gondola model** (build order item 4, brief §3): `blender/scripts/build_engine_gondola.py` exports `game/assets/models/engine_gondola.glb`, one module for all four.
+  - Built as a starboard gondola about its centre. `ShipGreybox._build_engine_gondolas` places a copy at each `gondola_centre(i)` and mirrors it (`scale.x = -1`) for the port ones. The grey-box room's visuals are off when the model is there; its collision, struts, catwalk and stations stay.
+  - The shell: a rounded section with a band of windows along both walls that wraps round a glazed, rounded bow, and a tail cone round the propeller shaft. The gun window and the catwalk door are open gaps in it. It's solidified 4 cm outward (`M_CarSkin` outside, `M_CarPaint` inside). Glass is `EngineGondola_glass`.
+  - Structure (`EngineGondola_frames`): lattice (Warren-truss) ribs at every frame station, which also frame the gun window and the door, lattice stringers at knee, sill and window-head height along both walls, and a lattice keelson under the roof. Lattice rather than perforated here, after the engine-car photo, and it costs a third of the faces.
+  - Two inline six-cylinder engines in the grey-box blocks: crankcase and sump on floor bearers, cylinders with water jackets and heads, pushrods, an overhead camshaft cover and water rail, the intake manifold and two carburettors on the aisle side, magnetos and a water pump at the front, flywheel and clutch housings at the back. Each engine's exhaust stubs feed a manifold that rises at the forward end, curves up through the roof (copper bands at the joints) and runs aft to a silencer on the roof.
+  - The shared gearbox at the aft wall takes both clutch shafts into a tower that drives the propeller shaft, with a clutch lever per engine. Each engine has a throttle lever on a quadrant and a tachometer over its forward end. An oil tank sits above the gearbox.
+  - Fittings: chevron grating down the aisle between the engines, checker plate elsewhere, forward cabinets either side of the engine telegraph, a gauge board and speaking tube, a fold-down metal seat, fuel and oil cans, ammo boxes by the gun, a leather pad on the gun-window sill and a rolled canvas shutter, a fire extinguisher, grab rails at the door, fuel lines, caged lamps. Outside: strut fittings, a roof walkway strip, rubbing strakes and a leather buffer under the belly.
+  - `EngineGondola_prop` is a separate object at the hub: a laminated two-blade wooden propeller with brass-sheathed tips, 2.3 m radius. `ShipGreybox._process` spins each one with its gondola's replicated throttle (`ShipController.engine_throttle`, up to 5 rev/s, backwards when astern), so clients see it too.
+  - The struts up to the hull are still the grey-box's.
+  - Both scripts import the control car script as their helper kit (`Part`, `girder`, materials); its build only runs when it's the main script.
 - **Wheels** (`WheelStation._build`): the helm and elevator wheels are aluminium now: a rim, a web with eight lightening holes (`WheelStation.perforated_ring`), three spokes, and a wooden knob on the rim that shows how far the wheel is turned. Same size as before.
 
 **Verified**
 - 109 unit tests pass (including `test_sky_lighting` and `test_lightning_sim`). `--autotest-fog`, `--autotest-net` and `--autotest-host` pass with the sky changes. `--autotest-nav` (561 points, nothing unreachable, no walked edge without floor), `--autotest-bridge` and `--autotest-helm` pass.
 - The views `bridge`, `bridge_stbd`, `nav`, `ladder`, `ladder_base` and `turret`, and `--camera=car`, look right.
+- Gondola and gun pass (2026-12-09): the views `gondola_0` (port, mirrored) and `gondola_1` (starboard) and `--camera=gondola` look right.
 
 **Still to do for M7**
-- The girder and walkway kit, the keel bay, an engine gondola, then everything else (§5.4).
+- The girder and walkway kit, the keel bay, then everything else (§5.4). Modelled struts and catwalks for the engine gondolas.
 - The window-rain shader on `M_Glass`; audio (thunder with the lightning).
 
 **Lighting (M7, first pass)**
@@ -655,5 +669,7 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 ### M7 commands
 - `--debug-lightning` (host): one strike ahead of the ship after 1.5 s, held lit, for screenshots. `--no-clouds`: no volumetric clouds.
 - Sky and weather (host): `--time=H` (0-24), `--clouds=C` and `--storm=S` (0-1), e.g. `--solo --view=bridge --time=17.7 --start-heading=270` for a sunset ahead, `--time=23` for night, `--time=14 --clouds=1 --storm=1` for a storm. `--start-heading=D` sets the compass heading at the start. `--autotest-net` prints the client's received `sky=`.
+- `--camera=gondola`: a fixed camera off the bow of starboard engine gondola 2.
+- Build and export the gondola and gun the same way: `build_engine_gondola.py` and `build_turret_gun.py`, each with `-- --export`.
 - Build and export the car: `blender --background --factory-startup --python blender/scripts/build_control_car.py -- --export`, then `$GODOT --headless --path game --import`. Blender MCP's safe mode blocks `exec` and `open`, so the script runs headless. Import the `.glb` into the live Blender through MCP to look at it.
 

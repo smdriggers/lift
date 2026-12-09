@@ -9,6 +9,7 @@ extends Node
 ##   --pitch=DEG                          initial look pitch
 ##   --camera=outside                     fixed camera outside the hull
 ##   --camera=car                         fixed camera off the control car's port bow, a little below it
+##   --camera=gondola                     fixed camera off starboard engine gondola 2's bow
 ##   --camera=bay                         fixed camera under the bomb bay, looking up at its doors
 ##   --autotest-shot=PATH [--shot-delay=S]  save a screenshot, then quit
 ##   --autotest-net=S [--autowalk]        client check: players replicated and ship moving
@@ -139,6 +140,9 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	elif str(_args.get("camera", "")) == "car":
 		var c := Vector3(0.0, game.ship.car_floor_y + 1.0, game.ship.car_z)
 		game.use_outside_camera(c + Vector3(-8.0, -3.0, -9.0), c)
+	elif str(_args.get("camera", "")) == "gondola":
+		var gc := game.ship.gondola_centre(1)
+		game.use_outside_camera(gc + Vector3(6.5, -1.5, -8.0), gc + Vector3(0.0, 0.0, 0.5))
 	elif str(_args.get("camera", "")) == "bay":
 		game.use_outside_camera(Vector3(-9.0, -9.0, BombBay.BAY_Z + 7.0), Vector3(0.0, 0.0, BombBay.BAY_Z))
 	if _args.has("autotest-shot"):

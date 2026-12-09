@@ -4,7 +4,7 @@ For: a Claude session driving Blender through Blender MCP.
 Source: design conversations on 2026-12-07, brought up to date with the playable grey-box on 2026-12-08. See also `DESIGN.md` (game design), `IMPLEMENTATION.md` §5 (pipeline conventions: naming, marker empties, export paths, how art goes into the game) and `CLAUDE.md` ("Blender work").
 
 ## Where things stand
-- The whole ship is already playable in Godot as a **procedural grey-box**: `game/scripts/ship/ship_greybox.gd` builds every space from the numbers in `game/scripts/ship/ship_dims.gd` and its own constants. The **control car** (with the chin-turret mount) is modelled: `blender/scripts/build_control_car.py` exports `game/assets/models/control_car.glb`, and Godot lays it over the grey-box car (see §1). Nothing else is modelled yet.
+- The whole ship is already playable in Godot as a **procedural grey-box**: `game/scripts/ship/ship_greybox.gd` builds every space from the numbers in `game/scripts/ship/ship_dims.gd` and its own constants. The **control car** (with the chin-turret mount) is modelled: `blender/scripts/build_control_car.py` exports `game/assets/models/control_car.glb`, and Godot lays it over the grey-box car (see §1). The **engine gondola** (`build_engine_gondola.py`, §3) and the **turret gun** (`build_turret_gun.py`, §6) are modelled too. Nothing else is yet.
 - The grey-box also carries the gameplay: collision, ladders, stations, the crew's waypoint graph and where gas-cell holes are patched from. Art has to fit it (see "Fitting the grey-box" below).
 - To look round the grey-box, run the game with `--solo --no-enemies --view=<name>` (views listed in `CLAUDE.md`), or press F2 in game for an outside orbit camera.
 
@@ -84,6 +84,7 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 - **Nose and tail:** a short ladder at each end of the keel climbs to a platform running out to the gun port in the hull's tip.
 
 ### 3. Engine gondola (x4)
+- **Built (M7):** `build_engine_gondola.py`, one starboard module mirrored for port (IMPLEMENTATION.md §15). Lattice ribs and stringers, a window band wrapping a glazed bow, two inline sixes with exhausts up through the roof to silencers, a shared gearbox with two clutch levers, throttles and tachometers, and a two-blade wooden prop that spins with the throttle. The engine telegraph and the gun are drawn by their stations; the struts and catwalk are still grey-box.
 - **Two engines per gondola,** side by side, with a narrow center walkway between them.
 - **Both engines drive one propeller** through a shared gearbox. Each engine has its own clutch, so either can be disconnected while the other keeps the prop turning. Model one large propeller per gondola, plus a visible gearbox and two clutch levers.
 - Lattice girder walls and ribs, and a band of windows along the upper walls and across the front.
@@ -109,6 +110,7 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 - **Chin turret:** one turret forward of and above the bridge, poking down out of the keel just above the control gondola.
 
 ### 6. Turret gun (one invented design)
+- **Built (M7):** `build_turret_gun.py`, three pivoted parts (mount, yoke, gun) that `TurretStation` slews and elevates. It has an anti-aircraft ring sight on the sight camera's line.
 - Its look comes from the MG42 and the DP machine gun: a perforated barrel jacket, a flared cone muzzle, and stamped steel with some wood.
 - Its size and heft come from the Browning M2: large and heavy, with spade grips, a pintle or ring mount, and a belt feed from an ammo box.
 
@@ -116,7 +118,7 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 1. ~~The control car interior, with its window glass as separate meshes ready for the rain shader in Godot.~~ Done (M7, `build_control_car.py`).
 2. The girder and walkway module kit.
 3. The keel corridor bay.
-4. An engine gondola.
+4. ~~An engine gondola.~~ Done (M7, `build_engine_gondola.py`), with the turret gun (`build_turret_gun.py`).
 5. Everything else.
 
 ## Not decided yet
