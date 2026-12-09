@@ -25,6 +25,8 @@ extends Node
 ##   --debug-engine-fire                  host: set engine 1 on fire after 1 s
 ##   --start-altitude=M --fog-countdown=S override the start altitude and fog clock
 ##   --no-clouds                          no volumetric clouds (frame-time comparison)
+##   --dump-layout[=PATH]                 write the grey-box layout the Blender scripts build from
+##                                        (default blender/data/ship_layout.json) and quit
 ##   --debug-lightning                    host: a strike ahead of the ship after 1.5 s, held lit
 ##   --start-heading=D                    host: compass heading at the start
 ##   --time=H --clouds=C --storm=S        host: hour of day (0-24), cloud cover and storm (0-1)
@@ -127,6 +129,10 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_back_to_menu("Could not start %s: %s" % [mode, error_string(err)])
 		return
 	print("[net] started as %s (peer id %d)" % [mode, multiplayer.get_unique_id()])
+
+	if _args.has("dump-layout"):
+		_dump_layout(str(_args.get("dump-layout", "")))
+		return
 
 	if mode == "client":
 		multiplayer.connection_failed.connect(_on_connection_failed)
@@ -1257,3 +1263,15 @@ func _build_menu() -> void:
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_status)
+
+
+## The grey-box layout as JSON, for blender/scripts/build_keel.py and friends.
+func _dump_layout(path: String) -> void:
+	if path == "" or path == "true":
+		path = ProjectSettings.globalize_path("res://").path_join("../blender/data/ship_layout.json").simplify_path()
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(game.ship.layout, "	"))
+	f.close()
+	print("LAYOUT_DUMPED %s" % path)
+	get_tree().quit()

@@ -1,0 +1,2442 @@
+{
+	"gondolas": [
+		{
+			"attach": [
+				-7.10271883010864,
+				2.40893459320068,
+				-30.0
+			],
+			"catwalk_a": [
+				-1.5,
+				0.463272303342819,
+				-30.0
+			],
+			"catwalk_b": [
+				-7.70271825790405,
+				-2.49106526374817,
+				-30.0
+			],
+			"catwalk_half_width": 0.4,
+			"centre": [
+				-9.10271835327148,
+				-1.19106531143188,
+				-30.0
+			],
+			"floor_y": -2.49106526374817,
+			"roof_y": 0.108934640884399,
+			"side": -1.0,
+			"strut_dz": 3.0,
+			"z": -30.0
+		},
+		{
+			"attach": [
+				7.26286363601685,
+				2.20395874977112,
+				-20.0
+			],
+			"catwalk_a": [
+				1.5,
+				0.203154280781746,
+				-20.0
+			],
+			"catwalk_b": [
+				7.86286306381226,
+				-2.69604110717773,
+				-20.0
+			],
+			"catwalk_half_width": 0.4,
+			"centre": [
+				9.26286315917969,
+				-1.39604115486145,
+				-20.0
+			],
+			"floor_y": -2.69604110717773,
+			"roof_y": -0.096041202545166,
+			"side": 1.0,
+			"strut_dz": 3.0,
+			"z": -20.0
+		},
+		{
+			"attach": [
+				-6.99621343612671,
+				2.54525542259216,
+				35.0
+			],
+			"catwalk_a": [
+				-1.5,
+				0.636266052722931,
+				35.0
+			],
+			"catwalk_b": [
+				-7.59621381759644,
+				-2.35474443435669,
+				35.0
+			],
+			"catwalk_half_width": 0.4,
+			"centre": [
+				-8.99621391296387,
+				-1.05474448204041,
+				35.0
+			],
+			"floor_y": -2.35474443435669,
+			"roof_y": 0.245255470275879,
+			"side": -1.0,
+			"strut_dz": 3.0,
+			"z": 35.0
+		},
+		{
+			"attach": [
+				6.72520732879639,
+				2.89212727546692,
+				45.0
+			],
+			"catwalk_a": [
+				1.5,
+				1.07645285129547,
+				45.0
+			],
+			"catwalk_b": [
+				7.32520723342896,
+				-2.00787258148193,
+				45.0
+			],
+			"catwalk_half_width": 0.4,
+			"centre": [
+				8.72520732879639,
+				-0.707872629165649,
+				45.0
+			],
+			"floor_y": -2.00787258148193,
+			"roof_y": 0.592127323150635,
+			"side": 1.0,
+			"strut_dz": 3.0,
+			"z": 45.0
+		}
+	],
+	"keel": [
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 0,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 7.15586090087891,
+			"yb": 6.90075016021729,
+			"za": -96.5,
+			"zb": -95.5999984741211
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 1,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 6.90075016021729,
+			"yb": 6.48735857009888,
+			"za": -95.5999984741211,
+			"zb": -94.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 2,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 6.48735857009888,
+			"yb": 5.92013359069824,
+			"za": -94.0,
+			"zb": -91.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 3,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 5.92013359069824,
+			"yb": 5.42430210113525,
+			"za": -91.5,
+			"zb": -89.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 4,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 5.42430210113525,
+			"yb": 4.99678611755371,
+			"za": -89.0,
+			"zb": -86.5849990844727
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 5,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 4.99678611755371,
+			"yb": 4.98252153396606,
+			"za": -86.5849990844727,
+			"zb": -86.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 6,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 4.98252153396606,
+			"yb": 4.83202266693115,
+			"za": -86.5,
+			"zb": -85.5849990844727
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 7,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 4.83202266693115,
+			"yb": 4.58367300033569,
+			"za": -85.5849990844727,
+			"zb": -84.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 8,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 4.58367300033569,
+			"yb": 4.22012329101563,
+			"za": -84.0,
+			"zb": -81.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 9,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 4.22012329101563,
+			"yb": 3.8863673210144,
+			"za": -81.5,
+			"zb": -79.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 10,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 3.8863673210144,
+			"yb": 3.64041662216187,
+			"za": -79.0,
+			"zb": -77.0199966430664
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 11,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 3.64041662216187,
+			"yb": 3.57828164100647,
+			"za": -77.0199966430664,
+			"zb": -76.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 12,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 3.57828164100647,
+			"yb": 3.52178764343262,
+			"za": -76.5,
+			"zb": -76.0199966430664
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 13,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 3.52178764343262,
+			"yb": 3.29268360137939,
+			"za": -76.0199966430664,
+			"zb": -74.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 14,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 3.29268360137939,
+			"yb": 3.02705764770508,
+			"za": -74.0,
+			"zb": -71.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 15,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 3.02705764770508,
+			"yb": 2.99642395973206,
+			"za": -71.5,
+			"zb": -71.1999969482422
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 16,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 2.99642395973206,
+			"yb": 2.9761438369751,
+			"za": -71.1999969482422,
+			"zb": -71.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": true,
+			"index": 17,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 2.9761438369751,
+			"yb": 2.87640905380249,
+			"za": -71.0,
+			"zb": -70.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 18,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 2.87640905380249,
+			"yb": 2.77937650680542,
+			"za": -70.0,
+			"zb": -69.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 20,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 2.77937650680542,
+			"yb": 2.63454365730286,
+			"za": -69.0,
+			"zb": -67.4550018310547
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 21,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 2.63454365730286,
+			"yb": 2.5479781627655,
+			"za": -67.4550018310547,
+			"zb": -66.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 22,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 2.5479781627655,
+			"yb": 2.54395341873169,
+			"za": -66.5,
+			"zb": -66.4550018310547
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 23,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 2.54395341873169,
+			"yb": 2.33148217201233,
+			"za": -66.4550018310547,
+			"zb": -64.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 24,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 2.33148217201233,
+			"yb": 2.12872743606567,
+			"za": -64.0,
+			"zb": -61.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 25,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 2.12872743606567,
+			"yb": 1.93138182163239,
+			"za": -61.5,
+			"zb": -58.9000015258789
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 26,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 1.93138182163239,
+			"yb": 1.91674470901489,
+			"za": -58.9000015258789,
+			"zb": -58.7000007629395
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": true,
+			"index": 27,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 1.91674470901489,
+			"yb": 1.83758127689362,
+			"za": -58.7000007629395,
+			"zb": -57.5999984741211
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 28,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 1.83758127689362,
+			"yb": 1.76754546165466,
+			"za": -57.5999984741211,
+			"zb": -56.5999984741211
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 29,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.76754546165466,
+			"yb": 1.76064121723175,
+			"za": -56.5999984741211,
+			"zb": -56.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 30,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.76064121723175,
+			"yb": 1.59373641014099,
+			"za": -56.5,
+			"zb": -54.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 31,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.59373641014099,
+			"yb": 1.43738102912903,
+			"za": -54.0,
+			"zb": -51.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 32,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.43738102912903,
+			"yb": 1.2910224199295,
+			"za": -51.5,
+			"zb": -49.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 33,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.2910224199295,
+			"yb": 1.25315523147583,
+			"za": -49.0,
+			"zb": -48.3250007629395
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 34,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 1.25315523147583,
+			"yb": 1.19831085205078,
+			"za": -48.3250007629395,
+			"zb": -47.3250007629395
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 35,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.19831085205078,
+			"yb": 1.15417540073395,
+			"za": -47.3250007629395,
+			"zb": -46.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 36,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.15417540073395,
+			"yb": 1.02641260623932,
+			"za": -46.5,
+			"zb": -44.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 37,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.02641260623932,
+			"yb": 0.907356679439545,
+			"za": -44.0,
+			"zb": -41.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 38,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.907356679439545,
+			"yb": 0.796673119068146,
+			"za": -41.5,
+			"zb": -39.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 39,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.796673119068146,
+			"yb": 0.786476671695709,
+			"za": -39.0,
+			"zb": -38.7599983215332
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 40,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 0.786476671695709,
+			"yb": 0.744787335395813,
+			"za": -38.7599983215332,
+			"zb": -37.7599983215332
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 41,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.744787335395813,
+			"yb": 0.694065272808075,
+			"za": -37.7599983215332,
+			"zb": -36.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 42,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.694065272808075,
+			"yb": 0.599269688129425,
+			"za": -36.5,
+			"zb": -34.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 43,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.599269688129425,
+			"yb": 0.512052476406097,
+			"za": -34.0,
+			"zb": -31.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 44,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.512052476406097,
+			"yb": 0.482468694448471,
+			"za": -31.5,
+			"zb": -30.6000003814697
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				true,
+				false
+			],
+			"hatch": false,
+			"index": 45,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.482468694448471,
+			"yb": 0.444493860006332,
+			"za": -30.6000003814697,
+			"zb": -29.3999996185303
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 46,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.444493860006332,
+			"yb": 0.43817326426506,
+			"za": -29.3999996185303,
+			"zb": -29.1949996948242
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 47,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 0.43817326426506,
+			"yb": 0.432205885648727,
+			"za": -29.1949996948242,
+			"zb": -29.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 48,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 0.432205885648727,
+			"yb": 0.408033162355423,
+			"za": -29.0,
+			"zb": -28.1949996948242
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 49,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.408033162355423,
+			"yb": 0.359546065330505,
+			"za": -28.1949996948242,
+			"zb": -26.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 50,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.359546065330505,
+			"yb": 0.293910503387451,
+			"za": -26.5,
+			"zb": -24.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 51,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.293910503387451,
+			"yb": 0.235156342387199,
+			"za": -24.0,
+			"zb": -21.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 52,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.235156342387199,
+			"yb": 0.215664848685265,
+			"za": -21.5,
+			"zb": -20.6000003814697
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				true
+			],
+			"hatch": false,
+			"index": 53,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.215664848685265,
+			"yb": 0.19563153386116,
+			"za": -20.6000003814697,
+			"zb": -19.6299991607666
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				true
+			],
+			"hatch": false,
+			"index": 54,
+			"shaft": [
+				true,
+				false
+			],
+			"ya": 0.19563153386116,
+			"yb": 0.191028952598572,
+			"za": -19.6299991607666,
+			"zb": -19.3999996185303
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 55,
+			"shaft": [
+				true,
+				false
+			],
+			"ya": 0.191028952598572,
+			"yb": 0.183158725500107,
+			"za": -19.3999996185303,
+			"zb": -19.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 56,
+			"shaft": [
+				true,
+				false
+			],
+			"ya": 0.183158725500107,
+			"yb": 0.17603026330471,
+			"za": -19.0,
+			"zb": -18.6299991607666
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 57,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.17603026330471,
+			"yb": 0.137809470295906,
+			"za": -18.6299991607666,
+			"zb": -16.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 58,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.137809470295906,
+			"yb": 0.0990159884095192,
+			"za": -16.5,
+			"zb": -14.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 59,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.0990159884095192,
+			"yb": 0.0667003244161606,
+			"za": -14.0,
+			"zb": -11.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 60,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.0667003244161606,
+			"yb": 0.0510520152747631,
+			"za": -11.5,
+			"zb": -10.0649995803833
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 61,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 0.0510520152747631,
+			"yb": 0.0413910932838917,
+			"za": -10.0649995803833,
+			"zb": -9.0649995803833
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 62,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.0413910932838917,
+			"yb": 0.040798407047987,
+			"za": -9.0649995803833,
+			"zb": -9.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 63,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.040798407047987,
+			"yb": 0.0253707449883223,
+			"za": -9.0,
+			"zb": -7.09999990463257
+		},
+		{
+			"bomb_bay": true,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 64,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.0253707449883223,
+			"yb": 0.0212594605982304,
+			"za": -7.09999990463257,
+			"zb": -6.5
+		},
+		{
+			"bomb_bay": true,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 65,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.0212594605982304,
+			"yb": 0.00804550107568502,
+			"za": -6.5,
+			"zb": -4.0
+		},
+		{
+			"bomb_bay": true,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 66,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.00804550107568502,
+			"yb": 0.00422809459269047,
+			"za": -4.0,
+			"zb": -2.90000009536743
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 67,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.00422809459269047,
+			"yb": 0.00113100023008883,
+			"za": -2.90000009536743,
+			"zb": -1.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 68,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.00113100023008883,
+			"yb": 0.000125660255434923,
+			"za": -1.5,
+			"zb": -0.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 69,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 0.000125660255434923,
+			"yb": 0.000125660255434923,
+			"za": -0.5,
+			"zb": 0.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 70,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.000125660255434923,
+			"yb": 0.000502650684211403,
+			"za": 0.5,
+			"zb": 1.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 71,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.000502650684211403,
+			"yb": 0.00615924503654242,
+			"za": 1.0,
+			"zb": 3.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 72,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.00615924503654242,
+			"yb": 0.018111664801836,
+			"za": 3.5,
+			"zb": 6.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 73,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.018111664801836,
+			"yb": 0.0363829769194126,
+			"za": 6.0,
+			"zb": 8.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 74,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.0363829769194126,
+			"yb": 0.0413910932838917,
+			"za": 8.5,
+			"zb": 9.0649995803833
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 75,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 0.0413910932838917,
+			"yb": 0.0510520152747631,
+			"za": 9.0649995803833,
+			"zb": 10.0649995803833
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 76,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.0510520152747631,
+			"yb": 0.0610086508095264,
+			"za": 10.0649995803833,
+			"zb": 11.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 77,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.0610086508095264,
+			"yb": 0.0920368731021881,
+			"za": 11.0,
+			"zb": 13.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 78,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.0920368731021881,
+			"yb": 0.129529014229774,
+			"za": 13.5,
+			"zb": 16.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 79,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.129529014229774,
+			"yb": 0.173560187220573,
+			"za": 16.0,
+			"zb": 18.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 80,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.173560187220573,
+			"yb": 0.17603026330471,
+			"za": 18.5,
+			"zb": 18.6299991607666
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 81,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 0.17603026330471,
+			"yb": 0.19563153386116,
+			"za": 18.6299991607666,
+			"zb": 19.6299991607666
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 82,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.19563153386116,
+			"yb": 0.224219992756844,
+			"za": 19.6299991607666,
+			"zb": 21.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 83,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.224219992756844,
+			"yb": 0.281613409519196,
+			"za": 21.0,
+			"zb": 23.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 84,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.281613409519196,
+			"yb": 0.345861852169037,
+			"za": 23.5,
+			"zb": 26.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 85,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.345861852169037,
+			"yb": 0.408033162355423,
+			"za": 26.0,
+			"zb": 28.1949996948242
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 86,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 0.408033162355423,
+			"yb": 0.417104482650757,
+			"za": 28.1949996948242,
+			"zb": 28.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 87,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 0.417104482650757,
+			"yb": 0.43817326426506,
+			"za": 28.5,
+			"zb": 29.1949996948242
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 88,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.43817326426506,
+			"yb": 0.495499700307846,
+			"za": 29.1949996948242,
+			"zb": 31.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 89,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.495499700307846,
+			"yb": 0.581227004528046,
+			"za": 31.0,
+			"zb": 33.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 90,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.581227004528046,
+			"yb": 0.61392205953598,
+			"za": 33.5,
+			"zb": 34.4000015258789
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				true,
+				false
+			],
+			"hatch": false,
+			"index": 91,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.61392205953598,
+			"yb": 0.659051656723022,
+			"za": 34.4000015258789,
+			"zb": 35.5999984741211
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 92,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.659051656723022,
+			"yb": 0.674489080905914,
+			"za": 35.5999984741211,
+			"zb": 36.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 93,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.674489080905914,
+			"yb": 0.744787335395813,
+			"za": 36.0,
+			"zb": 37.7599983215332
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 94,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 0.744787335395813,
+			"yb": 0.775514364242554,
+			"za": 37.7599983215332,
+			"zb": 38.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 95,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 0.775514364242554,
+			"yb": 0.786476671695709,
+			"za": 38.5,
+			"zb": 38.7599983215332
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 96,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.786476671695709,
+			"yb": 0.884560167789459,
+			"za": 38.7599983215332,
+			"zb": 41.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 97,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 0.884560167789459,
+			"yb": 1.00191617012024,
+			"za": 41.0,
+			"zb": 43.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 98,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.00191617012024,
+			"yb": 1.04626035690308,
+			"za": 43.5,
+			"zb": 44.4000015258789
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				true
+			],
+			"hatch": false,
+			"index": 99,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.04626035690308,
+			"yb": 1.1071549654007,
+			"za": 44.4000015258789,
+			"zb": 45.5999984741211
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 100,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.1071549654007,
+			"yb": 1.12790882587433,
+			"za": 45.5999984741211,
+			"zb": 46.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 101,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.12790882587433,
+			"yb": 1.19831085205078,
+			"za": 46.0,
+			"zb": 47.3250007629395
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 102,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 1.19831085205078,
+			"yb": 1.25315523147583,
+			"za": 47.3250007629395,
+			"zb": 48.3250007629395
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 103,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.25315523147583,
+			"yb": 1.26290655136108,
+			"za": 48.3250007629395,
+			"zb": 48.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 104,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.26290655136108,
+			"yb": 1.40732598304749,
+			"za": 48.5,
+			"zb": 51.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 105,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.40732598304749,
+			"yb": 1.56164014339447,
+			"za": 51.0,
+			"zb": 53.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 106,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.56164014339447,
+			"yb": 1.72638726234436,
+			"za": 53.5,
+			"zb": 56.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 107,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.72638726234436,
+			"yb": 1.78766942024231,
+			"za": 56.0,
+			"zb": 56.8899993896484
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 108,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 1.78766942024231,
+			"yb": 1.85823333263397,
+			"za": 56.8899993896484,
+			"zb": 57.8899993896484
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 109,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.85823333263397,
+			"yb": 1.90218317508698,
+			"za": 57.8899993896484,
+			"zb": 58.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 110,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 1.90218317508698,
+			"yb": 2.08973622322083,
+			"za": 58.5,
+			"zb": 61.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 111,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 2.08973622322083,
+			"yb": 2.28986573219299,
+			"za": 61.0,
+			"zb": 63.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 112,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 2.28986573219299,
+			"yb": 2.50352668762207,
+			"za": 63.5,
+			"zb": 66.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 113,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 2.50352668762207,
+			"yb": 2.54395341873169,
+			"za": 66.0,
+			"zb": 66.4550018310547
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 114,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 2.54395341873169,
+			"yb": 2.63454365730286,
+			"za": 66.4550018310547,
+			"zb": 67.4550018310547
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 115,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 2.63454365730286,
+			"yb": 2.73184204101563,
+			"za": 67.4550018310547,
+			"zb": 68.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 116,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 2.73184204101563,
+			"yb": 2.9761438369751,
+			"za": 68.5,
+			"zb": 71.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 117,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 2.9761438369751,
+			"yb": 3.23803162574768,
+			"za": 71.0,
+			"zb": 73.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 118,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 3.23803162574768,
+			"yb": 3.51945161819458,
+			"za": 73.5,
+			"zb": 76.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 119,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 3.51945161819458,
+			"yb": 3.52178764343262,
+			"za": 76.0,
+			"zb": 76.0199966430664
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 120,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 3.52178764343262,
+			"yb": 3.64041662216187,
+			"za": 76.0199966430664,
+			"zb": 77.0199966430664
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 121,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 3.64041662216187,
+			"yb": 3.82280993461609,
+			"za": 77.0199966430664,
+			"zb": 78.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 122,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 3.82280993461609,
+			"yb": 4.15113687515259,
+			"za": 78.5,
+			"zb": 81.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 123,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 4.15113687515259,
+			"yb": 4.50833988189697,
+			"za": 81.0,
+			"zb": 83.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 124,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 4.50833988189697,
+			"yb": 4.83202266693115,
+			"za": 83.5,
+			"zb": 85.5849990844727
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 125,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 4.83202266693115,
+			"yb": 4.89960050582886,
+			"za": 85.5849990844727,
+			"zb": 86.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 126,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 4.89960050582886,
+			"yb": 4.99678611755371,
+			"za": 86.0,
+			"zb": 86.5849990844727
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 127,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 4.99678611755371,
+			"yb": 5.33204412460327,
+			"za": 86.5849990844727,
+			"zb": 88.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 128,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 5.33204412460327,
+			"yb": 5.81593418121338,
+			"za": 88.5,
+			"zb": 91.0
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 129,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 5.81593418121338,
+			"yb": 6.36703395843506,
+			"za": 91.0,
+			"zb": 93.5
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 130,
+			"shaft": [
+				false,
+				false
+			],
+			"ya": 6.36703395843506,
+			"yb": 6.90075016021729,
+			"za": 93.5,
+			"zb": 95.5999984741211
+		},
+		{
+			"bomb_bay": false,
+			"door": [
+				false,
+				false
+			],
+			"hatch": false,
+			"index": 131,
+			"shaft": [
+				false,
+				true
+			],
+			"ya": 6.90075016021729,
+			"yb": 7.15586090087891,
+			"za": 95.5999984741211,
+			"zb": 96.5
+		}
+	],
+	"keel_ends": [
+		[
+			-96.5,
+			7.15586088767834
+		],
+		[
+			96.5,
+			7.15586088767834
+		]
+	],
+	"keel_lamps": [
+		[
+			0.0,
+			9.24112606048584,
+			-95.4227676391602
+		],
+		[
+			0.0,
+			6.67795848846436,
+			-82.4190139770508
+		],
+		[
+			0.0,
+			5.27454948425293,
+			-70.8679656982422
+		],
+		[
+			0.0,
+			4.52257776260376,
+			-62.5640754699707
+		],
+		[
+			0.0,
+			3.66027045249939,
+			-50.1155815124512
+		],
+		[
+			0.0,
+			3.063636302948,
+			-38.1641960144043
+		],
+		[
+			0.0,
+			2.71908330917358,
+			-28.5284652709961
+		],
+		[
+			0.0,
+			2.47916769981384,
+			-18.770694732666
+		],
+		[
+			0.0,
+			2.32326126098633,
+			-6.78424072265625
+		],
+		[
+			0.0,
+			2.31210923194885,
+			4.73900413513184
+		],
+		[
+			0.0,
+			2.4743800163269,
+			18.5213050842285
+		],
+		[
+			0.0,
+			2.76567721366882,
+			30.0244884490967
+		],
+		[
+			0.0,
+			3.13331651687622,
+			39.7793846130371
+		],
+		[
+			0.0,
+			3.63128805160522,
+			49.6173553466797
+		],
+		[
+			0.0,
+			4.68834209442139,
+			64.5541458129883
+		],
+		[
+			0.0,
+			5.86508750915527,
+			76.2490463256836
+		],
+		[
+			0.0,
+			7.83207893371582,
+			89.3129348754883
+		]
+	]
+}

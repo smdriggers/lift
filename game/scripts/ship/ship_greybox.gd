@@ -63,9 +63,19 @@ const GUN_PORT_INSET := 2.0
 ## Art pass (M7): the control car and chin-turret mount, built by
 ## blender/scripts/build_control_car.py in ship space. Visual only.
 const CAR_MODEL_PATH := "res://assets/models/control_car.glb"
+## The keel corridor (blender/scripts/build_keel.py, built from `layout`), in ship space.
+## Visual only; the bomb bay's stretch stays grey-box.
+const KEEL_MODEL_PATH := "res://assets/models/keel.glb"
 ## The engine gondola module (blender/scripts/build_engine_gondola.py), built as a starboard
 ## gondola about its centre; mirrored for port. Visual only.
 const GONDOLA_MODEL_PATH := "res://assets/models/engine_gondola.glb"
+## The gondolas' struts, wires and catwalks (blender/scripts/build_gondola_rigging.py), in ship
+## space. Visual only: the catwalk's collision stays grey-box.
+const RIGGING_MODEL_PATH := "res://assets/models/gondola_rigging.glb"
+## The catwalk's opening in the envelope runs from this far below its deck (the stringers) to
+## this far above it (a walker's head), where each crosses the envelope.
+const ENVELOPE_DOOR_BELOW := -0.4
+const ENVELOPE_DOOR_HEAD := 2.2
 ## Propeller turn rate at full throttle (rev/s), and how quickly it spins up or down.
 const PROP_REV_PER_S := 5.0
 const PROP_SPIN_RATE := 0.8
@@ -97,6 +107,9 @@ var dorsal_gun_z: float = 0.0
 var _props: Array[Node3D] = []
 var _prop_spin: PackedFloat32Array = PackedFloat32Array()
 var _prop_axes: Array[Vector3] = []
+## What the art scripts need to know about the grey-box's layout (keel segments, lamps, gondola
+## hangers and catwalks), in ship space. `--dump-layout` writes it to blender/data/ for them.
+var layout: Dictionary = {"keel": [], "keel_lamps": [], "keel_ends": [], "gondolas": []}
 
 
 func _ready() -> void:
@@ -209,6 +222,11 @@ func debug_view(view: String) -> Transform3D:
 			var gi := int(view.right(1))
 			var g: Vector2 = ENGINE_GONDOLAS[gi]
 			return Transform3D(Basis(Vector3.UP, -g.x * PI * 0.5), Vector3(g.x * 0.2, ShipDims.keel_floor_y(g.y) + 0.05, g.y))
+		"catwalk_0", "catwalk_1", "catwalk_2", "catwalk_3":
+			# Halfway down a gondola catwalk, looking back up at the keel door.
+			var ends := catwalk_ends(int(view.right(1)))
+			var side: float = (ENGINE_GONDOLAS[int(view.right(1))] as Vector2).x
+			return Transform3D(Basis(Vector3.UP, -side * PI * 0.5) * Basis(Vector3.UP, PI), ends[0].lerp(ends[1], 0.55) + Vector3(0.0, 0.05, 0.0))
 		"gondola_0", "gondola_1", "gondola_2", "gondola_3":
 			# Inside a gondola, in the aisle between the engines, looking forward.
 			var gi := int(view.right(1))
@@ -316,22 +334,48 @@ func _build_envelope() -> void:
 	var n_long := 96
 	var n_around := 48
 	var half := ShipDims.LENGTH * 0.5 - GUN_PORT_INSET
-	var zl: Array[float] = [_bay.x, _bay.y]
+	# Doorways where the gondola catwalks pass through: extra cuts at their edges, along the ship
+	# and round it (all the way round, so there are no cracks), and no skin inside them.
+	var doors: Array[Vector4] = []
+	for idx: int in ENGINE_GONDOLAS.size():
+		doors.append(_envelope_door(idx))
+	var cuts: Array[float] = [_bay.x, _bay.y]
+	var angles: Array[float] = []
+	for j: int in n_around + 1:
+		angles.append(TAU * float(j) / n_around)
+	for d: Vector4 in doors:
+		cuts.append_array([d.x, d.y])
+		angles.append_array([d.z, d.w])
+	angles.sort()
+	var zl: Array[float] = cuts.duplicate()
 	for i: int in n_long + 1:
 		var z := -half + 2.0 * half * float(i) / n_long
-		if absf(z - _bay.x) > 0.3 and absf(z - _bay.y) > 0.3:
+		var clear := true
+		for cz: float in cuts:
+			if absf(z - cz) <= 0.3:
+				clear = false
+		if clear:
 			zl.append(z)
 	zl.sort()
 	for i: int in zl.size() - 1:
 		var z0 := zl[i]
 		var z1 := zl[i + 1]
 		var in_bay := z0 >= _bay.x - 0.001 and z1 <= _bay.y + 0.001
-		for j: int in n_around:
-			var a0 := TAU * float(j) / n_around
-			var a1 := TAU * float(j + 1) / n_around
+		var zm := (z0 + z1) * 0.5
+		for j: int in angles.size() - 1:
+			var a0 := angles[j]
+			var a1 := angles[j + 1]
+			if a1 - a0 < 1e-5:
+				continue
 			# The bomb-bay doors fill the hull underside here.
 			var am := (a0 + a1) * 0.5
 			if in_bay and sin(am) < 0.0 and absf(ShipDims.hull_radius(z0) * cos(am)) < BombBay.DOOR_HALF_X:
+				continue
+			var doorway := false
+			for d: Vector4 in doors:
+				if zm > d.x and zm < d.y and am > d.z and am < d.w:
+					doorway = true
+			if doorway:
 				continue
 			_hull_vertex(st, z0, a0)
 			_hull_vertex(st, z1, a0)
@@ -347,6 +391,43 @@ func _build_envelope() -> void:
 		rim.inner_radius = r - 0.08
 		rim.outer_radius = r + 0.08
 		_b.mesh(rim, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, ShipDims.AXIS_Y, end * half)), &"brass")
+
+
+## The two ends of gondola idx's catwalk: the keel door's sill and the gondola door's.
+func catwalk_ends(idx: int) -> Array[Vector3]:
+	var g: Vector2 = ENGINE_GONDOLAS[idx]
+	var c := gondola_centre(idx)
+	return [Vector3(g.x * KEEL_HALF_WIDTH, ShipDims.keel_floor_y(g.y), g.y),
+		Vector3(c.x - g.x * GONDOLA_HALF.x, c.y - GONDOLA_HALF.y, g.y)]
+
+
+## The opening cut in the envelope for gondola idx's catwalk: (z_fwd, z_aft, angle_lo, angle_hi),
+## angles as _build_envelope measures them round the hull. Near the keel the hull's underside is
+## nearly flat, so the catwalk leaves through the belly: the opening runs round the hull from
+## where the catwalk's stringers cross the envelope to where a walker's head does.
+func _envelope_door(idx: int) -> Vector4:
+	var ends := catwalk_ends(idx)
+	var angs: Array[float] = []
+	for dy: float in [ENVELOPE_DOOR_BELOW, ENVELOPE_DOOR_HEAD]:
+		var q := _hull_crossing(ends[0] + Vector3(0.0, dy, 0.0), ends[1] + Vector3(0.0, dy, 0.0))
+		angs.append(fposmod(atan2(q.y - ShipDims.AXIS_Y, q.x), TAU))
+	var half_z := CATWALK_HALF_WIDTH + 0.28
+	var z := ends[0].z
+	return Vector4(z - half_z, z + half_z, minf(angs[0], angs[1]), maxf(angs[0], angs[1]))
+
+
+## Where the line a -> b (a inside the hull) passes out through the envelope.
+static func _hull_crossing(a: Vector3, b: Vector3) -> Vector3:
+	var lo := 0.0
+	var hi := 1.0
+	for _i: int in 40:
+		var m := (lo + hi) * 0.5
+		var q := a.lerp(b, m)
+		if Vector2(q.x, q.y - ShipDims.AXIS_Y).length() < ShipDims.hull_radius(q.z):
+			lo = m
+		else:
+			hi = m
+	return a.lerp(b, lo)
 
 
 func _hull_vertex(st: SurfaceTool, z: float, a: float) -> void:
@@ -393,6 +474,9 @@ func _build_frame_and_gas_cells() -> void:
 # --- Keel corridor ------------------------------------------------------------
 
 func _build_keel() -> void:
+	var keel_art: PackedScene = null
+	if ResourceLoader.exists(KEEL_MODEL_PATH):
+		keel_art = load(KEEL_MODEL_PATH) as PackedScene
 	var ext := ShipDims.keel_extent()
 	var zs: Array[float] = []
 	var z := ext.x
@@ -436,6 +520,11 @@ func _build_keel() -> void:
 				is_hatch = true
 		_b.box(c + rot * Vector3(0.0, -0.025, 0.0), Vector3(PLANK_HALF_WIDTH * 2.0, 0.05, seg), &"plank", true, rot)
 		var bay := za >= _bay.x - 0.001 and zb <= _bay.y + 0.001
+		_b.visuals = keel_art == null or bay
+		(layout["keel"] as Array).append({
+			"za": za, "zb": zb, "ya": a.y, "yb": b.y, "hatch": is_hatch, "bomb_bay": bay, "index": i,
+			"door": [_is_side_door(za, zb, -1.0), _is_side_door(za, zb, 1.0)],
+			"shaft": [_in_shaft(za, zb, -1.0), _in_shaft(za, zb, 1.0)]})
 		if bay:
 			_bay_catwalk(c, rot, seg)
 		for side: float in [-1.0, 1.0]:
@@ -480,10 +569,16 @@ func _build_keel() -> void:
 			lamp.omni_range = 9.0
 			lamp.position = c + rot * Vector3(0.0, KEEL_HEIGHT - 0.5, 0.0)
 			add_child(lamp)
+			(layout["keel_lamps"] as Array).append([lamp.position.x, lamp.position.y, lamp.position.z])
 
+	_b.visuals = keel_art == null
 	for end_z: float in [zs[0], zs[zs.size() - 1]]:
 		var y := ShipDims.keel_floor_y(end_z)
+		(layout["keel_ends"] as Array).append([end_z, y])
 		_b.box(Vector3(0.0, y + KEEL_HEIGHT * 0.5, end_z), Vector3(KEEL_HALF_WIDTH * 2.0, KEEL_HEIGHT, 0.1), &"girder")
+	_b.visuals = true
+	if keel_art != null:
+		_add_art(keel_art, "KeelArt")
 
 
 # --- Control car --------------------------------------------------------------
@@ -786,6 +881,9 @@ func _build_engine_gondolas() -> void:
 	var art_scene: PackedScene = null
 	if ResourceLoader.exists(GONDOLA_MODEL_PATH):
 		art_scene = load(GONDOLA_MODEL_PATH) as PackedScene
+	var rig_art: PackedScene = null
+	if ResourceLoader.exists(RIGGING_MODEL_PATH):
+		rig_art = load(RIGGING_MODEL_PATH) as PackedScene
 	for idx: int in ENGINE_GONDOLAS.size():
 		var g: Vector2 = ENGINE_GONDOLAS[idx]
 		var side := g.x
@@ -800,6 +898,7 @@ func _build_engine_gondolas() -> void:
 		var floor_y := c.y - hh
 		var roof_y := c.y + hh
 		# Struts up to the hull.
+		_b.visuals = rig_art == null
 		_b.strut(attach + Vector3(0.0, 0.0, -3.0), Vector3(c.x, roof_y, z - 3.0), 0.15, &"girder")
 		_b.strut(attach + Vector3(0.0, 0.0, 3.0), Vector3(c.x, roof_y, z + 3.0), 0.15, &"girder")
 		# With the model, the room's grey-box visuals go; its collision stays.
@@ -847,8 +946,14 @@ func _build_engine_gondolas() -> void:
 			_prop_axes.append(Vector3.UP) # the disc is a cylinder laid along z
 		_prop_spin.append(0.0)
 		# Catwalk from the keel door down to the gondola door, with hand rails.
-		var a := Vector3(side * KEEL_HALF_WIDTH, ShipDims.keel_floor_y(z), z)
-		var b := Vector3(xi, floor_y, z)
+		_b.visuals = rig_art == null
+		var ends := catwalk_ends(idx)
+		var a := ends[0]
+		var b := ends[1]
+		(layout["gondolas"] as Array).append({
+			"side": side, "z": z, "centre": [c.x, c.y, c.z], "attach": [attach.x, attach.y, attach.z],
+			"roof_y": roof_y, "floor_y": floor_y, "catwalk_a": [a.x, a.y, a.z], "catwalk_b": [b.x, b.y, b.z],
+			"catwalk_half_width": CATWALK_HALF_WIDTH, "strut_dz": 3.0})
 		var d := b - a
 		var rot := GreyboxBuilder.basis_along(d)
 		var mid := (a + b) * 0.5
@@ -857,11 +962,14 @@ func _build_engine_gondolas() -> void:
 			var off := Vector3(0.0, 0.0, sgn * (CATWALK_HALF_WIDTH + 0.05))
 			_b.box(mid + off + Vector3(0.0, 0.55, 0.0), Vector3(0.05, 1.0, d.length()), &"", true, rot)
 			_b.strut(a + off + Vector3(0.0, 1.0, 0.0), b + off + Vector3(0.0, 1.0, 0.0), 0.05, &"gunmetal")
+		_b.visuals = true
 		# Stations: engine controls at the forward wall; the aft gun on the roof, facing aft.
 		_add_station(EngineStation.make(idx), Transform3D(Basis.IDENTITY, Vector3(c.x, floor_y, z - hl + 0.3)))
 		# The gun faces out of the window; its gunner stands in the aisle.
 		var gun_xf := Transform3D(Basis(Vector3.UP, -side * PI * 0.5), Vector3(c.x + side * (hw - 0.5), floor_y, gz))
 		_add_station(TurretStation.make("GondolaGun_%d" % idx, "the gondola %d gun" % (idx + 1), GunData.window_gun()), gun_xf)
+	if rig_art != null:
+		_add_art(rig_art, "GondolaRiggingArt")
 
 
 ## Spin each propeller with its gondola's throttle (replicated, so clients see it too).
