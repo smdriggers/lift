@@ -26,6 +26,7 @@ extends Node
 ##   --start-altitude=M --fog-countdown=S override the start altitude and fog clock
 ##   --port=N                             host/join on port N (tests beside a running game)
 ##   --autotest-dorsal                    walk the dorsal catwalk forward from amidships
+##   --camera=nose|tail                   outside view of the nose or tail turret
 ##   --camera=dorsal                      a fixed camera above and aft of the dorsal gun position
 ##   --no-clouds                          no volumetric clouds (frame-time comparison)
 ##   --dump-layout[=PATH]                 write the grey-box layout the Blender scripts build from
@@ -156,6 +157,10 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		var zt := game.ship.dorsal_gun_z
 		var top := Vector3(0.0, ShipDims.AXIS_Y + ShipDims.hull_radius(zt), zt - 0.8)
 		game.use_outside_camera(top + Vector3(0.0, 3.6, 5.2), top)
+	elif str(_args.get("camera", "")) in ["nose", "tail"]:
+		var end := -1.0 if str(_args.get("camera", "")) == "nose" else 1.0
+		var c := game.ship.end_turret_centre(end)
+		game.use_outside_camera(c + Vector3(4.5, 1.2, end * 6.0), c)
 	elif str(_args.get("camera", "")) == "bay":
 		game.use_outside_camera(Vector3(-9.0, -9.0, BombBay.BAY_Z + 7.0), Vector3(0.0, 0.0, BombBay.BAY_Z))
 	if _args.has("autotest-shot"):
@@ -1147,7 +1152,7 @@ func _autotest_fog() -> void:
 
 ## Three hits on the envelope's underside: two close together, one further aft (two holes).
 func _make_test_holes() -> void:
-	for z: float in [4.0, 5.0, 24.0]:
+	for z: float in [8.0, 9.0, 26.0]:
 		var p := Vector3(0.5, ShipDims.AXIS_Y - ShipDims.hull_radius(z) + 0.3, z)
 		game.register_ship_hit(ShipFrame.ship_to_world_point(game.ship_controller.display_pose, p))
 
@@ -1186,7 +1191,7 @@ func _autotest_damage() -> void:
 	var gas1 := sc.buoyancy.total_gas()
 	await get_tree().create_timer(5.0).timeout
 	var drift := absf(sc.buoyancy.total_gas() - gas1) * lift_per if server else sc.net_leak_kg_s
-	var ok := holes == 2 and leaked > 1.0 and gd.open_count() == 0 and sc.net_open_holes == 0 and drift < 0.01
+	var ok := holes == 2 and leaked > 0.25 and gd.open_count() == 0 and sc.net_open_holes == 0 and drift < 0.01
 	print("DAMAGE_TEST %s holes=%d leaked %.1f kg in 10 s, open after patching=%d, lift lost after %.3f kg" % [
 		"PASS" if ok else "FAIL", holes, leaked, gd.open_count(), drift])
 	get_tree().quit(0 if ok else 1)

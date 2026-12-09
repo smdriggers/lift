@@ -274,7 +274,8 @@ func _add_visual(id: int) -> void:
 	match kind:
 		Kind.FACE:
 			# Towards the ladder gap from the face.
-			var ring_dir := -1.0 if fmod(net_points[id].z - ShipDims.frame_z(0) + 100.0 * ShipDims.frame_spacing(), ShipDims.frame_spacing()) < ShipDims.frame_spacing() * 0.5 else 1.0
+			var ci := ShipDims.gas_cell_index(net_points[id].z)
+			var ring_dir := -1.0 if ci < 0 or net_points[id].z < ShipDims.gas_cell_z(ci) else 1.0
 			area.position = net_points[id] + Vector3(0.0, 0.0, ring_dir * 0.15)
 			box.size = Vector3(0.8, 0.8, 0.35)
 		Kind.DORSAL:

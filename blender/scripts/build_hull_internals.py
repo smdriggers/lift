@@ -382,7 +382,7 @@ def crescent(p, c, r0, r1, a0, a1, y, n=14, mat="M_DeckWood"):
 
 def build_dorsal_gun(p, P, lay):
     """After refs/dorsal-platform-photo.webp: a flat slatted deck let into the envelope's back,
-    canvas flaps laced up round its forward half, a single low wire on thin stanchions, a
+    the envelope's fabric folded back round the opening, a single low wire on thin stanchions, a
     slatted crescent to stand on round the gun and another aft to port, a centre board, and a
     square hatch (the ladder's) with its lid thrown open."""
     ay = lay["frame"]["axis_y"]
@@ -514,6 +514,9 @@ def build_platforms(parts, lay):
                 if zb - za > 0.02:
                     p.box(((xc), y - 0.03, (za + zb) * 0.5), (bw - 0.02, 0.05, zb - za), ALU)
         for zz in (z0 + 0.05, (z0 + z1) * 0.5, z1 - 0.05):
+            # No bearer across the ladder hole.
+            if P["hole"] and P["hole_z0"] - 0.05 < zz < P["hole_z1"] + 0.05:
+                continue
             p.box((((x0 + x1) * 0.5), y - 0.09, zz), (x1 - x0, 0.07, 0.07), ALU)
         if P["hole"]:
             hx0, hx1, hz0, hz1 = P["hole_x0"], P["hole_x1"], P["hole_z0"], P["hole_z1"]
@@ -524,6 +527,9 @@ def build_platforms(parts, lay):
         # Stanchions, a top rail and two wires all round.
         corners = [Vector((x0, y, z0)), Vector((x1, y, z0)), Vector((x1, y, z1)), Vector((x0, y, z1))]
         for q0, q1 in zip(corners, corners[1:] + corners[:1]):
+            on_end = lambda key: abs(q0.z - P.get(key, 1e9)) < 1e-3 and abs(q1.z - P.get(key, 1e9)) < 1e-3
+            if on_end("open_z") or on_end("ladder_z"):
+                continue  # opens into an end turret, or the ladder comes up there
             n = max(1, round((q1 - q0).length / 0.6))
             for k in range(n):
                 b = q0.lerp(q1, k / n)
@@ -538,6 +544,56 @@ def build_platforms(parts, lay):
                     q = [Vector((xx, y + 0.05, za)), Vector((xx, y + 0.05, zb)), Vector((xx, y + 0.9, zb)), Vector((xx, y + 0.9, za))]
                     p.face([p.v(v) for v in q], "M_Canvas")
                     p.face([p.v(v) for v in reversed(q)], "M_Canvas")
+
+
+# --- Nose and tail turrets -----------------------------------------------------------------------
+def build_end_turrets(parts, lay):
+    """The nose and tail guns' glazed domes (the user's call): the envelope ends in a clean
+    circular cut, capped by a framed glass hemisphere facing straight forward (nose) or aft
+    (tail), like a bomber's tail turret. A metal rim ring at the cut, the platform's floor plate
+    on into the dome, and ammunition boxes either side of the gunner."""
+    for T in lay.get("end_turrets", []):
+        end = T["end"]
+        name = "Nose" if end < 0 else "Tail"
+        c = Vector(T["c"])
+        R = T["r"]
+        p = kit.Part("EndTurret_%s" % name)
+        g = kit.Part("EndTurret_%s_glass" % name)
+        parts.extend([p, g])
+
+        def pt(az, el, r=R):
+            # az round the ship's axis, el from the rim (0) to the dome's pole (90 deg, out along z).
+            return c + Vector((math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), end * math.sin(el))) * r
+
+        n_az, n_el = 24, 6
+        for i in range(n_az):
+            a0 = 2 * math.pi * i / n_az
+            a1 = 2 * math.pi * (i + 1) / n_az
+            for j in range(n_el):
+                e0 = math.pi / 2 * j / n_el
+                e1 = math.pi / 2 * (j + 1) / n_el
+                q = [pt(a0, e0, R - 0.01), pt(a1, e0, R - 0.01), pt(a1, e1, R - 0.01), pt(a0, e1, R - 0.01)]
+                g.face([g.v(v) for v in q], "M_Glass")
+        # Frames: meridians every 30 deg meeting at a small cap, rings at 30 and 60 deg.
+        for k in range(12):
+            az = 2 * math.pi * k / 12
+            pts = [pt(az, math.radians(80) * t / 10) for t in range(11)]
+            for u, v in zip(pts, pts[1:]):
+                p.strut(u, v, 0.035, "M_Frame")
+        for el, th in ((30, 0.03), (60, 0.03), (80, 0.045)):
+            ring = [pt(2 * math.pi * k / 36, math.radians(el)) for k in range(37)]
+            for u, v in zip(ring, ring[1:]):
+                p.strut(u, v, th, "M_Frame")
+        # Rim ring at the envelope's cut, and a narrower inner one.
+        for rr, th in ((R + 0.04, 0.07), (R - 0.08, 0.04)):
+            ring = [c + Vector((math.cos(2 * math.pi * k / 40) * rr, math.sin(2 * math.pi * k / 40) * rr, 0.0)) for k in range(41)]
+            for u, v in zip(ring, ring[1:]):
+                p.strut(u, v, th, "M_Gunmetal")
+        yf = T["floor_y"]
+        z0, z1 = sorted((T["zp"], T["zf"]))
+        p.box((0.0, yf - 0.03, (z0 + z1) * 0.5), (1.6, 0.05, z1 - z0), "M_FloorPlate")
+        for sx in (-0.6, 0.6):
+            p.box((sx, yf + 0.25, c.z + end * 0.3), (0.25, 0.45, 0.5), "M_Gunmetal")
 
 
 def build():
@@ -559,6 +615,7 @@ def build():
     build_side(parts, lay)
     build_ladders(parts, lay)
     build_platforms(parts, lay)
+    build_end_turrets(parts, lay)
     objs = [kit.finish(p, coll, mats) for p in parts if len(p.bm.faces) > 0]
     groups = {}
     for o in objs:

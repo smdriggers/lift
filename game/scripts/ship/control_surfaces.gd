@@ -7,10 +7,14 @@ extends Node3D
 ## Enemy rounds that hit a fin wear down its surface (ControlSurfaceSim, host only); crew repair
 ## it at the cable quadrants at the aft end of the keel by holding E.
 
-const FIN_Z0 := 78.0
-const FIN_Z1 := 96.0
+## LZ 127's long, low fins (refs/graf-zeppelin-plan.webp): the root runs from FIN_Z0 back to the
+## trailing edge at FIN_Z1; the leading edge sweeps out to the tip, which runs from FIN_TIP_Z0 to
+## FIN_Z1 at TIP_RADIUS from the hull axis (about the hull's own greatest radius).
+const FIN_Z0 := 77.3
+const FIN_TIP_Z0 := 87.0
+const FIN_Z1 := 102.3
+const TIP_RADIUS := 15.0
 const SURFACE_LENGTH := 3.5
-const SPAN := 6.0
 const THICKNESS := 0.3
 ## Fins as (radial direction, surface index).
 const FINS := [[Vector3.UP, ControlSurfaceSim.RUDDER], [Vector3.DOWN, ControlSurfaceSim.RUDDER],
@@ -49,9 +53,53 @@ func _ready() -> void:
 	_build_repair_points()
 
 
-## Distance from the hull axis to the middle of each fin's span.
+## Distance from the hull axis to the middle of each fin's span (at the trailing edge).
 static func fin_offset() -> float:
-	return ShipDims.hull_radius((FIN_Z0 + FIN_Z1) * 0.5) - 0.5 + SPAN * 0.5
+	return (_root_r(FIN_Z1) + TIP_RADIUS) * 0.5
+
+
+## Where the fin's root meets the hull at z (sunk a little into the envelope).
+static func _root_r(z: float) -> float:
+	return ShipDims.hull_radius(z) - 0.5
+
+
+## The fin's outline in its own plane, as (distance from the axis, z).
+static func outline() -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	pts.append(Vector2(TIP_RADIUS, FIN_TIP_Z0))
+	pts.append(Vector2(TIP_RADIUS, FIN_Z1))
+	var n := 8
+	for k: int in n + 1:
+		var z := lerpf(FIN_Z1, FIN_Z0, float(k) / n)
+		pts.append(Vector2(_root_r(z), z))
+	return pts
+
+
+## A flat slab of the outline, `thick` through, in the plane spanned by `radial` and the ship's
+## z axis, centred on the hull axis.
+static func _slab(outline_pts: PackedVector2Array, radial: Vector3, thick: float) -> ArrayMesh:
+	var axis := Vector3(0.0, ShipDims.AXIS_Y, 0.0)
+	var across := radial.cross(Vector3.BACK).normalized()
+	var tris := Geometry2D.triangulate_polygon(outline_pts)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pt := func(p: Vector2, side: float) -> Vector3:
+		return axis + radial * p.x + Vector3(0.0, 0.0, p.y) + across * side * thick * 0.5
+	for side: float in [-1.0, 1.0]:
+		for t: int in range(0, tris.size(), 3):
+			var idx := [tris[t], tris[t + 1], tris[t + 2]] if side > 0.0 else [tris[t], tris[t + 2], tris[t + 1]]
+			for i: int in idx:
+				st.add_vertex(pt.call(outline_pts[i], side))
+	var n := outline_pts.size()
+	for i: int in n:
+		var a := outline_pts[i]
+		var b := outline_pts[(i + 1) % n]
+		var q := [pt.call(a, -1.0), pt.call(b, -1.0), pt.call(b, 1.0), pt.call(a, 1.0)]
+		for tri: Array in [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]]:
+			for k: int in tri:
+				st.add_vertex(q[k])
+	st.generate_normals()
+	return st.commit()
 
 
 func _build_fins() -> void:
@@ -59,19 +107,20 @@ func _build_fins() -> void:
 	var fin_mat := GreyboxBuilder.make_material(Color(0.55, 0.53, 0.48), 0.0, 0.8, true)
 	var surf_mat := GreyboxBuilder.make_material(Color(0.45, 0.42, 0.36), 0.0, 0.8, true)
 	var axis := Vector3(0.0, ShipDims.AXIS_Y, 0.0)
-	var zc := (FIN_Z0 + FIN_Z1) * 0.5
+	var shape := outline()
+	var span := TIP_RADIUS - _root_r(FIN_Z1)
+	var low := _root_r(FIN_Z1)
+	for z: float in [FIN_Z0, FIN_TIP_Z0, FIN_Z1]:
+		low = minf(low, _root_r(z))
 	for f: Array in FINS:
 		var dir: Vector3 = f[0]
 		var radial := axis + dir * fin_offset()
 		var vertical := absf(dir.y) > 0.5
-		var size := Vector3(THICKNESS, SPAN, FIN_Z1 - FIN_Z0) if vertical else Vector3(SPAN, THICKNESS, FIN_Z1 - FIN_Z0)
 		var fin := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = size
-		fin.mesh = box
+		fin.mesh = _slab(shape, dir, THICKNESS)
 		fin.material_override = fin_mat
-		fin.position = Vector3(radial.x, radial.y, zc)
 		add_child(fin)
+		var size := Vector3(THICKNESS, span, 0.0) if vertical else Vector3(span, THICKNESS, 0.0)
 		# The control surface hinges on the fin's trailing edge.
 		var pivot := Node3D.new()
 		pivot.position = Vector3(radial.x, radial.y, FIN_Z1)
@@ -84,9 +133,11 @@ func _build_fins() -> void:
 		surf.position = Vector3(0.0, 0.0, SURFACE_LENGTH * 0.5)
 		pivot.add_child(surf)
 		_pivots.append(pivot)
-		var half := size * 0.5
+		var reach := TIP_RADIUS - low
+		var half := (Vector3(THICKNESS, reach, 0.0) if vertical else Vector3(reach, THICKNESS, 0.0)) * 0.5
 		half.z = (FIN_Z1 + SURFACE_LENGTH - FIN_Z0) * 0.5
-		var centre := Vector3(radial.x, radial.y, (FIN_Z0 + FIN_Z1 + SURFACE_LENGTH) * 0.5)
+		var mid := axis + dir * (low + TIP_RADIUS) * 0.5
+		var centre := Vector3(mid.x, mid.y, (FIN_Z0 + FIN_Z1 + SURFACE_LENGTH) * 0.5)
 		_boxes.append(AABB(centre, half))
 
 

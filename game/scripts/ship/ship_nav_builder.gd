@@ -28,7 +28,7 @@ func _build() -> void:
 	links.append_array(_control_car())
 	links.append_array(_turret_pit())
 	links.append_array(_gondolas())
-	links.append_array(_end_ladders(ext))
+	links.append_array(_end_ladders())
 	var dorsal := _dorsal(ext)
 	links.append_array(_ring_ladders(dorsal))
 	for i: int in 2:
@@ -139,12 +139,13 @@ func _gondolas() -> Array:
 	return out
 
 
-func _end_ladders(ext: Vector2) -> Array:
+func _end_ladders() -> Array:
 	var out: Array = []
 	for end: float in [-1.0, 1.0]:
-		var zl := (ext.x + 0.4) if end < 0.0 else (ext.y - 0.4)
+		var port := ship.end_port(end)
+		var zl := port.x
 		var yk := ShipDims.keel_floor_y(zl)
-		var yp := yk + ShipGreybox.END_PLATFORM_Y_ABOVE_KEEL
+		var yp := port.y
 		var x := ShipGreybox.SHAFT_SIDE * ShipGreybox.SHAFT_X
 		var kz := _req(zl)
 		# Nose: climb facing forward, step off forward. Tail: the same, aft.

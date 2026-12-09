@@ -29,23 +29,24 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 ## Grey-box dimensions (Godot ship space, metres)
 | Part | Size and place |
 |---|---|
-| Hull | 207.3 m long, radius 12.0 m, axis 11.5 m above the keel floor amidships. Profile: radius = 12 × (4u(1−u))^0.45, u = 0 at the nose to 1 at the tail. Gun ports cut 2 m in from each tip. |
-| Frame rings | 21 rings, 9.57 m apart, from z −95.65 to +95.65. 20-sided, 0.25 m inside the envelope, girders 0.22 m; longitudinals on every second side. |
-| Gas cells | 20, one between each pair of rings, 1.6 m gap between cells at each ring. Amidships: radius 9.15 m, axis 12.0 m up. Cell bottoms 2.8 m above the keel floor. |
-| Keel corridor | z −96.5 to +96.5, following the hull bottom (floor 0.5 m above it; rises to 7.2 m at the ends). Triangular section 3.0 m wide by 2.8 m high, a 0.7 m plank, bays every 2.5 m. |
-| Ring ladders | 18, at frame rings, 0.75 m off the centreline (starboard, except port at z −19.1), keel floor to dorsal catwalk. Rungs every 0.3 m, 0.44 m wide. |
-| Dorsal catwalk | 0.6 m wide (one plank), floor 2.2 m below the top of the hull (21.3 m up amidships), keel length. A handline at 1.0 m on the port side only (an invisible guard on starboard). Each ring ladder tops out on a landing beside the plank, out to 1.25 m from the centreline, as does the foot of the dorsal-gun ladder. |
-| Side catwalks | Both flanks, floor 11.0 m up (0.5 m below the axis), 0.5 m wide, outer edge 0.4 m inside the envelope, z −87.1 to +87.1. No inner rail. A 0.6 m cross-gangway at every ring ladder, with a 0.8 m gap where the ladder passes. |
-| Control car | Centre z −62.0, floor 2.33 m below the keel floor amidships, hung 1.5 m below the hull bottom. 3.2 m wide, 9.0 m long, 2.4 m high. Bridge forward of a partition 0.5 m aft of centre; nav/comms aft. Shell: see §1 below. Hatch to the keel at its aft end, starboard, 0.75 m off the centreline (z −58.7 to −57.6). |
-| Chin turret | Gun tub at z −71.5, radius 1.7 m, floor 0.33 m above the keel floor amidships (2.7 m below the keel floor there), down a ladder through a hatch beside the walkway. |
-| Engine gondolas | Four, 2.8 m wide, 2.6 m high, 8.5 m long. Centres: (−9.10, −1.19, −30), (9.26, −1.40, −20), (−9.00, −1.05, 35), (8.73, −0.71, 45). Engines 0.6 × 1.1 × 2.8 m either side of the aisle, aft; gun window 1.9 m forward of centre, 1.4 m wide. A 0.8 m external catwalk from a door in the keel's side wall. |
-| Nose and tail guns | Platforms 3.05 m above the keel's ends, 2.4 m wide, up a short ladder, running out to the gun ports. |
-| Dorsal gun | Forward end of the dorsal catwalk (z −94), platform 2.6 × 3.7 m on top of the envelope (17.1 m up), up a short ladder. |
+| Hull | LZ 127 Graf Zeppelin (`refs/graf-zeppelin-plan.webp`): 236.6 m long, greatest radius 15.25 m (about 53 m forward of amidships; 15.0 m at z 0), axis 14.50 m above the keel floor amidships. Profile: `ShipDims.PROFILE`, measured off the plan's top view: a blunt nose, a long nearly parallel middle, a long tail cone to a point. The blender kit reads it from `blender/data/ship_layout.json`. The envelope ends in a clean circular cut at each tip, capped by the nose and tail turrets' glass domes. Plan station s (metres forward of main ring 0) is ship z = 99.2 − s. |
+| Frame rings | 18 main rings at the plan's stations (−14.5, −2, 10, 20, 35 … 185 every 15 m, 195, 207.5, 215): z +113.7 aft to −115.8 forward, 10–15 m apart. 20-sided, 0.25 m inside the envelope, girders 0.22 m; longitudinals on every second side. |
+| Gas cells | 17 (the plan's cells 0–16), one between each pair of rings, 1.6 m gap at each ring. Amidships: radius about 12.2 m. Cell bottoms 2.8 m above the keel floor. The cells at the ends stop short of the nose and tail turrets' platforms. Lifting gas 75,000 m³. |
+| Keel corridor | z −103.0 to +101.0, following the hull bottom (floor 0.5 m above it; rises to 4.2 m forward, 9.4 m aft). It stops where the hull curves up too steeply (nose) or the tail cone narrows below 5.5 m radius (about ring 0). Triangular section 3.0 m wide by 2.8 m high, a 0.7 m plank, bays every 2.5 m. |
+| Ring ladders | 14, at the main rings from z −95.8 to +89.2, 0.75 m off the centreline to starboard, keel floor to dorsal catwalk. Rungs every 0.3 m, 0.44 m wide. They also reach the side catwalks' cross-gangways. |
+| Dorsal catwalk | 0.6 m wide (one plank), floor 2.2 m below the top of the hull (27.3 m up amidships), keel length. A handline at 1.0 m on the port side only (an invisible guard on starboard). Each ring ladder tops out on a landing beside the plank, out to 1.25 m from the centreline, as does the foot of the dorsal-gun ladder. |
+| Side catwalks | Both flanks, floor 14.0 m up (0.5 m below the axis), 0.5 m wide, outer edge 0.4 m inside the envelope, z −96.8 to +90.2. No inner rail. A 0.6 m cross-gangway at every ring ladder, with a 0.8 m gap where the ladder passes. |
+| Control car | Centre z −71.0, floor about 4.4 m below the keel floor amidships, hung 1.5 m below the hull bottom. 3.2 m wide, 9.0 m long, 2.4 m high. Bridge forward of a partition 0.5 m aft of centre; nav/comms aft. Shell: see §1 below. Hatch to the keel at its aft end, starboard, 0.75 m off the centreline (z −67.7 to −66.6). |
+| Chin turret | Gun tub at z −80.5, radius 1.7 m, 2.7 m below the keel floor there, down a ladder through a hatch beside the walkway. |
+| Engine gondolas | Four, 2.8 m wide, 2.6 m high, 8.5 m long, each midway between two main rings. Centres: (−11.39, −1.12, −33.3), (11.35, −1.07, −18.3), (−10.34, 0.23, 41.7), (9.56, 1.23, 56.7). Engines 0.6 × 1.1 × 2.8 m either side of the aisle, aft; gun window 1.9 m forward of centre, 1.4 m wide. A 0.8 m external catwalk from a door in the keel's side wall. |
+| Nose and tail guns | Glazed domes: the envelope ends in a clean circular cut where the hull's radius is 1.9 m (z −117.1 forward, +115.0 aft; `ShipGreybox.end_turret_centre`), capped by a framed glass hemisphere of that radius on the hull axis, facing straight out along the ship, with a metal rim ring at the cut. Floors at the side catwalks' height (14.0 m), reached by a ladder from the keel's end (9.9 m tall forward, 4.7 m aft) and a 2.5 m railed platform that runs to the rim. |
+| Dorsal gun | Forward end of the dorsal catwalk (z −100.5), platform 2.6 × 3.7 m on top of the envelope (26.0 m up), up a short ladder. |
+| Fins | LZ 127's long, low cruciform fins: root from z +77.3 to the trailing edge at +102.3, leading edge swept out to the tip, which runs from +87.0 to +102.3 at 15.0 m from the axis. Rudders (top, bottom) and elevators (sides) 3.5 m long hinge on the trailing edge. |
 | Bomb bay | See §4 below. |
 
 ## Overall ship (full scale, not reduced)
-- Based on the USS Shenandoah's layout. Length is 680 ft (about 207 m), diameter is 79 ft (about 24 m).
-- A rigid frame of triangular-section lattice girders (riveted, perforated metal), with about 20 gas cells inside, held by netting.
+- The size and hull shape of LZ 127 Graf Zeppelin (`refs/graf-zeppelin-plan.webp`): 236.6 m long, 30.5 m in diameter. The interior layout started from the USS Shenandoah's.
+- A rigid frame of triangular-section lattice girders (riveted, perforated metal), with 17 gas cells inside, held by netting.
 - **Keel corridor:** a gangway along the bottom of the hull for the full length. This is the main route. Gas cells sit above it.
 - **Along the keel:** fuel tanks, oil, water ballast bags, food lockers, sleeping berths, crew quarters and a speaking tube.
 - **Gas cell valves** on top of the cells, used for venting.
@@ -83,7 +84,7 @@ A first-person, dieselpunk airship crew sim. Players walk around inside a war ze
 - **Built (M7):** `build_hull_internals.py`: the frame rings, longitudinals and shear wires; the dorsal catwalk (one plank, a port handline); the side catwalks and cross-gangways; rope ring ladders; steel ladders and railed platforms for the nose and tail guns, and the dorsal gun position after `refs/dorsal-platform-photo.webp` (the envelope folded back round it, slatted crescents, a single wire). The gas cells are still grey-box.
 - **Dorsal catwalk:** a walkway along the top of the ship inside the envelope, above the cells, leading forward to the observation point and dorsal gun.
 - **Side catwalks:** a narrow walkway along each flank at mid-height, between the cells and the envelope, its outer edge against the envelope and no rail on the inside. Narrow cross-gangways at the ring ladders join them, spanning the gap between two cells. See `refs/hull-catwalk.jpg` for the feel.
-- **Nose and tail:** a short ladder at each end of the keel climbs to a platform running out to the gun port in the hull's tip.
+- **Nose and tail:** a ladder at each end of the keel climbs to a platform running out into a framed glass dome that caps the hull's tip, facing straight forward or aft.
 
 ### 3. Engine gondola (x4)
 - **Built (M7):** `build_engine_gondola.py`, one starboard module mirrored for port (IMPLEMENTATION.md §15). Lattice ribs and stringers, a window band wrapping a glazed bow, two inline sixes with exhausts up through the roof to silencers, a shared gearbox with two clutch levers, throttles and tachometers, and a two-blade wooden prop that spins with the throttle. The engine telegraph and the gun are drawn by their stations; the struts and catwalk are `build_gondola_rigging.py`.
