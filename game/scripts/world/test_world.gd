@@ -20,6 +20,10 @@ var environment: Environment
 var _base_fog_density: float = -1.0
 ## Island tops for bombs to strike: (x, top y, z, radius), world space.
 var island_tops: Array[Vector4] = []
+## Target rings painted on island tops: (x, y, z, radius), world space.
+var targets: Array[Vector4] = []
+var _target_marks: Array[Node3D] = []
+var _struck_mat: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -28,6 +32,7 @@ func _ready() -> void:
 	_build_sun()
 	_build_fog_floor()
 	_build_islands(rng)
+	_build_targets(BombData.new())
 	_build_clouds(rng)
 
 
@@ -116,6 +121,46 @@ func _build_islands(rng: RandomNumberGenerator) -> void:
 	_multimesh("IslandRock", cone, rocks, GreyboxBuilder.make_material(Color(0.42, 0.36, 0.3), 0.0, 1.0, true))
 	_multimesh("IslandGrass", cap, caps, GreyboxBuilder.make_material(Color(0.32, 0.45, 0.22), 0.0, 1.0, true))
 	_multimesh("IslandBuildings", BoxMesh.new(), buildings, GreyboxBuilder.make_material(Color(0.66, 0.6, 0.54), 0.0, 0.9, true))
+
+
+## Concentric red-and-white rings on the islands nearest the start, for the bomb aimer.
+func _build_targets(data: BombData) -> void:
+	var tops := island_tops.duplicate()
+	tops.sort_custom(func(a: Vector4, b: Vector4) -> bool: return Vector2(a.x, a.z).length() < Vector2(b.x, b.z).length())
+	var red := GreyboxBuilder.make_material(Color(0.75, 0.12, 0.1), 0.0, 0.9)
+	var white := GreyboxBuilder.make_material(Color(0.92, 0.9, 0.85), 0.0, 0.9)
+	_struck_mat = GreyboxBuilder.make_material(Color(0.12, 0.11, 0.1), 0.0, 1.0)
+	for top: Vector4 in tops:
+		if targets.size() >= data.target_count:
+			break
+		if top.w < data.target_min_island_radius:
+			continue
+		var mark := Node3D.new()
+		mark.name = "Target_%d" % targets.size()
+		mark.position = Vector3(top.x, top.y, top.z)
+		add_child(mark)
+		var r := data.target_radius
+		for k: int in 4:
+			var disc := MeshInstance3D.new()
+			var m := CylinderMesh.new()
+			m.top_radius = r * (1.0 - 0.25 * k)
+			m.bottom_radius = m.top_radius
+			m.height = 0.1
+			m.radial_segments = 32
+			disc.mesh = m
+			disc.material_override = white if k % 2 == 0 else red
+			disc.position.y = 0.15 + 0.05 * k
+			mark.add_child(disc)
+		targets.append(Vector4(top.x, top.y, top.z, r))
+		_target_marks.append(mark)
+
+
+## Blacken the rings that have been struck.
+func show_struck(struck: PackedByteArray) -> void:
+	for i: int in mini(struck.size(), _target_marks.size()):
+		if struck[i] != 0:
+			for c: Node in _target_marks[i].get_children():
+				(c as MeshInstance3D).material_override = _struck_mat
 
 
 func _build_clouds(rng: RandomNumberGenerator) -> void:

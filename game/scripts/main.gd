@@ -39,7 +39,8 @@ extends Node
 ##   --autotest-nav                       crew nav graph: every station reachable, floor under every walked edge
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
 ##   --autotest-bombsight                 from the bombsight: open the doors, drop a bomb, check it lands on the reticle
-##   --debug-over-island                  host: move the ship 400 m above the nearest island
+##   --autotest-target                    line up on a target ring from the bombsight, drop a bomb, check the ring is struck
+##   --debug-over-island                  host: move the ship 400 m above the nearest target ring's island
 ##   --debug-bay-doors                    host: open the bomb-bay doors after 0.5 s
 ##   --autotest-bombs                     at the bomb release: no drop with doors shut, open them, a single and a stick, impacts, lighter ship
 ##   --quit-after=S
@@ -156,6 +157,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_bombs()
 	if _args.has("autotest-bombsight"):
 		_autotest_bombsight()
+	if _args.has("autotest-target"):
+		_autotest_target()
 	if _args.has("autotest-controls"):
 		_autotest_controls()
 	if _args.has("autotest-holes"):
@@ -172,10 +175,7 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		get_tree().create_timer(1.0).timeout.connect(func() -> void: game.engine_damage.sim.ignite(0))
 	if _args.has("debug-over-island") and multiplayer.is_server():
 		var sc := game.ship_controller
-		var best := Vector4(INF, 0.0, 0.0, 0.0)
-		for top: Vector4 in game.world.island_tops:
-			if best.x == INF or Vector2(top.x, top.z).length() < Vector2(best.x, best.z).length():
-				best = top
+		var best: Vector4 = game.world.targets[0] if not game.world.targets.is_empty() else game.world.island_tops[0]
 		sc.motion.position = Vector3(best.x, best.y + 400.0, best.z)
 	if _args.has("debug-bay-doors") and multiplayer.is_server():
 		get_tree().create_timer(0.5).timeout.connect(func() -> void: (game.ship.stations["BombRelease"] as BombReleaseStation).set_doors(true))
@@ -445,6 +445,42 @@ func _autotest_bombsight() -> void:
 	var ok := entered and opened and predicted.x != INF and miss < 5.0
 	print("BOMBSIGHT_TEST %s entered=%s doors=%s predicted fall %.1f s, landed %.1f s later, %.2f m from the reticle" % [
 		"PASS" if ok else "FAIL", entered, opened, t[0], waited, miss])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_target() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var sight := game.ship.stations["Bombsight"] as BombsightStation
+	var panel := game.ship.stations["BombRelease"] as BombReleaseStation
+	var bay := game.ship.bomb_bay
+	var targets := game.world.targets.size()
+	var target := game.world.targets[0]
+	sight.request_enter()
+	sight.submit(-1)
+	await get_tree().create_timer(panel.sim.data.door_time + 0.3).timeout
+	# Park the ship 400 m over the target, then shift it until the crosshairs sit on the rings.
+	sc.motion.position = Vector3(target.x, target.y + 400.0, target.z)
+	for k: int in 3:
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var p := sight.predicted_landing()
+		if p.x != INF:
+			sc.motion.position += Vector3(target.x - p.x, 0.0, target.z - p.z)
+	await get_tree().physics_frame
+	var on := sight.predicted_landing()
+	var aim_off := Vector2(on.x - target.x, on.z - target.z).length() if on.x != INF else INF
+	sight.submit(1)
+	var waited := 0.0
+	while bay.impacts < 1 and waited < 40.0:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+	await get_tree().create_timer(0.2).timeout
+	var struck := game.targets_struck() == 1 and game.net_targets_struck[0] == 1
+	var ok := targets >= 3 and aim_off < 5.0 and struck
+	print("TARGET_TEST %s rings=%d crosshairs %.1f m off ring 0, bomb landed %.1f m from its centre, struck=%s (%d/%d)" % [
+		"PASS" if ok else "FAIL", targets, aim_off, Vector2(bay.last_impact.x - target.x, bay.last_impact.z - target.z).length(), struck,
+		game.targets_struck(), targets])
 	get_tree().quit(0 if ok else 1)
 
 

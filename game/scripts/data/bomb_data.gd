@@ -19,6 +19,14 @@ extends Resource
 ## A bomb that hasn't hit anything after this long is dropped from the simulation, s.
 @export var fall_life: float = 120.0
 
+@export_group("Targets")
+## Painted target rings on the islands nearest the start (DESIGN.md §7.5 [Proposed]).
+@export var target_count: int = 6
+## A bomb landing within this of a ring's centre strikes it, m.
+@export var target_radius: float = 30.0
+## Only islands at least this wide get a ring, m.
+@export var target_min_island_radius: float = 60.0
+
 @export_group("Release")
 ## Clamshell doors, shut to fully open (or back), s.
 @export var door_time: float = 3.0

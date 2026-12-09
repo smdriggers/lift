@@ -268,6 +268,7 @@ func _physics_process(dt: float) -> void:
 			if hit.x != INF:
 				impacts += 1
 				last_impact = hit
+				g.register_bomb_impact(hit)
 				g.fx.bomb_burst(hit, hit.y <= TestWorld.FOG_FLOOR_Y + 0.5)
 			f.node.queue_free()
 			_falling[i] = _falling[_falling.size() - 1]

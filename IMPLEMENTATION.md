@@ -543,6 +543,7 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
   - The sight camera hangs under the hull (25° field of view) and swings so the crosshairs sit where a bomb let go now would land, with forward kept at the top. The landing point is the first island top under the ship the bomb would fall inside, else the fog floor.
   - `BombsightSim.predict_impact` steps the same gravity-and-drag model as the falling bombs, from the next bomb's slot with the ship's velocity.
   - W drops one bomb, S a stick, Space works the doors, all through the release panel's rules. It isn't a comms post.
+- **Target rings** (`TestWorld.targets`, `Game.net_targets_struck`, DESIGN.md §7.5 [Proposed]): four concentric red-and-white discs, 30 m radius, on the 6 islands nearest the start that are at least 60 m across (`BombData` target settings). The host checks each bomb's landing point against the rings and replicates which are struck; struck rings turn black and the status line counts them.
 - The amidships keel speaking tube moved from z −5 to −1.5, out of the bay.
 
 **Verified**
@@ -551,12 +552,13 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 - Every M1 to M4 autotest and the LAN test still pass.
 
 **Still to do for M5**
-- ~~Bombsight station~~ (done: reticle only, DESIGN.md §7.5); ground targets; an AI bomb aimer.
+- ~~Bombsight station~~ (done: reticle only, DESIGN.md §7.5); ~~ground targets~~ (target rings for now; mission targets with M6); an AI bomb aimer.
 - Reloading the racks from the magazine; the magazine itself.
 - Falling bombs only hit island tops and the fog floor, not island sides or buildings, and do no damage yet.
 
 ### M5 commands
 - Bombs: `$GODOT --headless --path game -- --solo --no-enemies --autotest-bombs`.
 - Bombsight: `--solo --no-enemies --autotest-bombsight`. From the sight: doors opened, one bomb dropped from 600 m, and it landed 0.01 m from the reticle 11.3 s later. Over an island (`--debug-over-island` parks the ship 400 m above the nearest one) it landed on the island top, 0.01 m from the crosshairs. Look through it with `--station=Bombsight --debug-bay-doors`.
+- Target rings: `--solo --no-enemies --autotest-target`. The ship was lined up from the bombsight 400 m over ring 0 and dropped one bomb, which landed 0.1 m from the ring's centre and struck it (1/6). `--debug-over-island` now parks the ship over ring 0's island.
 - Views: `--view=bomb_bay` (forward end of the catwalk, looking aft) and `--view=bomb_bay_port` (facing the port racks). `--camera=bay` is a fixed camera under the bay. `--debug-bay-doors` opens the doors after 0.5 s. Take the panel with `--station=BombRelease`.
 

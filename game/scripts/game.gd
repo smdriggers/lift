@@ -50,6 +50,9 @@ var combat_enabled: bool = true
 # Replicated host -> clients.
 var net_kills: int = 0
 var net_ship_hits: int = 0
+## 1 for each target ring a bomb has struck (TestWorld.targets order).
+var net_targets_struck: PackedByteArray = PackedByteArray()
+var _targets_shown: PackedByteArray = PackedByteArray()
 ## Names of AI crew killed this sortie (they don't come back: DESIGN.md §4.5).
 var net_crew_lost: PackedStringArray = PackedStringArray()
 
@@ -148,7 +151,8 @@ func _ready() -> void:
 	add_child(waves)
 
 	var cfg := SceneReplicationConfig.new()
-	for prop: String in ["net_kills", "net_ship_hits", "net_crew_lost"]:
+	net_targets_struck.resize(world.targets.size())
+	for prop: String in ["net_kills", "net_ship_hits", "net_crew_lost", "net_targets_struck"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -167,6 +171,9 @@ func _ready() -> void:
 
 ## Host (and solo): spawn our own player and one for each peer that joins.
 func _process(_delta: float) -> void:
+	if _targets_shown != net_targets_struck:
+		_targets_shown = net_targets_struck.duplicate()
+		world.show_struck(_targets_shown)
 	# Ship lost in the fog: the sortie is over (what follows is DESIGN.md §6.5 [Open]).
 	if multiplayer.is_server() and ship_controller.net_ship_lost and waves.enabled:
 		waves.enabled = false
@@ -378,8 +385,29 @@ func status_text() -> String:
 		int(sc.net_rudder * 100.0), int(sc.net_elevator * 100.0), "ON (P)" if sc.net_autopilot else "OFF (P)"])
 	lines.append("Lift  " + sc.buoyancy_text())
 	lines.append("Engines  " + engine_damage.status_text() + "     Controls  " + control_surfaces.status_text())
-	lines.append("Wave %d   fighters %d   kills %d   hull hits taken %d" % [waves.net_wave, waves.net_alive, net_kills, net_ship_hits])
+	lines.append("Wave %d   fighters %d   kills %d   hull hits taken %d   targets struck %d/%d" % [waves.net_wave, waves.net_alive, net_kills, net_ship_hits,
+		targets_struck(), net_targets_struck.size()])
 	return "\n".join(lines)
+
+
+## Host: a bomb has landed at world point `pos`; strike any target ring it fell inside.
+func register_bomb_impact(pos: Vector3) -> void:
+	if not multiplayer.is_server():
+		return
+	var struck := net_targets_struck.duplicate()
+	for i: int in world.targets.size():
+		var t := world.targets[i]
+		if absf(pos.y - t.y) < 2.0 and Vector2(pos.x - t.x, pos.z - t.z).length() <= t.w:
+			struck[i] = 1
+	if struck != net_targets_struck:
+		net_targets_struck = struck
+
+
+func targets_struck() -> int:
+	var n := 0
+	for b: int in net_targets_struck:
+		n += b
+	return n
 
 
 func _make_environment() -> Environment:
