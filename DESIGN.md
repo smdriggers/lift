@@ -127,7 +127,7 @@ There are no dedicated gun gondolas. **[Decided]** (deprecated)
 ### 5.3 Traversal [Decided]
 - Internal catwalks run the length of the ship. External catwalks lead out to the engine gondolas.
 - A ladder or shaft connects the control car to the keel.
-- **Ring ladders [Decided]:** a ladder runs up at each frame ring, in the gap between two gas cells, from the keel to the dorsal catwalk (`refs/hull-ring-ladders.jpg`). From a ladder you can reach the end faces of the cells either side of it, at any height.
+- **Ring ladders [Decided]:** a ladder runs up at each frame ring, in the gap between two gas cells, from the keel to the dorsal catwalk (`refs/hull-ring-ladders.jpg`). They're rope ladders: wooden rungs lashed between two hemp ropes, held taut from the keel to the catwalk, so they climb like any other ladder (the user's call, 2026-12-09). From a ladder you can reach the end faces of the cells either side of it, at any height.
 - **Dorsal catwalk [Decided]:** runs along the top of the ship inside the envelope, above the cells. It goes forward to the observation point and dorsal gun, which sit on top of the envelope up a short ladder.
 - **Side catwalks [Decided]:** a narrow catwalk (0.5 m) along each flank at mid-height, between the cells and the envelope. Its outer edge is against the envelope (just inside the frame rings); there's no rail on the inside, over the drop beside the cells. **[Proposed]** A narrow cross-gangway at every ring ladder spans the gap between two cells from flank to flank; you step off the ladder onto it sideways. Holes square on the flanks are patched from the side catwalks.
 

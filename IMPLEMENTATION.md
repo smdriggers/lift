@@ -626,23 +626,37 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
   - Per segment: the walkway plank (a perforated aluminium plate, three rows of holes, solid riveted edge strips with turned-down flanges, its top at the keel floor), boards across the floor beside it (the grey-box's cover), a brass coaming round each floor hatch and a sill plate at each gondola door.
   - Structure, after `refs/keel-crew-quarters.jpg`: lattice A-frames (legs, apex gusset, a floor beam under the boards) on the 2.5 m bay grid and at hatch edges, lattice posts at the gondola door edges, lattice longitudinals at both base corners and under the apex, and in each side wall a lattice diagonal (alternating, as in the grey-box) and a pair of crossed bracing wires. None across a gondola door; only the base girder beside a ladder shaft.
   - Caged lamp fittings hang from the apex at the grey-box's lamps. The ends are canvas bulkheads on a lattice frame.
-  - The bomb bay's stretch stays grey-box: it draws its own catwalk, racks and doors.
+  - Over the bomb bay: the plank railed both sides (stanchions, two brass rails and a kick rail), the base and ridge girders, and A-frames only at the bay's ends.
   - About 180,000 faces. Looking down the keel (`keel_mid`) runs at 21.7 ms a frame on the Intel integrated GPU; the bridge is still about 27 ms.
 - **Gondola connections** (`blender/scripts/build_gondola_rigging.py` → `gondola_rigging.glb`, ship space, one object per gondola):
   - Suspension: fore and aft, a streamlined (teardrop-section) strut from the hull to the roof's centre line, where the grey-box strut was, and an outboard strut from higher on the hull to the roof's outer edge. Crossed bracing wires between each pair and between fore and aft, drag wires to the gondola's ends, and fittings at the hull and the roof.
   - The catwalk: a deck with anti-slip cleats on two lattice stringers, stanchions both sides with a brass handrail at 1.0 m and a mid wire, and hanger wires up to the hull.
   - **Opening in the envelope:** near the keel the hull's underside is almost flat, so the catwalk leaves through the belly about 0.6 m out from the keel door, and a walker's head clears the envelope about 3 m further out. `ShipGreybox._envelope_door` works that out (where the stringers, 0.4 m under the deck, and a head, 2.2 m over it, cross the envelope) and `_build_envelope` leaves that stretch out, with extra cuts all the way round so there are no cracks. The rigging script puts a steel coaming round it on the hull.
   - With the model, the grey-box struts and catwalk are visuals-off; the catwalk's deck and rail collision stay.
+- **Hull internals** (`blender/scripts/build_hull_internals.py` → `hull_internals.glb`, ship space, from the layout dump, which now also records the frame rings, every ladder, the gun platforms, the dorsal and side catwalk segments, the cross-gangways and their lamps):
+  - The frame: each main ring a lattice girder with gussets at its joints, lattice longitudinals on every second side, crossed shear wires in the panels (none under the keel, over the dorsal walkway, over the bomb-bay doors or where a gondola catwalk leaves the hull).
+  - The dorsal catwalk: boards on cross bearers between two Warren trusses that are its railings, hung from the rings, with lamp fittings.
+  - The side catwalks: a cleated aluminium plank on a lattice stringer under its outer edge, bracketed to the hull, no inner rail; lamps on arms from the hull. The cross-gangways: a cleated plank on two lattice stringers, hung from the ring above by wires carrying a rope handline.
+  - The ring ladders are rope ladders (DESIGN.md §5.3): wooden rungs lashed between two ropes, shackled at the keel and lashed to the dorsal catwalk. The dorsal-gun, nose and tail ladders are steel. The gun platforms: slatted decks with a brass coaming round the ladder hole, stanchions, a top rail and two wires; canvas windbreaks on the dorsal gun's.
+  - About 165,000 faces in 93 objects (chunked for culling). With the model `ShipGreybox` turns the grey-box frame rings and longitudinals, catwalks, ladders and platforms visuals-off; their collision and the ladder areas stay. The gas cells stay grey-box.
+- **Bomb bay** (`blender/scripts/build_bomb_bay.py` → `bomb_bay.glb`, from the layout's `bomb_bay` entry). `BombBay` reparents its parts: `Bay_racks` and `Bay_frame` (bay space), `Bay_door_port` / `Bay_door_stbd` under the door pivots, and a copy of `Bomb` per slot and per falling bomb (`make_bomb(in_ship)`: falling bombs keep fog, the ship's copies don't).
+  - The bomb: ogive nose with a fuze, parallel body, tapered tail with four fins and a box ring, a yellow band, a suspension lug.
+  - The racks: steel uprights, top frame and bracing, and over each station a hanger bar, release unit, shackle and two pairs of padded sway braces.
+  - The doors: four lapped skin strakes with rivet rows, ribs inside, hinge knuckles. The frame: skirts up to the hull, coamings, hinge rails and actuator rods.
+  - The racks' collision boxes are unchanged.
 - **Wheels** (`WheelStation._build`): the helm and elevator wheels are aluminium now: a rim, a web with eight lightening holes (`WheelStation.perforated_ring`), three spokes, and a wooden knob on the rim that shows how far the wheel is turned. Same size as before.
 
 **Verified**
 - 109 unit tests pass (including `test_sky_lighting` and `test_lightning_sim`). `--autotest-fog`, `--autotest-net` and `--autotest-host` pass with the sky changes. `--autotest-nav` (561 points, nothing unreachable, no walked edge without floor), `--autotest-bridge` and `--autotest-helm` pass.
 - The views `bridge`, `bridge_stbd`, `nav`, `ladder`, `ladder_base` and `turret`, and `--camera=car`, look right.
 - Gondola and gun pass (2026-12-09): the views `gondola_0` (port, mirrored) and `gondola_1` (starboard) and `--camera=gondola` look right.
-- Keel and connections (2026-12-09): the views `keel_mid`, `quarters`, `gondola_walk_1` and the new `catwalk_1` look right. 109 unit tests and `--autotest-nav`, `-gondola`, `-walk`, `-bombs`, `-dc`, `-damage`, `-holes`, `-net`/`-host` pass. `--autotest-crew` failed once (`station_freed=false`) and passed on two reruns: probably an AI gunner taking the freed turret within the test's 0.3 s window.
+- Keel and connections (2026-12-09): the views `keel_mid`, `quarters`, `gondola_walk_1` and the new `catwalk_1` look right. 109 unit tests and `--autotest-nav`, `-gondola`, `-walk`, `-bombs`, `-dc`, `-damage`, `-holes`, `-net`/`-host` pass.
+- Hull internals and bomb bay (2026-12-09): the views `dorsal`, `side_catwalk`, `side_gangway`, `top_ladder`, `bomb_bay`, `bomb_bay_port` and `--camera=bay --debug-bay-doors` look right. 109 unit tests and every autotest pass (nav, gondola, walk, bombs, bombsight, aimer, target, crew, botdeath, dc, damage, holes, bridge, fog, net/host). Frame times: keel 20.4 ms, dorsal 18.5 ms, side catwalk 17.9 ms, bomb bay 20.0 ms, bridge 25.6 ms. Two test fixes:
+  - `--autotest-aimer` had failed since the lighting pass: it lines the ship up from `display_pose`, which only follows the motion on a rendered frame, and the test runs before the first ones, so its three corrections stacked and parked the ship 2.5 km off. It now moves `display_pose` with the ship.
+  - `--autotest-crew` checked that the turret's occupant was 0 just after the gunner died, but an AI gunner can take it over within that time; it now checks that the dead player let go of it.
 
 **Still to do for M7**
-- The girder and walkway kit (the keel and rigging scripts' `lattice` is its start), then everything else (§5.4): ring ladders, side and dorsal catwalks, the hull frame and gas cells, the keel bays' contents (cots, hammocks, tanks, ballast bags), the bomb bay.
+- The girder and walkway kit (the keel and rigging scripts' `lattice` is its start), then everything else (§5.4): the gas cells, the keel bays' contents (cots, hammocks, tanks, ballast bags), the nose and tail cones' structure, the stations' own models (telegraphs, panels).
 - The window-rain shader on `M_Glass`; audio (thunder with the lightning).
 
 **Lighting (M7, first pass)**
@@ -683,7 +697,7 @@ Branch `m3-ship-crew` (M4 work continues on it). AI crew for solo play, per DESI
 - `--debug-lightning` (host): one strike ahead of the ship after 1.5 s, held lit, for screenshots. `--no-clouds`: no volumetric clouds.
 - Sky and weather (host): `--time=H` (0-24), `--clouds=C` and `--storm=S` (0-1), e.g. `--solo --view=bridge --time=17.7 --start-heading=270` for a sunset ahead, `--time=23` for night, `--time=14 --clouds=1 --storm=1` for a storm. `--start-heading=D` sets the compass heading at the start. `--autotest-net` prints the client's received `sky=`.
 - `--camera=gondola`: a fixed camera off the bow of starboard engine gondola 2. `--view=catwalk_N`: halfway down gondola N's catwalk, looking back up at the keel.
-- `--dump-layout`: write `blender/data/ship_layout.json` for the keel and rigging scripts, then quit (`$GODOT --headless --path game -- --solo --no-enemies --dump-layout`). Then `build_keel.py` and `build_gondola_rigging.py` with `-- --export`.
+- `--dump-layout`: write `blender/data/ship_layout.json` for the keel, rigging, hull-internals and bomb-bay scripts, then quit (`$GODOT --headless --path game -- --solo --no-enemies --dump-layout`). Then `build_keel.py` and `build_gondola_rigging.py` with `-- --export`.
 - Build and export the gondola and gun the same way: `build_engine_gondola.py` and `build_turret_gun.py`, each with `-- --export`.
 - Build and export the car: `blender --background --factory-startup --python blender/scripts/build_control_car.py -- --export`, then `$GODOT --headless --path game --import`. Blender MCP's safe mode blocks `exec` and `open`, so the script runs headless. Import the `.glb` into the live Blender through MCP to look at it.
 

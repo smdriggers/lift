@@ -532,11 +532,13 @@ func _autotest_aimer() -> void:
 	var target := game.world.targets[0]
 	sc.motion.position = Vector3(target.x, target.y + 400.0, target.z)
 	for k: int in 3:
-		await get_tree().physics_frame
-		await get_tree().physics_frame
+		# predicted_landing reads display_pose, which follows the motion only on a rendered frame,
+		# and this can run before the first one: move it with the ship.
+		sc.display_pose = sc.motion.get_transform()
 		var p := sight.predicted_landing()
 		if p.x != INF:
 			sc.motion.position += Vector3(target.x - p.x, 0.0, target.z - p.z)
+	sc.display_pose = sc.motion.get_transform()
 	var t := 0.0
 	var opened := false
 	while game.targets_struck() < 1 and t < 40.0:
@@ -1080,7 +1082,8 @@ func _autotest_crew() -> void:
 		await get_tree().create_timer(0.1).timeout
 	await get_tree().create_timer(0.3).timeout
 	var died := p.is_dead()
-	var freed := turret.occupant == 0
+	# Let go of: an AI gunner may already have taken it over.
+	var freed := turret.occupant != p.peer_id
 	await get_tree().create_timer(p.data.respawn_delay + 1.0).timeout
 	var on_keel := absf(p.position.z) < 3.0 and absf(p.position.y - ShipDims.keel_floor_y(p.position.z)) < 0.3
 	var ok := was_gunner and health0 == p.data.max_health and died and freed and not p.is_dead() 		and p.vitals.health == p.data.max_health and on_keel and p.station == null

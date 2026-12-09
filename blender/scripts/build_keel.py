@@ -189,6 +189,32 @@ def side_wall(p, s, side, flip):
     p.strut(apex_a - wall_n * 0.02, base_b - wall_n * 0.02, 0.006, "M_Wire")
 
 
+BAY_RAIL_X = PLANK_HALF_WIDTH + 0.02
+
+
+def bay_segment(p, s, first, last):
+    """Over the bomb bay: the plank railed both sides at its edges, base girders and the ridge
+    girder, A-frames only at the bay's ends (the racks stand in the keel's triangle)."""
+    perf_plank(p, s)
+    if first:
+        a_frame(p, s, -s.h)
+    if last:
+        a_frame(p, s, s.h)
+    for side in (-1.0, 1.0):
+        x = side * BAY_RAIL_X
+        n = max(1, round(s.len / 0.7))
+        for k in range(n + (1 if last else 0)):
+            z = -s.h + s.len * k / n
+            p.strut(s.p(x, 0.0, z), s.p(x, 1.1, z), 0.035, ALU)
+            p.box(s.p(x, 0.01, z), (0.07, 0.02, 0.07), ALU, s.rot)
+        for y in (0.55, 1.05):
+            p.cyl(s.p(x, y, -s.h), s.p(x, y, s.h), 0.02, "M_Brass", segs=8, caps=False)
+        p.strut(s.p(x, 0.12, -s.h), s.p(x, 0.12, s.h), 0.012, "M_Steel")            # kick rail
+        lattice(p, s.p(side * (KEEL_HALF_WIDTH - 0.03), 0.09, -s.h), s.p(side * (KEEL_HALF_WIDTH - 0.03), 0.09, s.h),
+                0.16, s.rot @ Vector((0.0, 1.0, 0.0)))
+    lattice(p, s.p(0.0, KEEL_HEIGHT - 0.12, -s.h), s.p(0.0, KEEL_HEIGHT - 0.12, s.h), 0.16, s.rot @ Vector((0.0, 1.0, 0.0)))
+
+
 def lamp(p, pos, apex):
     pos, apex = Vector(pos), Vector(apex)
     p.strut(apex, pos + Vector((0.0, 0.12, 0.0)), 0.012, "M_Wire")
@@ -233,6 +259,8 @@ def build():
     for idx, s in enumerate(segs):
         d = s.d
         if d["bomb_bay"]:
+            bay_segment(part_for(s.c.z), s, idx == 0 or not segs[idx - 1].d["bomb_bay"],
+                        idx + 1 >= len(segs) or not segs[idx + 1].d["bomb_bay"])
             continue
         p = part_for(s.c.z)
         door, shaft = d["door"], d["shaft"]
@@ -242,7 +270,9 @@ def build():
         # a lattice post on a gondola door's side where the door starts or ends.
         prev = segs[idx - 1].d if idx > 0 else None
         prev_bay = prev is not None and prev["bomb_bay"]
-        if not prev_bay and (regular(d["za"]) or d["hatch"] or (prev is not None and prev["hatch"])):
+        if prev_bay:
+            pass                                    # the bay's last segment has the frame
+        elif (regular(d["za"]) or d["hatch"] or (prev is not None and prev["hatch"])):
             a_frame(p, s, -s.h)
         else:
             posts = tuple(door[i] or (prev is not None and prev["door"][i]) for i in range(2))
