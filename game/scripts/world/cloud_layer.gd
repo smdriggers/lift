@@ -25,6 +25,17 @@ func _ready() -> void:
 	_mat.set_shader_parameter("detail_noise", _noise_3d(FastNoiseLite.TYPE_CELLULAR, 32, 4.0, 3, true))
 	_mat.set_shader_parameter("weather_map", _noise_2d())
 	material_override = _mat
+	# No cloud inside the envelope: size the shader's hull from the ship's outline.
+	var z_nose := 0.0
+	var z_tail := 0.0
+	var z := -ShipDims.LENGTH
+	while z < ShipDims.LENGTH:
+		if ShipDims.hull_radius(z) > 0.5:
+			z_nose = minf(z_nose, z)
+			z_tail = maxf(z_tail, z)
+		z += 0.5
+	_mat.set_shader_parameter("hull_centre", Vector3(0.0, ShipDims.AXIS_Y, (z_nose + z_tail) * 0.5))
+	_mat.set_shader_parameter("hull_size", Vector2(ShipDims.RADIUS + 0.3, (z_tail - z_nose) * 0.5 + 0.3))
 
 
 func _noise_3d(kind: FastNoiseLite.NoiseType, size: int, freq: float, octaves: int, invert: bool) -> NoiseTexture3D:

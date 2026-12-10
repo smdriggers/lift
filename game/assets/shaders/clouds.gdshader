@@ -29,6 +29,11 @@ uniform float haze_distance = 9000.0;
 uniform float shape_scale = 3200.0;
 uniform float detail_scale = 520.0;
 uniform float weather_scale = 14000.0;
+// The hull in scene (ship) space: no cloud inside the envelope. A superellipsoid round the hull
+// axis: centre, (radius, half length). And none within near_clear of the eye (cars, gondolas).
+uniform vec3 hull_centre = vec3(0.0, 14.5, 0.0);
+uniform vec2 hull_size = vec2(15.25, 118.3);
+uniform float near_clear = 3.0;
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -37,6 +42,13 @@ void vertex() {
 float hg(float c, float g) {
 	float g2 = g * g;
 	return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5));
+}
+
+bool in_hull(vec3 p) {
+	vec3 q = p - hull_centre;
+	float r = length(q.xy) / hull_size.x;
+	float z = abs(q.z) / hull_size.y;
+	return r * r + z * z * z * z < 1.0;
 }
 
 float hash12(vec2 p) {
@@ -86,6 +98,7 @@ void fragment() {
 		discard;
 	}
 	t1 = min(t1, min(max_distance, scene_d));
+	t0 = max(t0, near_clear);
 	if (t1 <= t0 || coverage <= 0.0) {
 		discard;
 	}
@@ -98,18 +111,23 @@ void fragment() {
 	dt = max(dt, 12.0);
 	// Interleaved gradient noise breaks the steps into fine grain instead of bands.
 	float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
-	float t = t0 + dt * ign;
+	// Each step integrates the whole segment it covers (the last one cut at the scene), with the
+	// sample jittered inside it: short rays in a room get a smooth sliver, not speckle.
+	float ts = t0;
 	float cos_l = dot(rd, light_dir);
 	float phase = mix(hg(cos_l, 0.55), hg(cos_l, -0.2), 0.35) * 12.566;
 	float T = 1.0;
 	vec3 L = vec3(0.0);
 	float t_hit = -1.0;
 	for (int i = 0; i < STEPS; i++) {
-		if (t > t1 || T < 0.015) {
+		if (ts >= t1 || T < 0.015) {
 			break;
 		}
+		float te = min(ts + dt, t1);
+		float seg = te - ts;
+		float t = ts + seg * ign;
 		vec3 p = ro + rd * t;
-		float d = cloud_at(p, true);
+		float d = in_hull(cam_s + dir_s * t) ? 0.0 : cloud_at(p, true);
 		if (d > 0.001) {
 			if (t_hit < 0.0) {
 				t_hit = t;
@@ -131,11 +149,11 @@ void fragment() {
 			vec3 amb = ambient_color * mix(0.35, 1.1, hgt);
 			vec3 c = (sun + amb) * (1.0 - 0.75 * darkness);
 			c += vec3(0.75, 0.8, 1.0) * flash * 6.0 * exp(-length(p - flash_pos) / 900.0);
-			float a = exp(-sigma * dt);
+			float a = exp(-sigma * seg);
 			L += T * (1.0 - a) * c;
 			T *= a;
 		}
-		t += dt;
+		ts = te;
 		dt *= growth;
 	}
 	float alpha = 1.0 - T;
