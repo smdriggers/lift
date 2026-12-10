@@ -43,6 +43,16 @@ static func window_gun() -> GunData:
 	return g
 
 
+## The nose and tail guns: the glazed dome faces fore or aft, so the gun covers that hemisphere
+## and can't swing back into the ship (where its sight would leave the dome).
+static func dome_gun() -> GunData:
+	var g := GunData.new()
+	g.yaw_limit_deg = 85.0
+	g.pitch_min_deg = -60.0
+	g.pitch_max_deg = 60.0
+	return g
+
+
 static func enemy_fighter_gun() -> GunData:
 	var g := GunData.new()
 	g.muzzle_velocity = 600.0
