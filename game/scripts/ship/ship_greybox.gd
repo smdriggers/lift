@@ -1068,7 +1068,7 @@ func _build_hull_turrets() -> void:
 		_end_turret(end, zp)
 		var turret_name := "NoseTurret" if end < 0.0 else "TailTurret"
 		var basis := Basis.IDENTITY if end < 0.0 else Basis(Vector3.UP, PI)
-		_add_station(TurretStation.make(turret_name, "the %s turret" % ("nose" if end < 0.0 else "tail")), Transform3D(basis, Vector3(0.0, yp, z_tip)))
+		_add_station(TurretStation.make(turret_name, "the %s turret" % ("nose" if end < 0.0 else "tail"), GunData.dome_gun()), Transform3D(basis, Vector3(0.0, yp, z_tip)))
 
 
 ## The glazed dome at the nose (end -1) or tail (end 1): the platform's floor on into it, walls

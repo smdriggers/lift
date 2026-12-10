@@ -120,7 +120,7 @@ There are no dedicated gun gondolas. **[Decided]** (deprecated)
 
 **Prototype layout [Proposed]** (M3 grey-box):
 - **Engine gondolas:** the engine controls (repeater and reply handle) are at the forward wall. The two engines sit aft of amidships, either side of the centre aisle. The gun is in the forward half, at an open window in the outboard wall, so it covers that side of the ship. A door amidships on the inboard side opens onto the catwalk. The gun keeps the turret gun's model for now. **[Decided]**
-- **Nose and tail turrets:** glazed domes in the spirit of a Lancaster's or B-17's tail turret (the user's call, 2026-12-09): the envelope ends in a clean circular cut at each tip, capped by a framed glass hemisphere facing straight forward (nose) or straight aft (tail). A platform at the side catwalks' height runs from a ladder at the keel's end into each dome.
+- **Nose and tail turrets:** glazed domes in the spirit of a Lancaster's or B-17's tail turret (the user's call, 2026-12-09): the envelope ends in a clean circular cut at each tip, capped by a framed glass hemisphere facing straight forward (nose) or straight aft (tail). A platform at the side catwalks' height runs from a ladder at the keel's end into each dome. Each gun covers its dome's hemisphere (85° either side, 60° up or down) and can't swing back into the ship.
 - **Dorsal gun:** a railed platform on the hull's back at the forward end of the dorsal catwalk, reached by a short ladder up from the catwalk.
 
 **Gun count:** 8 guns (chin, dorsal, nose, tail, and one inside each of the 4 engine gondolas).
