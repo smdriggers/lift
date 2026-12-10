@@ -52,6 +52,9 @@ func _build() -> void:
 	_wheel = Node3D.new()
 	_wheel.position = Vector3(0.0, 1.15, 0.0)
 	add_child(_wheel)
+	# Not "Wheel_wheel": the glTF importer reads a "_wheel" suffix as a VehicleWheel3D.
+	if StationArt.add(_wheel, "Wheel_body") != null:
+		return
 	# Aluminium, with a web of lightening holes like the Graf Zeppelin's control-room wheels and
 	# girders (M7 art pass); a knob on the rim shows how far it's turned.
 	var alu := GreyboxBuilder.make_material(Color(0.62, 0.63, 0.65), 0.8, 0.45)

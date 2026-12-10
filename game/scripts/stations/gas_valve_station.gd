@@ -39,6 +39,15 @@ func _init() -> void:
 
 
 func _build() -> void:
+	if StationArt.available():
+		# Modelled pedestal, panel and lever quadrant (build_station_props.py).
+		StationArt.add(self, "GasValve_body")
+		_add_gauges()
+		_lever = Node3D.new()
+		_lever.position = Vector3(0.0, 1.0, -0.06)
+		add_child(_lever)
+		StationArt.add(_lever, "GasValve_lever")
+		return
 	var metal := GreyboxBuilder.make_material(Color(0.25, 0.27, 0.28), 0.8, 0.45)
 	var red := GreyboxBuilder.make_material(Color(0.7, 0.12, 0.08), 0.2, 0.5)
 	var panel := BoxMesh.new()
@@ -55,11 +64,7 @@ func _build() -> void:
 	post_mi.position = Vector3(0.0, 0.588, -0.14)
 	post_mi.material_override = metal
 	add_child(post_mi)
-	_altimeter = _gauge("ALT", Vector3(-0.32, 1.52, -0.08))
-	_variometer = _gauge("CLIMB", Vector3(-0.11, 1.52, -0.08))
-	_lift = _gauge("LIFT", Vector3(0.11, 1.52, -0.08))
-	_gas = _gauge("GAS", Vector3(0.32, 1.52, -0.08))
-	_trim = _gauge("TRIM", Vector3(0.32, 1.28, -0.08))
+	_add_gauges()
 	_lever = Node3D.new()
 	_lever.position = Vector3(0.0, 1.0, -0.06)
 	add_child(_lever)
@@ -80,6 +85,14 @@ func _build() -> void:
 	_lever.add_child(kmi)
 
 
+func _add_gauges() -> void:
+	_altimeter = _gauge("ALT", Vector3(-0.32, 1.52, -0.08))
+	_variometer = _gauge("CLIMB", Vector3(-0.11, 1.52, -0.08))
+	_lift = _gauge("LIFT", Vector3(0.11, 1.52, -0.08))
+	_gas = _gauge("GAS", Vector3(0.32, 1.52, -0.08))
+	_trim = _gauge("TRIM", Vector3(0.32, 1.28, -0.08))
+
+
 func _gauge(caption: String, pos: Vector3) -> Gauge:
 	var g := Gauge.make(caption)
 	g.position = pos
@@ -96,7 +109,7 @@ func _apply(v: Variant) -> void:
 
 
 func _process(_delta: float) -> void:
-	_lever.rotation.x = -value * LEVER_SWING
+	_lever.rotation.x = value * LEVER_SWING # pulled towards the user
 	var g := game()
 	if g == null or g.ship_controller == null:
 		return

@@ -27,6 +27,17 @@ func _init() -> void:
 
 
 func _build() -> void:
+	if StationArt.available() and StationArt.mesh("EngineTel_body") != null:
+		# Modelled repeater column, dial, bell, tachometer bracket and log (build_station_props.py).
+		StationArt.add(self, "EngineTel_body")
+		_order_needle = _pivot(Vector3(0.0, 1.3, 0.055))
+		StationArt.add(_order_needle, "EngineTel_order")
+		_reply_handle = _pivot(Vector3(0.0, 1.3, 0.08))
+		StationArt.add(_reply_handle, "EngineTel_handle")
+		_tacho = Gauge.make("RPM", 0.11)
+		_tacho.position = Vector3(-0.38, 1.3, 0.0)
+		add_child(_tacho)
+		return
 	var brass := GreyboxBuilder.make_material(Color(0.78, 0.6, 0.3), 1.0, 0.35)
 	var face := GreyboxBuilder.make_material(Color(0.92, 0.9, 0.82), 0.0, 0.6)
 	var red := GreyboxBuilder.make_material(Color(0.75, 0.1, 0.08), 0.2, 0.5)
@@ -38,10 +49,10 @@ func _build() -> void:
 	_add_to(_order_needle, _box(Vector3(0.015, 0.16, 0.01)), Vector3(0.0, 0.08, 0.0), red)
 	_reply_handle = _pivot(Vector3(0.0, 1.3, 0.08))
 	_add_to(_reply_handle, _box(Vector3(0.035, 0.22, 0.035)), Vector3(0.0, 0.11, 0.0), brass)
-	# Tachometer beside the repeater.
-	_add(_box(Vector3(0.3, 0.3, 0.05)), Vector3(0.38, 1.3, -0.03), Vector3.ZERO, iron)
+	# Tachometer beside the repeater, port side (the gondola's engine board is to starboard).
+	_add(_box(Vector3(0.3, 0.3, 0.05)), Vector3(-0.38, 1.3, -0.03), Vector3.ZERO, iron)
 	_tacho = Gauge.make("RPM", 0.11)
-	_tacho.position = Vector3(0.38, 1.3, 0.0)
+	_tacho.position = Vector3(-0.38, 1.3, 0.0)
 	add_child(_tacho)
 
 

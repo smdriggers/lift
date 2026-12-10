@@ -18,6 +18,8 @@ var _mode: int = Mode.SINGLE
 ## Door travel shown on this peer: the host's sim, or a local follower on clients.
 var _door_shown: float = 0.0
 var _lever: Node3D
+## The mode selector knob (modelled art only), turned to the chosen mode.
+var _selector: Node3D
 var _lamps: Array[MeshInstance3D] = []
 var _lamp_on: Material
 var _lamp_off: Material
@@ -50,20 +52,16 @@ func _build() -> void:
 	(_lamp_on as StandardMaterial3D).emission_enabled = true
 	(_lamp_on as StandardMaterial3D).emission = Color(1.0, 0.7, 0.2)
 	_lamp_off = GreyboxBuilder.make_material(Color(0.12, 0.12, 0.12), 0.0, 0.6)
-	var panel := MeshInstance3D.new()
-	var pm := BoxMesh.new()
-	pm.size = Vector3(0.8, 0.5, 0.06)
-	panel.mesh = pm
-	panel.position = Vector3(0.0, 1.2, -0.12)
-	panel.material_override = metal
-	add_child(panel)
-	var post := MeshInstance3D.new()
-	var postm := BoxMesh.new()
-	postm.size = Vector3(0.12, 0.95, 0.1)
-	post.mesh = postm
-	post.position = Vector3(0.0, 0.475, -0.14)
-	post.material_override = metal
-	add_child(post)
+	var art := StationArt.available() and StationArt.mesh("BombRelease_body") != null
+	if art:
+		# Modelled pedestal, panel, rack diagram, quadrant and release button (build_station_props.py).
+		StationArt.add(self, "BombRelease_body")
+		_selector = Node3D.new()
+		_selector.position = Vector3(-0.21, 1.32, -0.09)
+		add_child(_selector)
+		StationArt.add(_selector, "BombRelease_selector")
+	else:
+		_build_greybox_panel(metal)
 	# A lamp per bomb, laid out as the racks are seen from the panel: port racks on the left.
 	for s: int in sim.data.capacity():
 		var rack := BombBaySim.rack_of(s)
@@ -80,6 +78,8 @@ func _build() -> void:
 	_lever = Node3D.new()
 	_lever.position = Vector3(0.28, 1.25, -0.08)
 	add_child(_lever)
+	if art and StationArt.add(_lever, "BombRelease_lever") != null:
+		return
 	var handle := MeshInstance3D.new()
 	var hm := BoxMesh.new()
 	hm.size = Vector3(0.03, 0.16, 0.03)
@@ -87,6 +87,8 @@ func _build() -> void:
 	handle.position = Vector3(0.0, 0.08, 0.0)
 	handle.material_override = brass
 	_lever.add_child(handle)
+	if art:
+		return
 	var button := MeshInstance3D.new()
 	var bm := CylinderMesh.new()
 	bm.top_radius = 0.035
@@ -97,6 +99,23 @@ func _build() -> void:
 	button.position = Vector3(0.28, 1.06, -0.08)
 	button.material_override = red
 	add_child(button)
+
+
+func _build_greybox_panel(metal: Material) -> void:
+	var panel := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.8, 0.5, 0.06)
+	panel.mesh = pm
+	panel.position = Vector3(0.0, 1.2, -0.12)
+	panel.material_override = metal
+	add_child(panel)
+	var post := MeshInstance3D.new()
+	var postm := BoxMesh.new()
+	postm.size = Vector3(0.12, 0.95, 0.1)
+	post.mesh = postm
+	post.position = Vector3(0.0, 0.475, -0.14)
+	post.material_override = metal
+	add_child(post)
 
 
 ## Door travel on this peer, 0 shut .. 1 open.
@@ -129,6 +148,8 @@ func _process(delta: float) -> void:
 	_door_shown = move_toward(_door_shown, 1.0 if net_doors_open else 0.0, delta / maxf(sim.data.door_time, 0.01))
 	var d := door_position()
 	_lever.rotation.x = lerpf(0.6, -0.6, d)
+	if _selector != null:
+		_selector.rotation.z = [0.6, 0.0, -0.6][_mode]
 	for s: int in _lamps.size():
 		_lamps[s].material_override = _lamp_on if s < net_loaded.size() and net_loaded[s] != 0 else _lamp_off
 

@@ -28,6 +28,7 @@ extends Node
 ##   --autotest-dorsal                    walk the dorsal catwalk forward from amidships
 ##   --camera=nose|tail                   outside view of the nose or tail turret
 ##   --camera=dorsal                      a fixed camera above and aft of the dorsal gun position
+##   --camera-at=x,y,z --camera-look=x,y,z  a fixed camera anywhere in ship space (art close-ups)
 ##   --no-clouds                          no volumetric clouds (frame-time comparison)
 ##   --dump-layout[=PATH]                 write the grey-box layout the Blender scripts build from
 ##                                        (default blender/data/ship_layout.json) and quit
@@ -163,6 +164,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		game.use_outside_camera(c + Vector3(4.5, 1.2, end * 6.0), c)
 	elif str(_args.get("camera", "")) == "bay":
 		game.use_outside_camera(Vector3(-9.0, -9.0, BombBay.BAY_Z + 7.0), Vector3(0.0, 0.0, BombBay.BAY_Z))
+	elif _args.has("camera-at") and _args.has("camera-look"):
+		game.use_outside_camera(_arg_vec3("camera-at"), _arg_vec3("camera-look"))
 	if _args.has("autotest-shot"):
 		_autotest_shot(str(_args["autotest-shot"]), _arg_float("shot-delay", 3.0))
 	if _args.has("autotest-net"):
@@ -1247,6 +1250,13 @@ func _parse_args() -> void:
 		if arg.begins_with("--"):
 			var kv := arg.substr(2).split("=", true, 1)
 			_args[kv[0]] = kv[1] if kv.size() > 1 else ""
+
+
+func _arg_vec3(key: String) -> Vector3:
+	var parts := str(_args.get(key, "")).split(",")
+	if parts.size() != 3:
+		return Vector3.ZERO
+	return Vector3(parts[0].to_float(), parts[1].to_float(), parts[2].to_float())
 
 
 func _arg_float(key: String, fallback: float) -> float:

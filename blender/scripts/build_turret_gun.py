@@ -26,6 +26,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_control_car as kit  # noqa: E402  (shared Part/girder helpers and materials)
+import detail_kit as dk  # noqa: E402
 
 EXPORT = "--export" in sys.argv
 COLLECTION = "TurretGun"
@@ -53,6 +54,9 @@ kit.MATS.update({
 })
 
 Part = kit.Part
+X_ = Vector((1.0, 0.0, 0.0))
+Y_ = Vector((0.0, 1.0, 0.0))
+Z_ = Vector((0.0, 0.0, 1.0))
 
 
 def tube(p, a, b, r_out, r_in, mat, segs=16, r_out2=None, r_in2=None):
@@ -109,114 +113,220 @@ def ring_wire(p, c, r, t, mat, segs=20):
     p.polyline(pts, t, mat, joints=False)
 
 
+def cartridge(p, base, d, mat_case="M_Brass", mat_bullet="M_Copper"):
+    """A 13 mm round lying along d from its base: rim, case, shoulder, neck and the bullet."""
+    dk.lathe_axis(p, [(0.0, 0.0), (0.0105, 0.0), (0.0105, 0.004), (0.009, 0.005), (0.0098, 0.008), (0.0098, 0.062),
+                      (0.0085, 0.07), (0.0068, 0.074), (0.0068, 0.082), (0.0, 0.082)], base, d, mat_case, segs=10)
+    dk.lathe_axis(p, [(0.0, 0.0), (0.0068, 0.0), (0.0066, 0.018), (0.005, 0.034), (0.0025, 0.044), (0.0, 0.047)],
+                  Vector(base) + Vector(d).normalized() * 0.082, d, mat_bullet, segs=10)
+
+
+def belt(p, path, mat_link="M_GunSteel"):
+    """Rounds along a path of (base point, direction, link axis) with stamped links between them."""
+    for k, (q, d, side) in enumerate(path):
+        cartridge(p, q, d)
+        for off in (0.028, 0.058):
+            dk.torus(p, Vector(q) + Vector(d) * off, d, 0.0115, 0.0022, mat_link, segs=12, rsegs=4)
+        if k + 1 < len(path):
+            q2 = path[k + 1][0]
+            for off in (0.028, 0.058):
+                a = Vector(q) + Vector(d) * off
+                b = Vector(q2) + Vector(path[k + 1][1]) * off
+                dk.rbox(p, (a + b) * 0.5, (0.004, 0.004, (b - a).length), mat_link, bevel=0.001, rot=kit.basis_along(b - a))
+
+
 def build_pitch(p):
     S, P, W, O, B = "M_GunSteel", "M_GunParkerized", "M_GunWood", "M_Olive", "M_Brass"
     zc, zl = (RECV_Z0 + RECV_Z1) * 0.5, RECV_Z1 - RECV_Z0
-    # Receiver: a riveted box of stamped plates, with side ribs and a hinged top cover.
-    p.box((0.0, 0.0, zc), (RECV_HW * 2.0, RECV_Y1 - RECV_Y0, zl), P)
+    hw = RECV_HW
+    # Receiver: a body of stamped plates, rounded at the edges.
+    dk.rbox(p, (0.0, 0.0, zc), (hw * 2.0, RECV_Y1 - RECV_Y0, zl), P, bevel=0.008)
     for sx in (-1.0, 1.0):
-        for y in (-0.055, 0.045):
-            p.box((sx * (RECV_HW + 0.004), y, zc + 0.02), (0.008, 0.022, zl - 0.12), S)
-        for k in range(7):
-            z = RECV_Z0 + 0.07 + k * (zl - 0.14) / 6.0
-            for y in (-0.085, 0.085):
-                p.cyl((sx * RECV_HW, y, z), (sx * (RECV_HW + 0.006), y, z), 0.006, S, segs=6)
-    p.box((0.0, RECV_Y1 + 0.018, zc - 0.04), (RECV_HW * 2.0 - 0.02, 0.036, zl - 0.18), S)       # top cover
-    p.cyl((-RECV_HW + 0.01, RECV_Y1 + 0.02, RECV_Z1 - 0.12), (RECV_HW - 0.01, RECV_Y1 + 0.02, RECV_Z1 - 0.12), 0.014, S, segs=10)
-    p.box((0.0, RECV_Y1 + 0.04, RECV_Z1 - 0.16), (0.06, 0.012, 0.06), S)                      # cover latch
-    # Feed tray on the left, where the belt comes in.
-    p.box((-RECV_HW - 0.03, 0.035, -0.2), (0.06, 0.06, 0.12), S)
-    # Charging handle on the right.
-    p.cyl((RECV_HW, 0.0, 0.05), (RECV_HW + 0.06, 0.0, 0.05), 0.008, S, segs=8)
-    p.box((RECV_HW + 0.065, 0.0, 0.05), (0.02, 0.05, 0.03), W)
-    # Back plate, spade grips and butterfly trigger (Browning-style).
-    p.box((0.0, 0.0, RECV_Z1 + 0.015), (RECV_HW * 2.0 + 0.02, 0.22, 0.03), S)
+        x = sx * (hw + 0.002)
+        # Pressed side panel with two stiffening ribs, and rivet rows along its top and bottom.
+        dk.rbox(p, (x, -0.005, zc + 0.02), (0.006, 0.15, zl - 0.12), P, bevel=0.003)
+        for y in (-0.04, 0.03):
+            dk.rbox(p, (x + sx * 0.004, y, zc + 0.02), (0.006, 0.012, zl - 0.2), S, bevel=0.003)
+        for k in range(11):
+            z = RECV_Z0 + 0.06 + k * (zl - 0.12) / 10.0
+            for y in (-0.082, 0.072):
+                dk.dome_rivet(p, (x + sx * 0.003, y, z), Vector((sx, 0.0, 0.0)), 0.0045, S)
+    # Charging handle in a slot on the right, with a guard.
+    dk.rbox(p, (hw + 0.004, 0.012, 0.02), (0.004, 0.014, 0.3), "M_Ink", bevel=0.0)
+    dk.bent_tube(p, [(hw + 0.004, 0.012, 0.09), (hw + 0.05, 0.012, 0.1), (hw + 0.06, 0.012, 0.13)], 0.007, S, bend=0.02)
+    dk.lathe_axis(p, [(0.0, 0.0), (0.016, 0.0), (0.02, 0.02), (0.018, 0.045), (0.0, 0.05)], (hw + 0.06, 0.012, 0.13),
+                  Vector((0.3, 0.0, 1.0)), W, segs=12)
+    # Top cover: hinged at the front, pressed ribs, latch at the rear.
+    tc = Vector((0.0, RECV_Y1 + 0.018, zc - 0.03))
+    dk.rbox(p, tc, (hw * 2.0 - 0.012, 0.036, zl - 0.16), S, bevel=0.008)
+    for x in (-0.04, 0.0, 0.04):
+        dk.rbox(p, tc + Vector((x, 0.019, 0.02)), (0.008, 0.006, zl - 0.3), S, bevel=0.002)
+    hz = tc.z - (zl - 0.16) * 0.5
+    p.cyl((-hw - 0.004, RECV_Y1 + 0.022, hz), (hw + 0.004, RECV_Y1 + 0.022, hz), 0.012, S, segs=12)
+    for sx in (-1, 1):
+        dk.hex_bolt(p, (sx * (hw + 0.004), RECV_Y1 + 0.022, hz), Vector((sx, 0.0, 0.0)), 0.009, 0.006, S)
+    lz = tc.z + (zl - 0.16) * 0.5
+    dk.rbox(p, (0.0, RECV_Y1 + 0.042, lz - 0.02), (0.05, 0.016, 0.05), S, bevel=0.005)
+    dk.lathe_axis(p, [(0.0, 0.0), (0.008, 0.0), (0.008, 0.012), (0.014, 0.016), (0.014, 0.026), (0.0, 0.028)],
+                  (0.0, RECV_Y1 + 0.05, lz - 0.02), Y_, S, segs=12)
+    # Feed tray on the left: a slotted guide with cartridge stops, where the belt comes in.
+    ft = Vector((-hw - 0.03, 0.035, -0.2))
+    dk.rbox(p, ft, (0.06, 0.06, 0.13), S, bevel=0.006)
+    for dz in (-0.045, 0.045):
+        dk.rbox(p, ft + Vector((-0.01, 0.034, dz)), (0.07, 0.008, 0.012), S, bevel=0.002)
+    # The belt: in from the box below, over the tray, into the receiver.
+    path = []
+    for k in range(9):
+        t = k / 8.0
+        x = -0.27 + 0.17 * t
+        y = 0.06 + 0.05 * math.sin(t * math.pi) + 0.01 * t
+        path.append(((x, y, -0.15), Vector((0.0, 0.0, -1.0)), 1))
+    belt(p, path)
+    # Ejection chute under the receiver, and a canvas spent-case bag clipped beneath it.
+    dk.rbox(p, (0.0, RECV_Y0 - 0.03, -0.12), (0.07, 0.06, 0.08), S, bevel=0.006)
+    bag_top = Vector((0.0, RECV_Y0 - 0.07, -0.1))
+    dk.torus(p, bag_top, Y_, 0.07, 0.005, S, segs=24, rsegs=6)
+    dk.lathe_axis(p, [(0.0, -0.002), (0.07, -0.002), (0.085, -0.05), (0.09, -0.11), (0.08, -0.16), (0.05, -0.19),
+                      (0.0, -0.2)], bag_top, Y_, "M_Canvas", segs=20)
+    for k in range(6):
+        t = math.tau * k / 6
+        dk.rbox(p, bag_top + Vector((math.cos(t) * 0.086, -0.08, math.sin(t) * 0.086)), (0.004, 0.13, 0.004), "M_Canvas",
+                bevel=0.001)
+    # Back plate, buffer tube, spade grips and the butterfly trigger.
+    dk.rbox(p, (0.0, 0.0, RECV_Z1 + 0.015), (hw * 2.0 + 0.02, 0.22, 0.03), S, bevel=0.008)
+    dk.lathe_axis(p, [(0.0, 0.0), (0.035, 0.0), (0.035, 0.05), (0.03, 0.06), (0.0, 0.062)], (0.0, 0.01, RECV_Z1 + 0.03), Z_,
+                  S, segs=20)
     for sx in (-1.0, 1.0):
-        p.strut((sx * 0.07, 0.06, RECV_Z1 + 0.02), (sx * 0.13, 0.05, 0.6), 0.022, S)
-        p.strut((sx * 0.07, -0.08, RECV_Z1 + 0.02), (sx * 0.13, -0.12, 0.6), 0.022, S)
-        p.cyl((sx * 0.13, -0.135, 0.6), (sx * 0.13, 0.065, 0.6), 0.024, W, segs=10)
-        p.cyl((sx * 0.13, 0.065, 0.6), (sx * 0.13, 0.08, 0.6), 0.016, S, segs=10)
-    p.box((0.0, -0.02, 0.585), (0.18, 0.05, 0.008), S, kit.Matrix.Rotation(math.radians(-20.0), 3, "X"))
+        x = sx * 0.13
+        dk.bent_tube(p, [(sx * 0.07, 0.06, RECV_Z1 + 0.025), (x, 0.065, RECV_Z1 + 0.06), (x, 0.065, 0.6)], 0.011, S,
+                     bend=0.04)
+        dk.bent_tube(p, [(sx * 0.07, -0.08, RECV_Z1 + 0.025), (x, -0.125, RECV_Z1 + 0.06), (x, -0.125, 0.6)], 0.011, S,
+                     bend=0.04)
+        dk.lathe_axis(p, [(0.0, 0.0), (0.02, 0.0), (0.024, 0.02), (0.026, 0.06), (0.026, 0.12), (0.024, 0.16),
+                          (0.02, 0.175), (0.0, 0.18)], (x, -0.125, 0.6), Y_, W, segs=14)
+        for y in (-0.125, 0.065):
+            dk.lathe_axis(p, [(0.0, -0.008), (0.018, -0.008), (0.018, 0.008), (0.0, 0.008)], (x, y, 0.6), Y_, S, segs=12)
+        dk.lathe_axis(p, [(0.0, 0.0), (0.014, 0.0), (0.012, 0.01), (0.0, 0.012)], (x, 0.073, 0.6), Y_, S, segs=10)
+    dk.rbox(p, (0.0, -0.025, 0.585), (0.17, 0.05, 0.008), S, bevel=0.003, rot=kit.Matrix.Rotation(math.radians(-20.0), 3, "X"))
+    p.cyl((-0.08, -0.03, 0.57), (0.08, -0.03, 0.57), 0.006, S, segs=8)
+    dk.rbox(p, (0.05, 0.03, RECV_Z1 + 0.04), (0.012, 0.04, 0.012), "M_RedEnamel", bevel=0.003)   # safety
     # Trunnion block under the receiver, where the yoke pins go through.
-    p.box((0.0, -0.02, 0.0), (RECV_HW * 2.0 + 0.002, 0.07, 0.1), S)
-    p.cyl((-RECV_HW - 0.025, -0.02, 0.0), (RECV_HW + 0.025, -0.02, 0.0), 0.022, S, segs=12)
+    dk.rbox(p, (0.0, -0.02, 0.0), (hw * 2.0 + 0.004, 0.075, 0.11), S, bevel=0.008)
+    p.cyl((-hw - 0.025, -0.02, 0.0), (hw + 0.025, -0.02, 0.0), 0.022, S, segs=16)
     # Barrel, slotted jacket, collars and the flared cone flash hider.
-    p.cyl((0.0, 0.0, RECV_Z0 + 0.02), (0.0, 0.0, HIDER_Z0), BARREL_R, S, segs=12)
-    tube(p, (0.0, 0.0, RECV_Z0 + 0.03), (0.0, 0.0, RECV_Z0 - 0.06), JACKET_R + 0.016, BARREL_R, S, segs=20)
-    slotted_jacket(p, RECV_Z0 - 0.06, JACKET_Z1, JACKET_R, P)
-    tube(p, (0.0, 0.0, JACKET_Z1 + 0.02), (0.0, 0.0, JACKET_Z1 - 0.05), JACKET_R + 0.01, BARREL_R, S, segs=20)
-    for k in range(4):   # cooling rings on the exposed barrel
-        z = JACKET_Z1 - 0.1 - k * 0.04
-        p.cyl((0.0, 0.0, z), (0.0, 0.0, z - 0.018), BARREL_R + 0.008, S, segs=12)
-    tube(p, (0.0, 0.0, HIDER_Z0), (0.0, 0.0, MUZZLE_Z), BARREL_R + 0.008, BARREL_R - 0.006, S, segs=20,
+    p.cyl((0.0, 0.0, RECV_Z0 + 0.02), (0.0, 0.0, HIDER_Z0), BARREL_R, S, segs=16)
+    tube(p, (0.0, 0.0, RECV_Z0 + 0.03), (0.0, 0.0, RECV_Z0 - 0.06), JACKET_R + 0.016, BARREL_R, S, segs=28)
+    dk.bolt_ring(p, (0.0, 0.0, RECV_Z0 - 0.06), -Z_, JACKET_R + 0.008, 6, 0.006, 0.004, S)
+    slotted_jacket(p, RECV_Z0 - 0.06, JACKET_Z1, JACKET_R, P, segs=40)
+    tube(p, (0.0, 0.0, JACKET_Z1 + 0.02), (0.0, 0.0, JACKET_Z1 - 0.05), JACKET_R + 0.01, BARREL_R, S, segs=28)
+    for k in range(6):   # cooling fins on the exposed barrel
+        z = JACKET_Z1 - 0.09 - k * 0.035
+        dk.lathe_axis(p, [(BARREL_R, -0.006), (BARREL_R + 0.012, -0.004), (BARREL_R + 0.012, 0.004), (BARREL_R, 0.006)],
+                      (0.0, 0.0, z), Z_, S, segs=16, closed=True)
+    tube(p, (0.0, 0.0, HIDER_Z0), (0.0, 0.0, MUZZLE_Z), BARREL_R + 0.008, BARREL_R - 0.006, S, segs=28,
          r_out2=0.1, r_in2=0.092)
-    # Carry handle over the jacket (wooden grip).
-    p.strut((0.0, JACKET_R, -0.55), (0.0, JACKET_R + 0.07, -0.6), 0.012, S)
-    p.strut((0.0, JACKET_R, -0.85), (0.0, JACKET_R + 0.07, -0.8), 0.012, S)
-    p.cyl((0.0, JACKET_R + 0.075, -0.58), (0.0, JACKET_R + 0.075, -0.82), 0.016, W, segs=10)
+    for k in range(3):
+        t = 0.3 + 0.3 * k
+        z = HIDER_Z0 + (MUZZLE_Z - HIDER_Z0) * t
+        r = BARREL_R + 0.008 + (0.1 - BARREL_R - 0.008) * t
+        dk.torus(p, (0.0, 0.0, z), Z_, r, 0.003, S, segs=28, rsegs=4)
+    # Carry handle over the jacket: a folding steel bow and a wooden grip.
+    dk.bent_tube(p, [(0.0, JACKET_R, -0.55), (0.0, JACKET_R + 0.075, -0.58), (0.0, JACKET_R + 0.075, -0.82),
+                     (0.0, JACKET_R, -0.85)], 0.008, S, bend=0.03)
+    dk.lathe_axis(p, [(0.0, 0.0), (0.017, 0.0), (0.019, 0.03), (0.019, 0.17), (0.017, 0.2), (0.0, 0.2)],
+                  (0.0, JACKET_R + 0.075, -0.6), -Z_, W, segs=12)
+    for z in (-0.55, -0.85):
+        dk.torus(p, (0.0, 0.0, z), Z_, JACKET_R + 0.004, 0.006, S, segs=32, rsegs=4)
     # Anti-aircraft ring sight on the sight-camera line, and a bead foresight.
     rear_z = -0.25
-    p.strut((0.0, RECV_Y1 + 0.03, rear_z), (0.0, SIGHT_Y - 0.065, rear_z), 0.012, S)
-    ring_wire(p, (0.0, SIGHT_Y, rear_z), 0.065, 0.004, S)
-    ring_wire(p, (0.0, SIGHT_Y, rear_z), 0.028, 0.003, S, segs=16)
+    dk.rbox(p, (0.0, RECV_Y1 + 0.04, rear_z), (0.05, 0.012, 0.05), S, bevel=0.004)
+    dk.bent_tube(p, [(0.0, RECV_Y1 + 0.045, rear_z), (0.0, SIGHT_Y - 0.072, rear_z)], 0.006, S)
+    dk.torus(p, (0.0, SIGHT_Y, rear_z), Z_, 0.068, 0.0035, S, segs=40, rsegs=6)
+    dk.torus(p, (0.0, SIGHT_Y, rear_z), Z_, 0.03, 0.0025, S, segs=28, rsegs=5)
     for a in range(4):
         t = math.tau * a / 4 + math.pi * 0.25
-        p.strut((math.cos(t) * 0.028, SIGHT_Y + math.sin(t) * 0.028, rear_z),
-                (math.cos(t) * 0.065, SIGHT_Y + math.sin(t) * 0.065, rear_z), 0.003, S)
+        p.cyl((math.cos(t) * 0.03, SIGHT_Y + math.sin(t) * 0.03, rear_z),
+              (math.cos(t) * 0.068, SIGHT_Y + math.sin(t) * 0.068, rear_z), 0.0018, S, segs=5)
     fz = JACKET_Z1 + 0.06
-    p.strut((0.0, JACKET_R, fz), (0.0, SIGHT_Y, fz), 0.01, S)
-    p.cyl((0.0, SIGHT_Y, fz + 0.006), (0.0, SIGHT_Y, fz - 0.006), 0.009, B, segs=10)
-    # Ammo box hung on the left, with a lid, latch and handle, and the belt running up into the tray.
+    dk.torus(p, (0.0, 0.0, fz), Z_, JACKET_R + 0.006, 0.008, S, segs=32, rsegs=5)
+    dk.bent_tube(p, [(0.0, JACKET_R + 0.01, fz), (0.0, SIGHT_Y - 0.01, fz)], 0.006, S)
+    dk.lathe_axis(p, [(0.0, -0.008), (0.009, -0.006), (0.01, 0.0), (0.009, 0.006), (0.0, 0.008)], (0.0, SIGHT_Y, fz), Z_,
+                  B, segs=12)
+    # Ammo box hung on the left: stamped olive box, hinged lid with a clasp, a carry handle, stencil.
     bx, by, bz = -0.235, -0.05, -0.05
-    p.box((bx, by, bz), (0.16, 0.24, 0.34), O)
-    p.box((bx, by + 0.125, bz), (0.17, 0.02, 0.35), O)
-    p.box((bx - 0.083, by + 0.08, bz), (0.008, 0.04, 0.05), S)
-    p.strut((bx - 0.03, by + 0.135, bz - 0.08), (bx - 0.03, by + 0.155, bz - 0.06), 0.008, S)
-    p.strut((bx - 0.03, by + 0.155, bz - 0.06), (bx - 0.03, by + 0.155, bz + 0.06), 0.008, S)
-    p.strut((bx - 0.03, by + 0.155, bz + 0.06), (bx - 0.03, by + 0.135, bz + 0.08), 0.008, S)
-    p.box((bx + 0.08 + 0.01, 0.02, -0.2), (0.02, 0.14, 0.05), S)    # bracket box -> receiver
-    belt = [(-0.3 + 0.022 * k, 0.07 + 0.012 * math.sin(k * 0.6), -0.2) for k in range(9)]
-    for (x, y, z) in belt:
-        p.cyl((x, y, z + 0.05), (x, y, z - 0.055), 0.0075, B, segs=8)
-        p.cyl((x, y, z - 0.055), (x, y, z - 0.075), 0.005, "M_Steel", segs=6)
-        p.box((x, y - 0.002, z + 0.02), (0.02, 0.018, 0.012), S)
-        p.box((x, y - 0.002, z - 0.02), (0.02, 0.018, 0.012), S)
+    dk.rbox(p, (bx, by, bz), (0.16, 0.24, 0.34), O, bevel=0.008)
+    for k in range(3):
+        dk.rbox(p, (bx - 0.081, by - 0.08 + 0.08 * k, bz), (0.004, 0.012, 0.3), O, bevel=0.002)
+    dk.rbox(p, (bx, by + 0.125, bz), (0.17, 0.02, 0.35), O, bevel=0.006)
+    p.cyl((bx + 0.08, by + 0.12, bz - 0.16), (bx + 0.08, by + 0.12, bz + 0.16), 0.006, S, segs=8)
+    dk.rbox(p, (bx - 0.087, by + 0.09, bz), (0.008, 0.05, 0.05), S, bevel=0.002)
+    dk.torus(p, (bx - 0.092, by + 0.075, bz), X_, 0.012, 0.003, S, segs=10, rsegs=4)
+    dk.bent_tube(p, [(bx - 0.03, by + 0.135, bz - 0.08), (bx - 0.03, by + 0.16, bz - 0.06), (bx - 0.03, by + 0.16, bz + 0.06),
+                     (bx - 0.03, by + 0.135, bz + 0.08)], 0.006, S, bend=0.015)
+    dk.text(p, "13MM  x100", (bx - 0.0815, by - 0.02, bz), Vector((0.0, 0.0, 1.0)), Y_, 0.026, "M_DialFace", depth=0.0006)
+    dk.rbox(p, (bx + 0.09, 0.02, -0.2), (0.02, 0.14, 0.05), S, bevel=0.004)    # bracket box -> receiver
+    for dy in (-0.05, 0.05):
+        dk.hex_bolt(p, (bx + 0.1, 0.02 + dy, -0.2), X_, 0.007, 0.005, S)
 
 
 def build_yaw(p):
     S, P = "M_GunSteel", "M_GunParkerized"
-    # Swivel collar over the pintle, a yoke and the trunnion bosses.
-    tube(p, (0.0, -0.16, 0.0), (0.0, -0.1, 0.0), 0.08, POST_R - 0.01, S, segs=20)
-    p.box((0.0, -0.09, 0.0), (0.3, 0.025, 0.14), P)
+    # Swivel collar over the pintle, with a grease nipple and a clamp bolt.
+    dk.lathe_axis(p, [(POST_R - 0.008, -0.17), (0.08, -0.17), (0.085, -0.16), (0.085, -0.115), (0.075, -0.1),
+                      (POST_R - 0.008, -0.1)], (0, 0, 0), Y_, S, segs=28, closed=True)
+    dk.lathe_axis(p, [(0.0, 0.0), (0.006, 0.0), (0.006, 0.01), (0.0045, 0.014), (0.0, 0.016)], (0.085, -0.14, 0.0), X_,
+                  "M_Brass", segs=8)
+    # Cast yoke: a cradle and two cheeks with lightening holes, trunnion caps and nuts.
+    dk.rbox(p, (0.0, -0.092, 0.0), (0.3, 0.025, 0.16), P, bevel=0.008)
     for sx in (-1.0, 1.0):
         x = sx * (RECV_HW + 0.03)
-        p.box((x, -0.06, 0.0), (0.016, 0.07, 0.12), P)
-        p.cyl((x - sx * 0.008, -0.02, 0.0), (x + sx * 0.018, -0.02, 0.0), 0.035, S, segs=14)
-        p.box((x, -0.075, 0.07), (0.016, 0.03, 0.03), S)
-    # A travel lock lever on the collar.
-    p.strut((0.08, -0.13, 0.0), (0.16, -0.12, 0.05), 0.012, S)
-    p.box((0.165, -0.12, 0.055), (0.03, 0.03, 0.03), "M_GunWood")
+        dk.rbox(p, (x, -0.055, 0.0), (0.018, 0.08, 0.15), P, bevel=0.006)
+        dk.disc_ring(p, (x + sx * 0.0095, -0.075, 0.035), Vector((sx, 0, 0)), 0.0, 0.016, 0.002, "M_Ink", segs=12)
+        dk.disc_ring(p, (x + sx * 0.0095, -0.075, -0.035), Vector((sx, 0, 0)), 0.0, 0.016, 0.002, "M_Ink", segs=12)
+        dk.lathe_axis(p, [(0.0, 0.0), (0.036, 0.0), (0.036, 0.016), (0.03, 0.024), (0.0, 0.024)], (x + sx * 0.008, -0.02, 0.0),
+                      Vector((sx, 0, 0)), S, segs=20)
+        dk.hex_bolt(p, (x + sx * 0.032, -0.02, 0.0), Vector((sx, 0, 0)), 0.014, 0.012, S)
+    # Elevation lock: a wing knob on a threaded stem through the right cheek.
+    ex = RECV_HW + 0.03 + 0.009
+    p.cyl((ex, -0.075, 0.06), (ex + 0.04, -0.075, 0.06), 0.006, S, segs=8)
+    dk.rbox(p, (ex + 0.045, -0.075, 0.06), (0.012, 0.05, 0.014), S, bevel=0.004)
+    # Traverse lock lever on the collar, with a wooden knob.
+    dk.bent_tube(p, [(0.08, -0.13, 0.0), (0.13, -0.125, 0.03), (0.16, -0.12, 0.05)], 0.007, S, bend=0.02)
+    dk.lathe_axis(p, [(0.0, 0.0), (0.014, 0.0), (0.016, 0.02), (0.012, 0.035), (0.0, 0.037)], (0.16, -0.12, 0.05),
+                  Vector((0.5, 0.2, 0.8)), "M_GunWood", segs=12)
 
 
 def build_mount(p):
     S, P = "M_GunSteel", "M_GunParkerized"
     top = YAW_PIVOT_Y - 0.16
-    p.cyl((0.0, 0.0, 0.0), (0.0, 0.03, 0.0), 0.22, P, segs=24)
-    for k in range(6):
-        a = math.tau * k / 6
-        p.cyl((math.cos(a) * 0.17, 0.03, math.sin(a) * 0.17), (math.cos(a) * 0.17, 0.045, math.sin(a) * 0.17), 0.016, S, segs=6)
-    p.cyl((0.0, 0.03, 0.0), (0.0, top, 0.0), POST_R, P, segs=16)
-    p.cyl((0.0, top - 0.08, 0.0), (0.0, top, 0.0), POST_R + 0.015, S, segs=16)
-    p.cyl((0.0, 0.45, 0.0), (0.0, 0.5, 0.0), POST_R + 0.012, S, segs=16)
+    # Cast base flange, bolted down, with three gussets up the post.
+    dk.lathe_axis(p, [(0.0, 0.0), (0.24, 0.0), (0.24, 0.02), (0.2, 0.03), (0.1, 0.045), (POST_R + 0.02, 0.07),
+                      (0.0, 0.07)], (0, 0, 0), Y_, P, segs=36)
+    dk.bolt_ring(p, (0.0, 0.02, 0.0), Y_, 0.2, 8, 0.014, 0.012, S, phase=math.pi / 8)
+    dk.lathe_axis(p, [(0.0, 0.03), (POST_R, 0.03), (POST_R, top - 0.08), (POST_R + 0.015, top - 0.075),
+                      (POST_R + 0.015, top), (0.0, top)], (0, 0, 0), Y_, P, segs=24)
+    for y in (0.45, 0.9):
+        dk.lathe_axis(p, [(POST_R, y - 0.025), (POST_R + 0.012, y - 0.02), (POST_R + 0.012, y + 0.02), (POST_R, y + 0.025)],
+                      (0, 0, 0), Y_, S, segs=24, closed=True)
     for k in range(3):
         a = math.tau * k / 3 + math.pi / 6
         ux, uz = math.cos(a), math.sin(a)
-        ox, oz = -uz * 0.006, ux * 0.006
-        pts = [(POST_R * ux, 0.03, POST_R * uz), (0.2 * ux, 0.03, 0.2 * uz), (POST_R * ux, 0.38, POST_R * uz)]
-        for q, r in zip(pts, pts[1:] + pts[:1]):
-            p.strut((q[0] + ox, q[1], q[2] + oz), (r[0] + ox, r[1], r[2] + oz), 0.012, S)
-        p.face([p.v(q) for q in pts], P)
-        p.face([p.v(q) for q in reversed(pts)], P)
+        pts = [(POST_R * ux, 0.03, POST_R * uz), (0.21 * ux, 0.03, 0.21 * uz), (0.2 * ux, 0.05, 0.2 * uz),
+               (POST_R * ux, 0.4, POST_R * uz)]
+        side = Vector((-uz, 0.0, ux)) * 0.006
+        a_ = [p.v(Vector(q) + side) for q in pts]
+        b_ = [p.v(Vector(q) - side) for q in pts]
+        faces = [p.face(a_, P), p.face(list(reversed(b_)), P)]
+        for i in range(len(pts)):
+            j = (i + 1) % len(pts)
+            faces.append(p.face([a_[i], a_[j], b_[j], b_[i]], P))
+        p._solid(faces)
+    # Foot rest ring for the gunner, on three stays.
+    dk.torus(p, (0.0, 0.32, 0.0), Y_, 0.3, 0.012, S, segs=40, rsegs=6)
+    for k in range(3):
+        a = math.tau * k / 3
+        dk.bent_tube(p, [(math.cos(a) * POST_R, 0.38, math.sin(a) * POST_R), (math.cos(a) * 0.3, 0.32, math.sin(a) * 0.3)],
+                     0.008, S)
 
 
 def build():

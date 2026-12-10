@@ -26,6 +26,18 @@ func _init() -> void:
 
 
 func _build() -> void:
+	if StationArt.available():
+		# Modelled pedestal, dial, handle and answering pointer (build_station_props.py).
+		StationArt.add(self, "Telegraph_body")
+		_handle = Node3D.new()
+		_handle.position = Vector3(0.0, 1.3, 0.07)
+		add_child(_handle)
+		StationArt.add(_handle, "Telegraph_handle")
+		_ack_needle = Node3D.new()
+		_ack_needle.position = Vector3(0.0, 1.3, 0.055)
+		add_child(_ack_needle)
+		StationArt.add(_ack_needle, "Telegraph_needle")
+		return
 	var brass := GreyboxBuilder.make_material(Color(0.78, 0.6, 0.3), 1.0, 0.35)
 	var face := GreyboxBuilder.make_material(Color(0.92, 0.9, 0.82), 0.0, 0.6)
 	var black := GreyboxBuilder.make_material(Color(0.1, 0.1, 0.1), 0.3, 0.5)
