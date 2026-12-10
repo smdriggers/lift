@@ -27,6 +27,8 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 EXPORT = "--export" in sys.argv
 
 # --- Hull: read from the layout Godot dumps (ShipDims; `--dump-layout`), so the two can't drift --
@@ -180,6 +182,7 @@ class Part:
         self.mats = []
         self.weld = weld
         self.cache = {}
+        self.pending = []
 
     def mi(self, mat):
         if mat not in self.mats:
@@ -205,10 +208,16 @@ class Part:
         return f
 
     # Closed solids: faces made, then normals recalculated outward.
+    # recalc_face_normals walks the whole mesh each call, so unwelded parts (whose solids share no
+    # vertices) gather their faces and turn them all outward once, in finish().
     def _solid(self, faces):
         faces = [f for f in faces if f is not None]
-        if faces:
+        if not faces:
+            return
+        if self.weld:
             bmesh.ops.recalc_face_normals(self.bm, faces=faces)
+        else:
+            self.pending.extend(faces)
 
     def box(self, c, size, mat, rot=None):
         c = Vector(c)
@@ -415,6 +424,22 @@ MATS = {
     "M_Paper": ((0.88, 0.84, 0.7), 0.0, 0.9, 0.0, True),
     "M_Bulb": ((1.0, 0.86, 0.62), 0.0, 0.4, 4.0, False),
     "M_Glass": ((0.75, 0.85, 0.95), 0.0, 0.05, 0.0, True),
+    # Detail pass (detail_kit, build_station_props, car_navcomms).
+    "M_Ink": ((0.04, 0.035, 0.03), 0.0, 0.6, 0.0, False),
+    "M_BlackEnamel": ((0.045, 0.045, 0.05), 0.1, 0.35, 0.0, False),
+    "M_RedEnamel": ((0.5, 0.06, 0.04), 0.0, 0.4, 0.0, False),
+    "M_Bakelite": ((0.11, 0.07, 0.05), 0.0, 0.3, 0.0, False),
+    "M_LampRed": ((1.0, 0.25, 0.1), 0.0, 0.3, 2.5, False),
+    "M_LampGreen": ((0.35, 1.0, 0.4), 0.0, 0.3, 1.5, False),
+    "M_Grille": ((0.3, 0.27, 0.2), 0.6, 0.5, 0.0, True),
+    "M_Crackle": ((0.07, 0.07, 0.065), 0.2, 0.7, 0.0, False),
+    "M_Valve": ((1.0, 0.55, 0.2), 0.0, 0.2, 1.2, False),
+    "M_Wicker": ((0.6, 0.45, 0.25), 0.0, 0.9, 0.0, True),
+    "M_Wool": ((0.3, 0.27, 0.22), 0.0, 1.0, 0.0, False),
+    "M_Copper": ((0.72, 0.42, 0.26), 0.85, 0.42, 0.0, False),
+    "M_Olive": ((0.29, 0.31, 0.2), 0.15, 0.7, 0.0, False),
+    "M_GunSteel": ((0.13, 0.14, 0.15), 0.85, 0.38, 0.0, False),
+    "M_GreenPaint": ((0.24, 0.29, 0.22), 0.1, 0.6, 0.0, False),
 }
 
 
@@ -592,9 +617,23 @@ def build_frames(parts):
                 nx = 0.0 if py == ROOF else (1.0 if px == W else 0.6)
                 ny = 1.0 if py == ROOF else (-0.8 if py == YB else 0.0)
                 pts.append((side * (px * s + nx * o), py + ny * o, z))
-            fr.polyline(pts, t, "M_Frame", joints=False)
-    # Roof centreline over the glass roof.
-    fr.strut((0.0, ROOF + o, ZF), (0.0, ROOF + o, GLASS_END), t, "M_Frame")
+            # Filled joints, so the bars run on unbroken round each kink (art-polish-list.md item 12).
+            fr.polyline(pts, t, "M_Frame", joints=True)
+    # Glass roof as one grid: a transverse bar closing it at GLASS_END between the edge stringers,
+    # the centreline from the nose frame to that bar, and a riveted plate under each crossing.
+    import detail_kit as dk
+    xe = (W - UPPER_RADIUS) * width_scale(GLASS_END)
+    fr.strut((-xe, ROOF + o, GLASS_END), (xe, ROOF + o, GLASS_END), t, "M_Frame")
+    ribs = [z for z in (ZF + 0.2, ZF + 0.8, ZF + 1.6) if z < GLASS_END] + [GLASS_END]
+    fr.polyline([(0.0, ROOF + o, ZF - o)] + [(0.0, ROOF + o, z) for z in ribs], t, "M_Frame", joints=True)
+    yp = ROOF + o - t * 0.5 - 0.003
+    for z in ribs:
+        xs = (W - UPPER_RADIUS) * width_scale(z)
+        for x in (-xs, 0.0, xs):
+            fr.box((x, yp, z), (0.1, 0.006, 0.1), "M_Frame")
+            for dx in (-0.032, 0.032):
+                for dz in (-0.032, 0.032):
+                    dk.dome_rivet(fr, (x + dx, yp - 0.003, z + dz), Vector((0.0, -1.0, 0.0)), 0.006, "M_Frame")
     # Nose tip frame: the outline of the narrow flat tip, and its transoms.
     s = width_scale(ZF)
     out = [(x, y, ZF - o) for x, y, _ in section(ZF)]
@@ -604,16 +643,7 @@ def build_frames(parts):
     fr.strut((-W * s, F + 1.15, ZF - o), (W * s, F + 1.15, ZF - o), t, "M_Frame")
     build_nav_windows(parts)
     build_plating(parts)
-    # Hangers from the roof to the hull (as the grey-box), with turnbuckles.
-    for sx in (-1.0, 1.0):
-        for sz in (-1.0, 1.0):
-            top = Vector((sx * W * 0.9, ROOF + SKIN, CZ + sz * (CAR_HALF_LENGTH - 0.6)))
-            bot = Vector((sx * 2.4, HULL_Y_CAR + 0.3, top.z + sz * 1.5))
-            fr.cyl(top, bot, 0.04, "M_Steel", 10)
-            mid = (top + bot) * 0.5
-            d = (bot - top).normalized()
-            fr.cyl(mid - d * 0.15, mid + d * 0.15, 0.06, "M_Steel", 10)
-            fr.box(top + Vector((0, 0.03, 0)), (0.18, 0.06, 0.18), "M_Steel")
+    # Hangers from the roof to the hull: car_exterior.
 
 
 def arch_points(w0, w1, n=10):
@@ -655,6 +685,7 @@ def build_nav_windows(parts):
 def build_plating(parts):
     """Lapped aluminium strakes with rivet rows over the solid parts of the shell (refs: the
     museum car's lapped plating), and a fender along the belly."""
+    import detail_kit as dk
     tr = parts["ControlCar_trim"]
     out = SKIN + 0.004
     # strake laps: (profile height, z from, z to)
@@ -675,7 +706,8 @@ def build_plating(parts):
             z = z0 + 0.06
             while z < z1 - 0.04:
                 if not any(w0 - 0.02 < z < w1 + 0.02 for w0, w1 in nav_windows()) or y < F + 1.0 or y > F + 2.0:
-                    tr.box((px + side * n.x * 0.004, py + n.y * 0.004, z), (0.012, 0.012, 0.012), "M_Steel")
+                    dk.dome_rivet(tr, (px + side * n.x * 0.007, py + n.y * 0.007, z), Vector((side * n.x, n.y, 0.0)), 0.007,
+                                  "M_CarSkin")
                 z += 0.15
     # vertical rivet lines down the piers and the aft corners
     z = ZP
@@ -683,7 +715,7 @@ def build_plating(parts):
         for side in (-1.0, 1.0):
             y = F + 1.05
             while y < F + 1.98:
-                tr.box((side * (W + out + 0.004), y, z), (0.012, 0.012, 0.012), "M_Steel")
+                dk.dome_rivet(tr, (side * (W + out), y, z), Vector((side, 0.0, 0.0)), 0.007, "M_CarSkin")
                 y += 0.15
         z += WINDOW_PITCH
     # aft end: vertical lap joints
@@ -798,12 +830,7 @@ def build_interior(parts):
             it.box((side * (x0 + x1) * 0.5, F + 0.9, zz), (x1 - x0, 0.04, 0.02), "M_Wood")
             x1 = shell_x_at(F + 0.06) - 0.01
             it.box((side * (x0 + x1) * 0.5, F + 0.06, zz), (x1 - x0, 0.12, 0.02), "M_WoodDark")
-    # Bridge clock over the door; a framed chart on the port panel.
-    it.cyl((0.0, F + 2.22, ZP - 0.04), (0.0, F + 2.22, ZP - 0.08), 0.12, "M_Brass", 20)
-    it.cyl((0.0, F + 2.22, ZP - 0.08), (0.0, F + 2.22, ZP - 0.085), 0.1, "M_DialFace", 20)
-    it.box((0.0, F + 2.25, ZP - 0.09), (0.008, 0.07, 0.004), "M_Gunmetal")
-    it.box((-1.0, F + 1.45, ZP - 0.05), (0.62, 0.46, 0.02), "M_WoodDark")
-    it.box((-1.0, F + 1.45, ZP - 0.062), (0.54, 0.38, 0.004), "M_Paper")
+    # The bridge clock and framed chart are car_bridge.build_partition_fwd.
     # A bunched curtain beside the doorway, bridge side.
     curtain(it, (0.62, F + 0.15, ZP - 0.08), (0.62, F + 2.0, ZP - 0.08), axis="x", length=0.22, folds=4, depth=0.05)
     it.cyl((-0.7, F + 2.06, ZP - 0.08), (0.7, F + 2.06, ZP - 0.08), 0.012, "M_Brass", 8)
@@ -848,29 +875,7 @@ def build_interior(parts):
     for z, ytop in ((ZF + 1.95, F + 1.73), (ZF + 2.2, F + 1.73), (ZF + 2.45, F + 1.73), (ZF + 3.1, F + 1.46), (ZF + 3.5, F + 1.46)):
         it.cyl((1.47, ytop, z), (1.47, my, z), 0.012, "M_Brass", 6)
         it.cyl((1.47, my - 0.06, z), (1.47, my - 0.12, z), 0.022, "M_Brass", 8)
-    # Speaking tube from the bridge horn up into the roof.
-    it.cyl((-0.9, F + 2.07, ZP - 0.4), (-0.9, ROOF, ZP - 0.4), 0.025, "M_Brass", 10)
-
-    # Helm pedestal (the wheel is drawn by the helm station) with the compass binnacle forward of it.
-    hz = ZF + 0.55
-    it.box((0.0, F + 0.02, hz), (0.36, 0.04, 0.36), "M_Gunmetal")
-    perf_column(it, (0.0, F + 0.04, hz), F + 1.01, (1.0, 0.0, 0.0))
-    it.box((0.0, F + 1.12, hz + 0.02), (0.22, 0.22, 0.26), "M_Brass")
-    it.cyl((0.0, F + 1.15, hz + 0.1), (0.0, F + 1.15, ZF + 0.68), 0.035, "M_Brass", 10)
-    it.cyl((0.0, F + 1.23, hz - 0.12), (0.0, F + 1.35, hz - 0.12), 0.11, "M_Brass", 16)
-    it.cyl((0.0, F + 1.35, hz - 0.12), (0.0, F + 1.36, hz - 0.12), 0.095, "M_DialFace", 16)
-    it.box((0.0, F + 1.37, hz - 0.12), (0.01, 0.006, 0.15), "M_Gunmetal")
-    it.strut((0.0, F + 1.0, hz - 0.06), (0.0, F + 1.25, hz - 0.12), 0.03, "M_Brass")
-    # Elevator wheel pedestal, port, axle out to the wheel.
-    ex, ez = -1.34, ZF + 2.4
-    it.box((ex, F + 0.02, ez), (0.36, 0.04, 0.36), "M_Gunmetal")
-    perf_column(it, (ex, F + 0.04, ez), F + 1.01, (0.0, 0.0, 1.0))
-    it.box((ex - 0.02, F + 1.12, ez), (0.26, 0.22, 0.22), "M_Brass")
-    it.cyl((ex + 0.1, F + 1.15, ez), (-1.18, F + 1.15, ez), 0.035, "M_Brass", 10)
-    # Altitude scale on the glass mullion beside the elevator man.
-    it.box((ex - 0.02, F + 1.55, ez), (0.04, 0.5, 0.12), "M_WoodDark")
-    it.box((ex + 0.0, F + 1.55, ez), (0.004, 0.44, 0.08), "M_DialFace")
-
+    # The speaking-tube pipe, helm and elevator stands are car_bridge.py.
 
 def perf_column(part, base, top_y, across):
     """A pedestal as a box girder: two perforated webs facing each other, flanges at the sides.
@@ -917,82 +922,139 @@ def ring_points(y):
     return port + stbd
 
 
+def _ring_frame(ring):
+    """Per-point inward normals (horizontal) for a ring polyline, mitred at the bends."""
+    mid_z = (ZF + ZP) * 0.5
+    ns = []
+    for i, q in enumerate(ring):
+        a = ring[max(0, i - 1)]
+        b = ring[min(len(ring) - 1, i + 1)]
+        t = Vector((b.x - a.x, 0.0, b.z - a.z)).normalized()
+        n = Vector((0.0, 1.0, 0.0)).cross(t)
+        if n.dot(Vector((-q.x, 0.0, mid_z - q.z))) < 0.0:
+            n = -n
+        ns.append(n)
+    return ns
+
+
 def build_bridge_girders(parts):
+    """The bridge's frame in the ship's one girder style (art-polish-list.md items 1 and 10):
+    rolled perforated beams (girder_kit), every member ending at a joint with a riveted knee or
+    cleat. Two rings bent round the car's plan (console and head height), posts from the floor
+    to the console ring, diagonals in the side bays and the nose, and overhead beams across."""
+    import girder_kit as gk
     gi = parts["ControlCar_girders"]
+    AL = "M_Alu"
     up = Vector((0.0, 1.0, 0.0))
-    # The two rings, and the console's shelf on top of the lower one.
+    RING_FL = 0.045
+    # The two rings, bent round the plan; channel open inboard, web against the windows.
+    rings = {}
     for y, depth in ((CONSOLE_Y, 0.15), (HEAD_Y, 0.12)):
         ring = ring_points(y)
-        for a, b in zip(ring, ring[1:]):
-            gi.girder(a, b, depth, "M_Alu", flange=0.04)
-            if y == CONSOLE_Y:
+        ns = _ring_frame(ring)
+        rings[y] = (ring, ns)
+        gk.curved_beam(gi, ring, [up] * len(ring), ns, depth, mat=AL, flange=RING_FL, pitch=0.3)
+        if y == CONSOLE_Y:
+            # The console shelf on top of the lower ring.
+            for a, b, na, nb in zip(ring, ring[1:], ns, ns[1:]):
                 u = (b - a).normalized()
-                n = u.cross(up)
+                n = (na + nb).normalized()
                 mid = (a + b) * 0.5
-                inward = n if n.dot(Vector((-mid.x, 0.0, (ZF + ZP) * 0.5 - mid.z))) > 0 else -n
-                gi.box(mid + inward * 0.035 + up * 0.093, (0.12, 0.012, (b - a).length + 0.01), "M_Alu",
+                gi.box(mid + n * 0.035 + up * (depth * 0.5 + 0.018), (0.12, 0.012, (b - a).length + 0.01), AL,
                        Matrix((n, up, u)).transposed())
-        # end plates where the rings meet the partition
-        for side in (-1.0, 1.0):
-            e = ring_node(side, ZP - 0.05, y)
-            gi.box(e + Vector((0.0, 0.0, 0.0)), (0.1, depth + 0.06, 0.012), "M_Alu")
-    # At each frame station: brackets tying both rings out to the window frame, and a post from
-    # the floor up to the console ring (skipped where a station's own post already stands).
+        # Where the rings meet the partition: an angle cleat each end.
+        for k in (0, len(ring) - 1):
+            e = ring[k]
+            gk.cleat(gi, e + Vector((0.0, 0.0, 0.004)), Vector((0.0, 0.0, -1.0)), up, ns[k], depth * 0.75,
+                     w=0.06, mat=AL, web_back=-RING_FL * 0.5)
+
+    def node(side, z, y):
+        """A point on the ring's web face at frame station z."""
+        return ring_node(side, z, y)
+
+    def inward_at(side, z):
+        return Vector((-side, 0.0, 0.0))
+
+    # At each frame station: a riveted bracket plate from each ring's web out to the window
+    # frame, and a post from the floor up under the console ring.
     for z in FRAME_STATIONS:
         for side in (-1.0, 1.0):
-            for y in (CONSOLE_Y, HEAD_Y):
-                node = ring_node(side, z, y)
-                wall = Vector((side * shell_x_at(y) * width_scale(z), y, node.z))
-                gi.strut(node, wall, 0.05, "M_Alu", 0.1)
+            for y, depth in ((CONSOLE_Y, 0.15), (HEAD_Y, 0.12)):
+                nd = node(side, z, y)
+                wall = Vector((side * shell_x_at(y) * width_scale(z), y, nd.z))
+                web = nd + (wall - nd).normalized() * (RING_FL * 0.5)
+                d = wall - web
+                if d.length > 0.005:
+                    m = (web + wall) * 0.5
+                    dn = d.normalized()
+                    along = Vector((0.0, 0.0, 1.0))
+                    gi.box(m, (d.length + 0.01, depth * 0.7, 0.005), AL,
+                           Matrix((dn, up, dn.cross(up))).transposed())
+                    for j in (-1.0, 1.0):
+                        gk.rivet(gi, web + dn * 0.004 + up * (j * depth * 0.22) + along * 0.0025, along, 0.005, AL)
             if side > 0 and abs(z - (ZF + 2.1)) < 1e-6:
                 continue  # the gas-valve panel's post
-            top = ring_node(side, z, CONSOLE_Y - 0.085)
+            top = ring_node(side, z, CONSOLE_Y - 0.075)
             foot = Vector((side * (shell_x_at(F + 0.02) * width_scale(z) - RING_INSET), F, top.z))
-            gi.girder(foot, top, 0.08, "M_Alu", up=(0.0, 0.0, 1.0), flange=0.03)
-            gi.box(foot + Vector((0.0, 0.006, 0.0)), (0.1, 0.012, 0.1), "M_Alu")
-    # Diagonals, each from a node on one frame to a node on the next:
-    # console ring up to the head ring in the side bays (both sides),
+            gk.beam(gi, foot, top, 0.08, (0.0, 0.0, 1.0), mat=AL, flange=0.03)
+            # Shoe at the floor and a knee up under the ring, on the post's inboard face.
+            gi.box(foot + Vector((0.0, 0.004, 0.0)), (0.1, 0.008, 0.1), AL)
+            gk.knee(gi, foot + Vector((-side * 0.015, 0.008, 0.0)), up, Vector((-side, 0.0, 0.0)), 0.12, 0.08,
+                    mat=AL, rivets=2)
+            gk.knee(gi, top + Vector((-side * 0.015, 0.0, 0.0)), -up, Vector((-side, 0.0, 0.0)), 0.14, 0.05,
+                    mat=AL, rivets=2)
+
+    def strut_member(a, b, depth, lean, knee_dirs=True):
+        """A straight beam between two ring flanges with a knee at each end along the ring."""
+        gk.beam(gi, a, b, depth, lean, mat=AL, flange=0.035)
+        if not knee_dirs:
+            return
+        u = (b - a).normalized()
+        for end, into, flat in ((a, u, Vector((0.0, 0.0, 1.0))), (b, -u, Vector((0.0, 0.0, 1.0)))):
+            f = flat if flat.dot(into) > 0.0 else -flat
+            gk.knee(gi, end, into, f, 0.18, 0.12, mat=AL, rivets=2)
+
+    # Diagonals from a console-ring node to a head-ring node on the next frame, in the side bays,
     for side in (-1.0, 1.0):
         for z_low, z_high in ((ZF + 0.8, ZF + 1.6), (ZF + 3.6, ZF + 2.6)):
-            gi.girder(ring_node(side, z_low, CONSOLE_Y + 0.085), ring_node(side, z_high, HEAD_Y - 0.07), 0.12, "M_Alu")
+            a = ring_node(side, z_low, CONSOLE_Y + 0.075)
+            b = ring_node(side, z_high, HEAD_Y - 0.06)
+            strut_member(a, b, 0.1, Vector((side, 0.0, 0.0)).cross(b - a))
     # in the nose, a V rising forward from the console to the head ring by the tip,
     for side in (-1.0, 1.0):
-        gi.girder(ring_node(side, ZF + 0.8, CONSOLE_Y + 0.085), ring_node(side, ZF + 0.2, HEAD_Y - 0.07), 0.12, "M_Alu", up=(1.0, 0.0, 0.0))
+        a = ring_node(side, ZF + 0.8, CONSOLE_Y + 0.075)
+        b = ring_node(side, ZF + 0.2, HEAD_Y - 0.06)
+        strut_member(a, b, 0.1, Vector((1.0, 0.0, 0.0)).cross(b - a))
     # and under the console on the port side (starboard has the panels' posts there).
-    gi.girder(Vector((-(shell_x_at(F + 0.02) - RING_INSET), F + 0.04, ZF + 2.6)), ring_node(-1.0, ZF + 3.6, CONSOLE_Y - 0.085), 0.1, "M_Alu")
-    # Overhead beams across the bridge on head-ring nodes, hung from the roof ribs above them.
+    a = Vector((-(shell_x_at(F + 0.02) - RING_INSET), F + 0.01, ZF + 2.6))
+    b = ring_node(-1.0, ZF + 3.6, CONSOLE_Y - 0.075)
+    strut_member(a, b, 0.09, Vector((1.0, 0.0, 0.0)).cross(b - a))
+    gi.box(a + Vector((0.0, -0.005, 0.0)), (0.1, 0.008, 0.14), AL)
+    # Overhead beams across the bridge, butting the head ring's web with a cleat each end and
+    # hung from the roof ribs above them by short posts with knees.
     for z in (ZF + 1.6, ZF + 2.6, ZF + 3.6):
         a, b = ring_node(-1.0, z, HEAD_Y), ring_node(1.0, z, HEAD_Y)
-        gi.girder(a, b, 0.14, "M_Alu", flange=0.05)
-        for p in (a, b):
-            gi.box(p, (0.16, 0.2, 0.012), "M_Alu")  # gusset where the beam meets the ring
+        a = a + Vector((RING_FL * 0.5 + 0.004, 0.0, 0.0))
+        b = b - Vector((RING_FL * 0.5 + 0.004, 0.0, 0.0))
+        gk.beam(gi, a, b, 0.14, up, mat=AL, flange=0.05)
+        for e, into in ((a, Vector((1.0, 0.0, 0.0))), (b, Vector((-1.0, 0.0, 0.0)))):
+            gk.cleat(gi, e, into, up, Vector((0.0, 0.0, 1.0)), 0.1, w=0.06, mat=AL,
+                     web_back=gk.web_offset(0.14, 0.05))
         for x in (-0.6, 0.6):
-            gi.strut((x, HEAD_Y + 0.08, z), (x, ROOF, z), 0.04, "M_Alu", 0.08)
-    # Repeater dials bolted to the aft face of the forward beam.
-    for x in (-0.5, 0.5):
-        z = ZF + 1.6 + 0.06
-        gi.cyl((x, HEAD_Y, z - 0.03), (x, HEAD_Y, z + 0.03), 0.1, "M_Brass", 20)
-        gi.cyl((x, HEAD_Y, z + 0.03), (x, HEAD_Y, z + 0.035), 0.085, "M_DialFace", 20)
-        gi.box((x + 0.015, HEAD_Y + 0.02, z + 0.038), (0.005, 0.07, 0.003), "M_Gunmetal", _roll_basis(0.5 if x < 0 else -0.8))
-    # Gas-valve pull chains, starboard in the gap between the gas-valve and ballast panels, from a
-    # bar bracketed aft off the middle beam.
-    cz = ZF + 2.75
-    by = HEAD_Y - 0.1
-    gi.strut((1.1, by, cz), (1.42, by, cz), 0.03, "M_Alu")
-    for x in (1.13, 1.39):
-        gi.strut((x, HEAD_Y - 0.07, ZF + 2.6), (x, by, cz), 0.025, "M_Alu")
-    for i, x in enumerate((1.14, 1.22, 1.30, 1.38)):
-        y_end = F + 1.35 + 0.07 * i
-        y = by - 0.03
-        k = 0
-        while y > y_end:
-            rot = Matrix.Identity(3) if k % 2 == 0 else Matrix(((0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0)))
-            gi.box((x, y, cz), (0.004, 0.032, 0.014), "M_Steel", rot)
-            y -= 0.026
-            k += 1
-        gi.box((x, y_end - 0.02, cz), (0.09, 0.012, 0.012), "M_Wood")
+            lo = Vector((x, HEAD_Y + 0.07, z))
+            hi = Vector((x, ROOF - 0.01, z))
+            gk.beam(gi, lo, hi, 0.06, (1.0, 0.0, 0.0), mat=AL, flange=0.03)
+            for e, into in ((lo, up), (hi, -up)):
+                for sx in (-1.0, 1.0):
+                    gk.knee(gi, e + Vector((sx * 0.03, 0.0, 0.0)), into, Vector((sx, 0.0, 0.0)), 0.1, 0.08,
+                            mat=AL, rivets=2)
+    # Repeater dials and gas-valve pull chains are car_bridge.py.
     # The helm pedestal braced forward to the console ring at the nose.
-    gi.girder(Vector((0.0, CONSOLE_Y, ZF + 0.46)), Vector((0.0, CONSOLE_Y, RING_TIP_Z + 0.02)), 0.1, "M_Alu", flange=0.04)
+    a = Vector((0.0, CONSOLE_Y, ZF + 0.46))
+    b = Vector((0.0, CONSOLE_Y, RING_TIP_Z + RING_FL * 0.5 + 0.004))
+    gk.beam(gi, a, b, 0.1, up, mat=AL, flange=0.04)
+    gk.cleat(gi, b, Vector((0.0, 0.0, 1.0)), up, Vector((1.0, 0.0, 0.0)), 0.07, w=0.05, mat=AL,
+             web_back=gk.web_offset(0.1, 0.04))
 
 
 def curtain(part, a, b, axis="z", length=0.6, folds=6, depth=0.04, mat="M_Curtain"):
@@ -1022,162 +1084,14 @@ def _yaw_basis(d):
 
 # --- Nav/comms fittings --------------------------------------------------------------------------
 def build_navcomms(parts):
-    it = parts["ControlCar_interior"]
-    # Curtain rails over the window band, curtains half drawn (where the grey-box has them).
-    for side in (-1.0, 1.0):
-        x = side * (W - 0.08)
-        it.cyl((x, F + 2.06, ZP + 0.1), (x, F + 2.06, ZR - 0.1), 0.01, "M_Brass", 8)
-        for cz in (ZP + 0.5, ZR - 1.6):
-            curtain(it, (x, F + 2.03, cz), (x, F + 1.08, cz), axis="z", length=0.6, folds=6, depth=0.05)
-
-    # Fold-down chart table, starboard, on folding legs to the wall.
-    cz0, cz1 = ZP + 0.8, ZP + 2.0
-    it.box((1.25, F + 0.89, (cz0 + cz1) * 0.5), (0.6, 0.03, cz1 - cz0), "M_Wood")
-    it.cyl((0.95, F + 0.9, cz0), (0.95, F + 0.9, cz1), 0.012, "M_Brass", 8)
-    for z in (cz0 + 0.08, cz1 - 0.08):
-        it.strut((1.0, F + 0.87, z), (1.57, F + 0.3, z), 0.025, "M_Steel")
-        it.box((1.58, F + 0.86, z), (0.03, 0.06, 0.08), "M_Steel")
-    it.box((1.22, F + 0.906, ZP + 1.35), (0.46, 0.002, 0.62), "M_Paper", _yaw_basis(Vector((0.12, 0, 1))))
-    it.box((1.1, F + 0.912, ZP + 1.55), (0.04, 0.008, 0.36), "M_WoodDark")
-
-    # Radio operator's desk, port, with the radio rack (the comms station's board hangs on its face).
-    dz0, dz1 = ZP + 0.8, ZP + 2.2
-    it.box((-1.25, F + 0.76, (dz0 + dz1) * 0.5), (0.6, 0.03, dz1 - dz0), "M_Wood")
-    for z in (dz0 + 0.08, dz1 - 0.08):
-        it.strut((-1.0, F + 0.74, z), (-1.57, F + 0.2, z), 0.025, "M_Steel")
-    rx0, rx1 = -1.575, -1.24
-    ry0, ry1 = F + 0.775, F + 1.75
-    it.box(((rx0 + rx1) * 0.5, (ry0 + ry1) * 0.5, (dz0 + dz1) * 0.5), (rx1 - rx0, ry1 - ry0, dz1 - dz0), "M_Gunmetal")
-    for y in (F + 1.45, F + 1.0):
-        it.box((rx1 + 0.003, y, (dz0 + dz1) * 0.5), (0.006, 0.01, dz1 - dz0 - 0.04), "M_Seam")
-    for y, z, r in ((F + 1.62, dz0 + 0.18, 0.07), (F + 1.62, dz1 - 0.18, 0.07), (F + 1.62, (dz0 + dz1) * 0.5, 0.09),
-                    (F + 1.18, dz0 + 0.18, 0.08), (F + 1.18, dz1 - 0.18, 0.08)):
-        it.cyl((rx1, y, z), (rx1 + 0.025, y, z), r + 0.012, "M_Brass", 16)
-        it.cyl((rx1 + 0.025, y, z), (rx1 + 0.03, y, z), r, "M_DialFace", 16)
-    for y in (F + 0.88,):
-        for i in range(6):
-            z = dz0 + 0.2 + i * 0.2
-            it.cyl((rx1, y, z), (rx1 + 0.04, y, z), 0.022, "M_WoodDark", 10)
-    # Headphones on a hook at the aft end of the rack, a Morse key on the desk.
-    hx, hy, hz = rx1 + 0.02, F + 1.5, dz1 + 0.04
-    it.box((hx, hy + 0.12, hz), (0.03, 0.03, 0.03), "M_Brass")
-    for dx in (-0.08, 0.08):
-        it.cyl((hx + dx, hy - 0.04, hz), (hx + dx, hy - 0.04, hz + 0.035), 0.045, "M_Leather", 12)
-    it.polyline([(hx - 0.08, hy - 0.02, hz + 0.02), (hx - 0.06, hy + 0.08, hz + 0.02), (hx, hy + 0.11, hz + 0.02),
-                 (hx + 0.06, hy + 0.08, hz + 0.02), (hx + 0.08, hy - 0.02, hz + 0.02)], 0.012, "M_Gunmetal")
-    it.box((-1.05, F + 0.79, dz0 + 0.25), (0.08, 0.025, 0.14), "M_WoodDark")
-    it.box((-1.05, F + 0.81, dz0 + 0.25), (0.02, 0.02, 0.1), "M_Brass")
-
-    # Leather seats on tubular steel frames (where the grey-box seats are).
-    sz = ZP + 1.5
-    for sx in (-0.75, 0.75):
-        it.box((sx, F + 0.45, sz), (0.45, 0.08, 0.45), "M_Leather")
-        it.box((sx, F + 0.76, sz + 0.25), (0.45, 0.55, 0.08), "M_Leather")
-        for dx in (-0.2, 0.2):
-            for dz in (-0.18, 0.18):
-                it.cyl((sx + dx, F, sz + dz), (sx + dx, F + 0.41, sz + dz), 0.014, "M_Steel", 8)
-            it.cyl((sx + dx, F + 0.41, sz + 0.3), (sx + dx, F + 1.04, sz + 0.3), 0.014, "M_Steel", 8)
-            it.cyl((sx + dx * 1.15, F + 0.66, sz + 0.3), (sx + dx * 1.15, F + 0.66, sz - 0.2), 0.014, "M_Steel", 8)
-            it.cyl((sx + dx * 1.15, F + 0.66, sz - 0.2), (sx + dx * 1.15, F + 0.41, sz - 0.2), 0.014, "M_Steel", 8)
-        it.cyl((sx - 0.2, F + 0.41, sz - 0.2), (sx + 0.2, F + 0.41, sz - 0.2), 0.014, "M_Steel", 8)
-        it.cyl((sx - 0.2, F + 1.04, sz + 0.3), (sx + 0.2, F + 1.04, sz + 0.3), 0.014, "M_Steel", 8)
-
-    # Canvas bunk slung overhead, port, laced to a tube frame.
-    bx0, bx1 = -1.5, -0.8
-    bz0, bz1 = ZR - 2.95, ZR - 1.05
-    by = F + 2.05
-    frame = [(bx0, by, bz0), (bx1, by, bz0), (bx1, by, bz1), (bx0, by, bz1), (bx0, by, bz0)]
-    it.polyline(frame, 0.03, "M_Steel")
-    nx, nz = 4, 9
-    grid = []
-    for i in range(nx + 1):
-        row = []
-        for j in range(nz + 1):
-            u, v = i / nx, j / nz
-            sag = 0.07 * math.sin(math.pi * u) * math.sin(math.pi * v) + 0.01
-            row.append(it.v((bx0 + 0.07 + (bx1 - bx0 - 0.14) * u, by - sag, bz0 + 0.08 + (bz1 - bz0 - 0.16) * v)))
-        grid.append(row)
-    for i in range(nx):
-        for j in range(nz):
-            it.face([grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]], "M_Canvas")
-    z = bz0 + 0.12
-    k = 0
-    while z < bz1 - 0.08:
-        for xa, xb in ((bx0, bx0 + 0.07), (bx1, bx1 - 0.07)):
-            it.strut((xa, by, z), (xb, by - 0.01, z + (0.05 if k % 2 else -0.05)), 0.008, "M_Rope")
-        z += 0.1
-        k += 1
-    for x in (bx0 + 0.02, bx1 - 0.02):
-        for zz in (bz0 + 0.02, bz1 - 0.02):
-            it.strut((x, by, zz), (x * 0.95, ROOF, zz), 0.012, "M_Rope")
-
-    # Overhead tank, starboard, with straps, and pipes and valves along the ceiling.
-    tx, ty = 1.25, F + 2.15
-    tz0, tz1 = ZP + 0.95, ZP + 3.45
-    it.cyl((tx, ty, tz0 + 0.1), (tx, ty, tz1 - 0.1), 0.18, "M_Steel", 20)
-    it.cyl((tx, ty, tz0 + 0.1), (tx, ty, tz0), 0.18, "M_Steel", 20, r2=0.09)
-    it.cyl((tx, ty, tz1 - 0.1), (tx, ty, tz1), 0.18, "M_Steel", 20, r2=0.09)
-    for z in (tz0 + 0.45, tz1 - 0.45):
-        it.cyl((tx, ty, z - 0.025), (tx, ty, z + 0.025), 0.19, "M_Gunmetal", 20)
-        for dx in (-0.17, 0.17):
-            it.strut((tx + dx, ty + 0.05, z), (tx + dx * 0.8, ROOF, z), 0.03, "M_Gunmetal", 0.05)
-    it.cyl((tx, ty, tz1), (tx, ty, tz1 + 0.15), 0.025, "M_Brass", 8)
-    it.cyl((tx - 0.06, ty, tz1 + 0.12), (tx + 0.06, ty, tz1 + 0.12), 0.05, "M_Brass", 12)
-    for px, py, r in ((-0.35, F + 2.36, 0.028), (-0.46, F + 2.37, 0.02), (0.12, F + 2.36, 0.032)):
-        it.cyl((px, py, ZP + 0.05), (px, py, ZR - 0.05), r, "M_Steel", 10)
-        z = ZP + 0.5
-        while z < ZR:
-            it.strut((px, py, z), (px, ROOF, z), 0.02, "M_Gunmetal")
-            z += 1.0
-    for px, z in ((-0.35, ZP + 1.6), (0.12, ZP + 3.1)):
-        it.cyl((px, F + 2.33, z), (px, F + 2.24, z), 0.012, "M_Brass", 6)
-        it.cyl((px, F + 2.24, z), (px, F + 2.22, z), 0.07, "M_Brass", 12)
-
-    # Gauge panel on the aft wall, port.
-    gz = ZR - 0.03
-    it.box((-0.8, F + 1.5, gz), (0.9, 0.6, 0.03), "M_WoodDark")
-    for i, (gx, gy) in enumerate(((-1.1, F + 1.62), (-0.8, F + 1.62), (-0.5, F + 1.62), (-1.1, F + 1.36), (-0.8, F + 1.36), (-0.5, F + 1.36))):
-        r = 0.09 if i < 3 else 0.075
-        it.cyl((gx, gy, gz - 0.015), (gx, gy, gz - 0.04), r + 0.012, "M_Brass", 16)
-        it.cyl((gx, gy, gz - 0.04), (gx, gy, gz - 0.044), r, "M_DialFace", 16)
-        it.box((gx + 0.02, gy + 0.02, gz - 0.047), (0.006, r * 0.9, 0.003), "M_Gunmetal", _roll_basis(0.6 - i * 0.4))
-
-    # Carrier-pigeon crate.
-    cx, cy, cz = -1.2, F + 0.2, ZR - 0.7
-    sx, sy, sz = 0.5, 0.4, 0.6
-    for ex in (-1, 1):
-        for ey in (-1, 1):
-            it.box((cx + ex * (sx * 0.5 - 0.015), cy, cz + ey * (sz * 0.5 - 0.015)), (0.03, sy, 0.03), "M_Wood")
-            it.box((cx + ex * (sx * 0.5 - 0.015), cy + ey * (sy * 0.5 - 0.015), cz), (0.03, 0.03, sz), "M_Wood")
-            it.box((cx, cy + ey * (sy * 0.5 - 0.015), cz + ex * (sz * 0.5 - 0.015)), (sx, 0.03, 0.03), "M_Wood")
-    it.box((cx, cy + sy * 0.5 - 0.01, cz), (sx - 0.04, 0.012, sz - 0.04), "M_Wood")
-    it.box((cx, cy - sy * 0.5 + 0.01, cz), (sx - 0.04, 0.012, sz - 0.04), "M_Wood")
-    it.box((cx - sx * 0.5 + 0.01, cy, cz), (0.012, sy - 0.04, sz - 0.04), "M_Wood")
-    fx = cx + sx * 0.5 - 0.01
-    for i in range(1, 9):
-        z = cz - sz * 0.5 + sz * i / 9
-        it.box((fx, cy, z), (0.004, sy - 0.04, 0.004), "M_Gunmetal")
-    for i in range(1, 6):
-        y = cy - sy * 0.5 + sy * i / 6
-        it.box((fx, y, cz), (0.004, 0.004, sz - 0.04), "M_Gunmetal")
-    for side in (-1, 1):
-        it.box((cx + side * 0.1, cy, cz - sz * 0.5 + 0.01), (0.012, sy - 0.04, 0.012), "M_Wood")
-
-
-def _roll_basis(a):
-    c, s = math.cos(a), math.sin(a)
-    return Matrix(((c, -s, 0.0), (s, c, 0.0), (0.0, 0.0, 1.0)))
+    import car_navcomms
+    car_navcomms.build(parts)
 
 
 # --- Hatch shaft and ladder up to the keel -------------------------------------------------------
-def ladder(part, x, z, y0, y1):
-    for side in (-1.0, 1.0):
-        part.cyl((x + side * 0.22, y0, z), (x + side * 0.22, y1, z), 0.025, "M_Steel", 10)
-        part.cyl((x + side * 0.22, y1, z), (x + side * 0.22, y1 + 0.03, z), 0.032, "M_Brass", 10)
-    y = y0 + 0.3
-    while y < y1 - 0.3:
-        part.cyl((x - 0.22, y, z), (x + 0.22, y, z), 0.017, "M_Steel", 8)
-        y += 0.3
+def ladder(part, x, z, y0, y1, bracket_from=None):
+    import car_turret
+    car_turret.ladder(part, x, z, y0, y1, bracket_from=bracket_from)
 
 
 def build_shaft(parts):
@@ -1189,10 +1103,8 @@ def build_shaft(parts):
     y_bot = ROOF
     y_top = keel_lo - 0.06
     ym, h = (y_top + y_bot) * 0.5, y_top - y_bot
-    for side in (-1.0, 1.0):
-        sh.box((hx + side * (hw + 0.04), ym, (HZ0 + HZ1) * 0.5), (0.08, h, HZ1 - HZ0 + 0.16), "M_CarSkin")
-    sh.box((hx, ym, HZ0 - 0.04), (2.0 * hw, h, 0.08), "M_CarSkin")
-    sh.box((hx, ym, HZ1 + 0.04), (2.0 * hw, h, 0.08), "M_CarSkin")
+    import car_turret
+    car_turret.shaft_walls(sh, hx, hw, HZ0, HZ1, y_bot, y_top)
     # riveted bands round the trunk between the car roof and the hull
     for y in (ROOF + SKIN + 0.25, ROOF + SKIN + 0.8, HULL_Y_CAR - 0.1):
         if y < y_top - 0.05:
@@ -1200,56 +1112,14 @@ def build_shaft(parts):
     # hatch coaming in the ceiling, lid swung open against the forward shaft wall
     for (a, b) in (((hx - hw, HZ0), (hx + hw, HZ0)), ((hx - hw, HZ1), (hx + hw, HZ1)), ((hx - hw, HZ0), (hx - hw, HZ1)), ((hx + hw, HZ0), (hx + hw, HZ1))):
         sh.strut((a[0], ROOF - 0.03, a[1]), (b[0], ROOF - 0.03, b[1]), 0.06, "M_Brass")
-    sh.box((hx, ROOF + SKIN + 0.45, HZ0 + 0.03), (2.0 * hw - 0.06, 0.8, 0.03), "M_Steel")
-    ladder(sh, hx, HZ1 - 0.08, F, keel_hi + 1.0)
+    car_turret.hatch_lid(sh, hx, hw, HZ0, ROOF + SKIN + 0.05)
+    ladder(sh, hx, HZ1 - 0.08, F, keel_hi + 1.0, bracket_from=ROOF)
 
 
 # --- Chin turret mount ---------------------------------------------------------------------------
 def build_turret(parts):
-    tu = parts["ChinTurret_mount"]
-    zc = TZ + 0.2
-    keel_y = keel_floor_y(TZ)
-    hull_y = keel_y - KEEL_FLOOR_OFFSET
-    r_in = TUB_RADIUS - 0.04
-    r_out = TUB_RADIUS + 0.04
-    prof = [(0.0, TY - 0.62), (0.6, TY - 0.6), (1.1, TY - 0.5), (1.45, TY - 0.33), (r_out - 0.02, TY - 0.12), (r_out, TY + 0.02),
-            (r_out, TY + TUB_WALL - 0.04), (r_out + 0.05, TY + TUB_WALL), (r_out + 0.02, TY + TUB_WALL + 0.05),
-            (r_in, TY + TUB_WALL + 0.03), (r_in, TY - 0.01), (0.0, TY - 0.01)]
-    tu.lathe(prof, (0.0, zc), "M_CarSkin", 36)
-    tu.cyl((0.0, TY - 0.01, zc), (0.0, TY, zc), r_in - 0.005, "M_FloorPlate", 36)
-    # floor plate seams and a mounting ring for the gun's pintle
-    for ang in range(0, 180, 45):
-        a = math.radians(ang)
-        d = Vector((math.sin(a), 0.0, math.cos(a))) * (r_in - 0.02)
-        c = Vector((0.0, TY + 0.001, zc))
-        tu.strut(c - d, c + d, 0.012, "M_Seam", 0.002)
-    tu.cyl((0.0, TY, TZ - 0.5), (0.0, TY + 0.03, TZ - 0.5), 0.32, "M_Gunmetal", 24)
-    for i in range(8):
-        a = math.tau * i / 8
-        tu.cyl((math.sin(a) * 0.26, TY + 0.03, TZ - 0.5 + math.cos(a) * 0.26), (math.sin(a) * 0.26, TY + 0.05, TZ - 0.5 + math.cos(a) * 0.26), 0.02, "M_Steel", 6)
-    # riveted bands round the outside
-    for y in (TY + 0.35, TY + 0.75):
-        tu.lathe([(r_out, y - 0.025), (r_out + 0.015, y - 0.025), (r_out + 0.015, y + 0.025), (r_out, y + 0.025)], (0.0, zc), "M_Steel", 36, closed=True)
-    # hangers from the rim up to the hull (as the grey-box), braced to each other
-    tops = []
-    for a in (math.pi * 0.25, math.pi * 0.75, math.pi * 1.25, math.pi * 1.75):
-        rim = Vector((math.sin(a) * TUB_RADIUS, TY + TUB_WALL, zc + math.cos(a) * TUB_RADIUS))
-        top = Vector((math.sin(a) * 1.0, hull_y + 0.3, zc + math.cos(a) * 1.0))
-        tu.cyl(rim, top, 0.045, "M_Steel", 10)
-        tu.box(rim + Vector((0, 0.04, 0)), (0.14, 0.08, 0.14), "M_Steel")
-        tops.append(top)
-    for a, b in zip(tops, tops[1:] + tops[:1]):
-        tu.cyl(a + Vector((0, -0.25, 0)), b + Vector((0, -0.25, 0)), 0.03, "M_Steel", 8)
-    # short shaft through the hull bottom and the ladder down from the keel
-    hz0, hz1 = TZ + 0.5, TZ + 1.5
-    hw, hx = HATCH_HALF_WIDTH, HATCH_X
-    y_top = min(keel_floor_y(hz0), keel_floor_y(hz1)) - 0.06
-    ym, h = (y_top + hull_y) * 0.5, max(y_top - hull_y, 0.1)
-    for side in (-1.0, 1.0):
-        tu.box((hx + side * (hw + 0.04), ym, (hz0 + hz1) * 0.5), (0.08, h, hz1 - hz0 + 0.16), "M_CarSkin")
-    tu.box((hx, ym, hz0 - 0.04), (2.0 * hw, h, 0.08), "M_CarSkin")
-    tu.box((hx, ym, hz1 + 0.04), (2.0 * hw, h, 0.08), "M_CarSkin")
-    ladder(tu, hx, hz1 - 0.08, TY, max(keel_floor_y(hz0), keel_floor_y(hz1)) + 1.0)
+    import car_turret
+    car_turret.build_turret(parts)
 
 
 # --- Marker empties (IMPLEMENTATION.md §5.2; nothing reads them yet) ----------------------------
@@ -1278,7 +1148,10 @@ def markers(coll):
 # --- Build -----------------------------------------------------------------------------------------
 PART_NAMES = [("ControlCar_shell", True), ("Bridge_glass", True), ("NavComms_glass", True), ("ControlCar_frames", False),
               ("ControlCar_trim", False), ("ControlCar_girders", False),
-              ("ControlCar_floor", False), ("ControlCar_interior", False), ("ControlCar_shaft", False),
+              ("ControlCar_floor", False), ("ControlCar_interior", False), ("ControlCar_navcomms", False),
+              ("ControlCar_bridge", False),
+              ("ControlCar_shaft", False),
+              ("ControlCar_exterior", False),
               ("ChinTurret_mount", False)]
 
 
@@ -1297,6 +1170,9 @@ def clear_collection():
 
 def finish(part, coll, mats):
     me = bpy.data.meshes.new(part.name)
+    pending = [f for f in getattr(part, "pending", []) if f.is_valid]
+    if pending:
+        bmesh.ops.recalc_face_normals(part.bm, faces=pending)
     part.bm.to_mesh(me)
     part.bm.free()
     for m in part.mats:
@@ -1321,8 +1197,12 @@ def build():
     build_floors(parts)
     build_interior(parts)
     build_navcomms(parts)
+    import car_bridge
+    car_bridge.build(parts)
     build_shaft(parts)
     build_turret(parts)
+    import car_exterior
+    car_exterior.build(parts)
     objs = {n: finish(p, coll, mats) for n, p in parts.items()}
     # The shell is the interior surface: thicken it outward. Blender's solidify puts the material
     # offset on the faces left at the original position, so the inside comes out M_CarPaint.

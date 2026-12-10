@@ -57,6 +57,9 @@ func _init() -> void:
 
 
 func _build() -> void:
+	# Modelled speaking tube or telephone board (build_station_props.py), else the grey-box.
+	if StationArt.add(self, "Tube_body" if is_tube else "Comms_body") != null:
+		return
 	var brass := GreyboxBuilder.make_material(Color(0.78, 0.6, 0.3), 1.0, 0.35)
 	var black := GreyboxBuilder.make_material(Color(0.1, 0.1, 0.1), 0.3, 0.5)
 	if is_tube:

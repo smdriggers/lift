@@ -12,8 +12,9 @@ const ISLAND_RANGE := 4000.0
 const WORLD_HALF_EXTENT := 7000.0
 const SEED := 1337
 
-## Fog density when the camera is deep inside the fog floor (visibility near zero).
-const IN_FOG_DENSITY := 0.12
+## Fog density when the camera is deep inside the fog floor: nothing past about 50 m shows, but
+## the instruments a few metres away stay readable (DESIGN.md §6.5: you fly by them in there).
+const IN_FOG_DENSITY := 0.06
 const IN_FOG_DEPTH := 12.0
 
 var ship: ShipController
@@ -56,12 +57,19 @@ func _process(_delta: float) -> void:
 	transform = ShipFrame.world_root_transform(pose)
 	if environment != null:
 		environment.sky_rotation = pose.basis.inverse().get_euler()
-		# Height fog thickens toward the fog floor; fog_height is in scene (ship) space.
-		environment.fog_height = (transform * Vector3(0.0, FOG_FLOOR_Y + 120.0, 0.0)).y
+		var cam := get_viewport().get_camera_3d()
+		# Height fog thickens toward the fog floor; fog_height is in scene (ship) space. Godot's
+		# height fog depends only on how far a surface is below fog_height, not on its distance
+		# from the camera, so it never rises above the camera: otherwise flying low (or sinking
+		# into the floor) washed out the room you're standing in. Distance fog does the closing
+		# in below.
+		var fog_top := (transform * Vector3(0.0, FOG_FLOOR_Y + 120.0, 0.0)).y
+		if cam != null:
+			fog_top = minf(fog_top, cam.global_position.y - 2.0)
+		environment.fog_height = fog_top
 		# Inside the fog floor the view closes in.
 		if _base_fog_density < 0.0:
 			_base_fog_density = environment.fog_density
-		var cam := get_viewport().get_camera_3d()
 		var depth := 0.0
 		if cam != null:
 			depth = FOG_FLOOR_Y - (pose * cam.global_position).y

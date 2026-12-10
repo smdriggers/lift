@@ -26,6 +26,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_control_car as kit  # noqa: E402  (shared Part/girder helpers and materials)
+import girder_kit as gk  # noqa: E402  (the ship's one girder style)
 
 EXPORT = "--export" in sys.argv
 COLLECTION = "EngineGondola"
@@ -216,6 +217,9 @@ def rib_points():
 
 
 def lattice_rib(p, z, depth=0.075, step=0.16, mat="M_Alu"):
+    """A frame rib at station z, bent round the cabin's profile (outboard floor, over the roof,
+    inboard floor): one rolled beam with a line of holes (girder_kit.curved_beam), the ship's
+    one girder style (art-polish-list.md item 1)."""
     pts = resample(rib_points(), step)
     norms = []
     for i, q in enumerate(pts):
@@ -226,33 +230,16 @@ def lattice_rib(p, z, depth=0.075, step=0.16, mat="M_Alu"):
         if nrm.dot(Vector((0.0, 0.0)) - q) < 0.0 and abs(q.y) < 1.0:
             nrm = -nrm
         norms.append(nrm)
-    outer = [(q.x + n.x * 0.012, q.y + n.y * 0.012, z) for q, n in zip(pts, norms)]
-    inner = [(q.x + n.x * depth, q.y + n.y * depth, z) for q, n in zip(pts, norms)]
-    p.polyline(outer, 0.03, mat)
-    p.polyline(inner, 0.03, mat)
-    for i in range(len(pts) - 1):
-        a = outer[i] if i % 2 == 0 else inner[i]
-        b = inner[i + 1] if i % 2 == 0 else outer[i + 1]
-        p.strut(a, b, 0.014, mat)
-    for i in (0, len(pts) - 1):
-        p.strut(outer[i], inner[i], 0.02, mat)
+    off = 0.012 + depth * 0.5
+    centre = [Vector((q.x + n.x * off, q.y + n.y * off, z)) for q, n in zip(pts, norms)]
+    ins = [Vector((n.x, n.y, 0.0)) for n in norms]
+    gk.curved_beam(p, centre, ins, Vector((0.0, 0.0, 1.0)), depth, mat=mat, flange=0.03, pitch=depth * 1.7)
 
 
 def lattice_girder(p, a, b, depth, up, mat="M_Alu", chord=0.025, diag=0.012):
-    """A Warren-truss girder from a to b: two chords `depth` apart along `up`, zig-zag between."""
-    a, b = Vector(a), Vector(b)
-    u = b - a
-    L = u.length
-    v = Vector(up)
-    v = (v - u.normalized() * v.dot(u.normalized())).normalized() * (depth * 0.5)
-    p.strut(a + v, b + v, chord, mat)
-    p.strut(a - v, b - v, chord, mat)
-    n = max(1, round(L / (depth * 1.1)))
-    for i in range(n):
-        q0 = a + u * (i / n)
-        q1 = a + u * ((i + 1) / n)
-        s = 1.0 if i % 2 == 0 else -1.0
-        p.strut(q0 + v * s, q1 - v * s, diag, mat)
+    """A stringer from a to b, `depth` deep along `up`: one rolled beam with a line of holes
+    (girder_kit.beam). `diag` is kept for old callers and ignored."""
+    gk.beam(p, a, b, depth, up, mat=mat, flange=max(chord, 0.03), pitch=depth * 1.7)
 
 
 def build_frames(p):
@@ -380,109 +367,6 @@ def pipe(p, pts, r, mat, bend=0.18, band_mat=None, segs=12):
             acc += L
 
 
-def build_engine(p, ex):
-    out = 1.0 if ex > 0.0 else -1.0       # towards the nearer wall
-    inb = -out
-    z0, z1 = ENGINE_Z - ENGINE_SIZE[2] * 0.5, ENGINE_Z + ENGINE_SIZE[2] * 0.5    # 0.6 .. 3.4
-    # Bearers on the floor and the engine's feet.
-    for s in (-1.0, 1.0):
-        p.box((ex + s * 0.22, FY + 0.05, ENGINE_Z), (0.06, 0.1, ENGINE_SIZE[2] + 0.1), "M_Steel")
-        for z in (z0 + 0.35, z1 - 0.35):
-            p.box((ex + s * 0.2, FY + 0.17, z), (0.1, 0.14, 0.12), "M_EngineCast")
-    # Crankcase, sump and the cylinders above.
-    p.box((ex, -1.0, ENGINE_Z), (0.46, 0.4, z1 - z0 - 0.3), "M_EngineCast")
-    p.box((ex, FY + 0.12, ENGINE_Z), (0.3, 0.12, z1 - z0 - 0.8), "M_EngineCast")
-    for k in range(9):
-        z = z0 + 0.25 + k * (z1 - z0 - 0.5) / 8
-        p.box((ex, -1.0, z), (0.48, 0.36, 0.02), "M_EngineCast")
-    for z in CYL_Z:
-        p.cyl((ex, -0.8, z), (ex, -0.42, z), 0.1, "M_EngineBlack", segs=14)
-        p.cyl((ex, -0.68, z), (ex, -0.5, z), 0.115, "M_Steel", segs=14)          # water jacket
-        p.box((ex, -0.36, z), (0.22, 0.09, 0.24), "M_EngineCast")                  # head
-        for s in (-1.0, 1.0):
-            p.cyl((ex + s * 0.11, -0.4, z + 0.05), (ex + s * 0.15, -0.4, z + 0.05), 0.012, "M_Brass", segs=6)   # plugs
-        p.strut((ex + inb * 0.12, -0.78, z - 0.06), (ex + inb * 0.12, -0.32, z - 0.06), 0.014, "M_Steel")     # pushrods
-    # Overhead camshaft cover and the water rail.
-    p.box((ex, -0.28, ENGINE_Z), (0.12, 0.07, CYL_Z[-1] - CYL_Z[0] + 0.3), "M_EngineCast")
-    pipe(p, [(ex, -0.21, CYL_Z[0] - 0.15), (ex, -0.21, CYL_Z[-1]), (ex, 0.05, CYL_Z[-1] + 0.25)], 0.025, "M_Copper", bend=0.1)
-    for z in CYL_Z:
-        p.cyl((ex, -0.31, z), (ex, -0.21, z), 0.018, "M_Copper", segs=8)
-    # Intake manifold and two carburettors on the aisle side, with air horns.
-    pipe(p, [(ex + inb * 0.16, -0.5, CYL_Z[0]), (ex + inb * 0.16, -0.5, CYL_Z[-1])], 0.03, "M_EngineCast")
-    for z in CYL_Z:
-        p.cyl((ex + inb * 0.16, -0.5, z), (ex + inb * 0.08, -0.5, z), 0.022, "M_EngineCast", segs=8)
-    for zc in (1.6, 2.45):
-        p.cyl((ex + inb * 0.16, -0.5, zc), (ex + inb * 0.22, -0.7, zc), 0.028, "M_EngineCast", segs=8)
-        p.box((ex + inb * 0.24, -0.76, zc), (0.08, 0.14, 0.12), "M_Brass")
-        p.cyl((ex + inb * 0.24, -0.83, zc), (ex + inb * 0.24, -0.95, zc), 0.035, "M_Brass", segs=10, r2=0.045)
-    # Exhaust stubs into a manifold on the outboard side, which rises at the forward end, curves
-    # up through the roof, and runs aft along it to a silencer.
-    xm = ex + out * 0.24
-    for z in CYL_Z:
-        p.cyl((ex + out * 0.1, -0.56, z), (xm, -0.56, z), 0.032, "M_Exhaust", segs=10)
-    pipe(p, [(xm, -0.56, CYL_Z[-1] + 0.05), (xm, -0.56, 0.85)], 0.05, "M_Exhaust", bend=0.1)
-    xr = ex + out * 0.3
-    xroof = ex + out * 0.12
-    route = [(xm, -0.56, 0.85), (xm, -0.56, 0.73), (xr, -0.35, 0.73), (xr, 0.8, 0.73),
-             (xroof, RY + 0.2, 0.73), (xroof, RY + 0.22, 1.3), (xroof, RY + 0.22, 2.6)]
-    pipe(p, route, 0.055, "M_Exhaust", bend=0.22, band_mat="M_Copper")
-    p.cyl((xroof, RY + 0.22, 2.6), (xroof, RY + 0.22, 3.7), 0.11, "M_Exhaust", segs=14)      # silencer
-    p.cyl((xroof, RY + 0.22, 3.7), (xroof, RY + 0.22, 4.1), 0.045, "M_Exhaust", segs=10)
-    p.box((xroof, RY + 0.05, 1.2), (0.06, 0.15, 0.05), "M_Steel")
-    p.box((xroof, RY + 0.05, 3.0), (0.06, 0.15, 0.05), "M_Steel")
-    # Timing case, magnetos and water pump at the front.
-    p.box((ex, -0.95, z0 + 0.08), (0.42, 0.42, 0.14), "M_EngineCast")
-    for s in (-1.0, 1.0):
-        p.cyl((ex + s * 0.12, -0.66, z0 + 0.02), (ex + s * 0.12, -0.66, z0 + 0.2), 0.05, "M_EngineBlack", segs=10)
-    p.cyl((ex + out * 0.1, -1.1, z0 - 0.02), (ex + out * 0.1, -1.1, z0 + 0.1), 0.07, "M_EngineCast", segs=12)
-    # Throttle lever on a quadrant at the front corner, on the aisle side.
-    qx = ex + inb * 0.24
-    p.box((qx, -0.62, z0 + 0.02), (0.02, 0.18, 0.18), "M_Brass")
-    p.strut((qx + inb * 0.02, -0.66, z0 + 0.02), (qx + inb * 0.02, -0.3, z0 - 0.1), 0.02, "M_Steel")
-    p.cyl((qx + inb * 0.02, -0.3, z0 - 0.1), (qx + inb * 0.02, -0.22, z0 - 0.12), 0.022, "M_Red", segs=8)
-    # Tachometer on a stalk over the front of the engine, facing forward.
-    p.strut((ex, -0.25, z0 + 0.1), (ex, -0.08, z0 + 0.1), 0.025, "M_Steel")
-    p.cyl((ex, 0.0, z0 + 0.13), (ex, 0.0, z0 + 0.06), 0.07, "M_EngineBlack", segs=16)
-    p.cyl((ex, 0.0, z0 + 0.06), (ex, 0.0, z0 + 0.05), 0.07, "M_Brass", segs=16)
-    p.cyl((ex, 0.0, z0 + 0.05), (ex, 0.0, z0 + 0.046), 0.06, "M_DialFace", segs=16)
-    p.box((ex + 0.02, 0.012, z0 + 0.044), (0.04, 0.005, 0.003), "M_EngineBlack")
-    # Flywheel housing and clutch at the back, into the gearbox.
-    p.cyl((ex, CRANK_Y, z1 - 0.15), (ex, CRANK_Y, z1 + 0.05), 0.2, "M_EngineCast", segs=18)
-    p.cyl((ex, CRANK_Y, z1 + 0.05), (ex, CRANK_Y, GEARBOX_Z - 0.2), 0.14, "M_EngineCast", segs=16)
-    for k in range(8):
-        a = math.tau * k / 8
-        p.cyl((ex + math.cos(a) * 0.17, CRANK_Y + math.sin(a) * 0.17, z1 + 0.05),
-              (ex + math.cos(a) * 0.17, CRANK_Y + math.sin(a) * 0.17, z1 + 0.08), 0.012, "M_Steel", segs=6)
-
-
-def build_drive(p):
-    gz0, gz1 = GEARBOX_Z - 0.2, GEARBOX_Z + 0.2
-    # Casing: a drum round each input, a tower up to the propeller shaft, webs between.
-    for s in (-1.0, 1.0):
-        p.cyl((s * ENGINE_X, CRANK_Y, gz0), (s * ENGINE_X, CRANK_Y, gz1), 0.3, "M_EngineCast", segs=20)
-        p.cyl((s * ENGINE_X, CRANK_Y, gz0 - 0.02), (s * ENGINE_X, CRANK_Y, gz0), 0.32, "M_Steel", segs=20)
-        p.box((s * ENGINE_X * 0.5, CRANK_Y, GEARBOX_Z), (ENGINE_X, 0.45, 0.36), "M_EngineCast")
-    p.box((0.0, (FY + 0.0) * 0.5, GEARBOX_Z), (0.56, -FY, 0.4), "M_EngineCast")
-    p.cyl((0.0, 0.0, gz0), (0.0, 0.0, gz1), 0.28, "M_EngineCast", segs=20)
-    for k in range(5):
-        y = FY + 0.2 + k * 0.22
-        p.box((0.0, y, gz0 - 0.01), (0.6, 0.02, 0.02), "M_EngineCast")
-    p.box((0.0, FY + 0.03, GEARBOX_Z), (2.4, 0.06, 0.5), "M_Steel")
-    # Propeller shaft out through the tail.
-    p.cyl((0.0, 0.0, gz1), (0.0, 0.0, PROP_Z - 0.15), 0.07, "M_Steel", segs=14)
-    # A clutch lever per engine, on a notched quadrant, red knobs.
-    for s in (-1.0, 1.0):
-        x = s * 0.42
-        p.box((x, -0.62, gz0 - 0.02), (0.02, 0.22, 0.16), "M_Steel")
-        p.strut((x + s * 0.02, -0.66, gz0 - 0.02), (x + s * 0.02, -0.02, gz0 - 0.18), 0.022, "M_Steel")
-        p.cyl((x + s * 0.02, -0.02, gz0 - 0.18), (x + s * 0.02, 0.06, gz0 - 0.2), 0.03, "M_Red", segs=10)
-    # Oil tank on the aft wall above the gearbox.
-    p.cyl((-0.9, 0.58, IN_Z - 0.2), (0.9, 0.58, IN_Z - 0.2), 0.16, "M_Steel", segs=16)
-    for s in (-1.0, 1.0):
-        p.strut((s * 0.7, 0.42, IN_Z - 0.2), (s * 0.7, -0.62, IN_Z - 0.12), 0.03, "M_Steel")
-        p.strut((s * 0.7, 0.42, IN_Z - 0.2), (s * 0.7, 0.42, IN_Z), 0.03, "M_Steel")
-
-
 def build_prop(p):
     """About the hub (local origin), blades in the x-y plane."""
     p.cyl((0.0, 0.0, -0.16), (0.0, 0.0, 0.16), 0.17, "M_Steel", segs=20)
@@ -521,102 +405,17 @@ def build_prop(p):
     bmesh.ops.recalc_face_normals(p.bm, faces=list(p.bm.faces))
 
 
-# --- Fittings ----------------------------------------------------------------------------------
-def build_interior(p):
-    gz0 = GUN_Z - WIN_HALF
-    # Forward cabinets either side of the engine telegraph, with a wooden top.
-    for s in (1.0, -1.0):
-        xc = s * (0.4 + (IN_X - 0.4) * 0.5)
-        p.box((xc, FY + 0.42, -IN_Z + 0.16), (IN_X - 0.42, 0.84, 0.3), "M_Steel")
-        p.box((xc, FY + 0.86, -IN_Z + 0.17), (IN_X - 0.38, 0.04, 0.34), "M_WoodDark")
-        for k in range(2):
-            p.box((xc, FY + 0.2 + k * 0.36, -IN_Z + 0.315), (IN_X - 0.6, 0.3, 0.01), "M_Gunmetal")
-            p.box((xc, FY + 0.3 + k * 0.36, -IN_Z + 0.325), (0.08, 0.02, 0.02), "M_Brass")
-    # Gauge board on the inboard side: oil pressure, water temperature, fuel; a speaking tube.
-    bx = -0.88
-    p.box((bx, FY + 1.22, -IN_Z + 0.06), (0.8, 0.5, 0.03), "M_WoodDark")
-    for k, gx in enumerate((-0.25, 0.0, 0.25)):
-        c = (bx + gx, FY + 1.27, -IN_Z + 0.08)
-        p.cyl(c, (c[0], c[1], c[2] + 0.03), 0.075, "M_Brass", segs=16)
-        p.cyl((c[0], c[1], c[2] + 0.03), (c[0], c[1], c[2] + 0.034), 0.064, "M_DialFace", segs=16)
-        p.box((c[0] + 0.02, c[1] + 0.015, c[2] + 0.037), (0.045, 0.005, 0.003), "M_EngineBlack")
-    pipe(p, [(-IN_X + 0.08, RY - 0.05, -IN_Z + 0.25), (-IN_X + 0.08, FY + 1.35, -IN_Z + 0.25), (-IN_X + 0.08, FY + 1.35, -IN_Z + 0.5)],
-         0.025, "M_Brass", bend=0.08)
-    p.cyl((-IN_X + 0.08, FY + 1.35, -IN_Z + 0.5), (-IN_X + 0.08, FY + 1.35, -IN_Z + 0.62), 0.03, "M_Brass", segs=12, r2=0.07)
-    # Plain metal seat folded down from the inboard wall.
-    sx, sz = -IN_X + 0.24, -2.95
-    p.box((sx, FY + 0.47, sz), (0.36, 0.025, 0.34), "M_Steel")
-    for dz in (-0.14, 0.14):
-        p.strut((sx + 0.15, FY + 0.46, sz + dz), (sx + 0.12, FY, sz + dz), 0.025, "M_Steel")
-        p.strut((-IN_X + 0.03, FY + 0.47, sz + dz), (-IN_X + 0.03, FY + 0.9, sz + dz), 0.025, "M_Steel")
-    p.box((-IN_X + 0.04, FY + 0.82, sz), (0.02, 0.14, 0.34), "M_Leather")
-    # Fuel and oil cans in the outboard forward corner.
-    p.cyl((1.05, FY, -3.55), (1.05, FY + 0.5, -3.55), 0.14, "M_Red", segs=16)
-    p.cyl((1.05, FY + 0.5, -3.55), (1.05, FY + 0.56, -3.55), 0.04, "M_Brass", segs=8)
-    p.cyl((1.08, FY, -3.15), (1.08, FY + 0.3, -3.15), 0.09, "M_Steel", segs=14)
-    p.strut((1.08, FY + 0.26, -3.08), (1.08, FY + 0.42, -2.98), 0.015, "M_Steel")
-    p.strut((1.08, FY + 0.32, -3.24), (1.08, FY + 0.4, -3.15), 0.012, "M_Steel")
-    # Ammo boxes stacked aft of the gun window.
-    for k in range(3):
-        p.box((1.08, FY + 0.13 + k * 0.25, gz0 + 1.4 + 0.22 + (k % 2) * 0.03), (0.34, 0.24, 0.16), "M_Olive")
-        p.box((1.08, FY + 0.255 + k * 0.25, gz0 + 1.62 + (k % 2) * 0.03), (0.08, 0.012, 0.17), "M_Steel")
-    # Gun window: a leather pad on the sill and the rolled-up canvas shutter under the head.
-    p.box((IN_X - 0.03, SILL_Y + 0.03, GUN_Z), (0.12, 0.06, 2 * WIN_HALF), "M_Leather")
-    p.cyl((IN_X - 0.06, HEAD_Y - 0.06, GUN_Z - WIN_HALF), (IN_X - 0.06, HEAD_Y - 0.06, GUN_Z + WIN_HALF), 0.05, "M_Canvas", segs=12)
-    for dz in (-WIN_HALF + 0.15, WIN_HALF - 0.15):
-        p.strut((IN_X - 0.06, HEAD_Y - 0.1, GUN_Z + dz), (IN_X - 0.06, HEAD_Y - 0.0, GUN_Z + dz), 0.012, "M_Rope")
-    # Fire extinguisher by the door, grab rails either side of it.
-    p.cyl((-IN_X + 0.1, FY + 0.6, -1.4), (-IN_X + 0.1, FY + 1.1, -1.4), 0.06, "M_Red", segs=12)
-    p.cyl((-IN_X + 0.1, FY + 1.1, -1.4), (-IN_X + 0.1, FY + 1.16, -1.4), 0.025, "M_Brass", segs=8)
-    p.box((-IN_X + 0.03, FY + 0.85, -1.4), (0.04, 0.06, 0.1), "M_Steel")
-    for dz in (-DOOR_HALF - 0.12, DOOR_HALF + 0.12):
-        p.cyl((-IN_X + 0.08, FY + 0.6, dz), (-IN_X + 0.08, FY + 1.8, dz), 0.017, "M_Brass", segs=8)
-        for y in (FY + 0.65, FY + 1.75):
-            p.strut((-IN_X + 0.01, y, dz), (-IN_X + 0.08, y, dz), 0.015, "M_Brass")
-    # Fuel lines along both walls at knee height, with clips.
-    for side in (1.0, -1.0):
-        spans = [(-3.85, 3.3)] if side > 0.0 else [(-3.85, -DOOR_HALF - 0.2), (DOOR_HALF + 0.2, 3.3)]
-        for z0, z1 in spans:
-            p.cyl((side * (IN_X - 0.11), FY + 0.32, z0), (side * (IN_X - 0.11), FY + 0.32, z1), 0.014, "M_Copper", segs=8)
-            z = z0 + 0.3
-            while z < z1:
-                p.box((side * (IN_X - 0.08), FY + 0.32, z), (0.06, 0.03, 0.02), "M_Steel")
-                z += 0.6
-    # Caged lamps under the roof.
-    for z in (-2.3, 1.9):
-        p.box((0.0, RY - 0.13, z), (0.1, 0.03, 0.1), "M_Steel")
-        p.cyl((0.0, RY - 0.15, z), (0.0, RY - 0.25, z), 0.05, "M_Bulb", segs=10)
-        for k in range(4):
-            a = math.tau * k / 4 + math.pi / 4
-            p.strut((math.cos(a) * 0.07, RY - 0.14, z + math.sin(a) * 0.07),
-                    (math.cos(a) * 0.07, RY - 0.27, z + math.sin(a) * 0.07), 0.008, "M_Steel")
-
-
-def build_exterior(p):
-    top = RY + SKIN + 0.03
-    # Strut fittings where the grey-box's struts land (z = +-3, on the roof centre line).
-    for z in (-3.0, 3.0):
-        p.box((0.0, top, z), (0.5, 0.06, 0.36), "M_Steel")
-        p.box((0.0, top + 0.08, z), (0.08, 0.14, 0.2), "M_Steel")
-    # Roof walkway strip and handrail stanchions (for the riggers), and a vent.
-    p.box((0.0, top, 0.0), (0.4, 0.02, 5.4), "M_FloorPlate")
-    # Rubbing strakes along the outer bottom edges, and a leather buffer under the belly.
-    for side in (1.0, -1.0):
-        spans = [(-IN_Z, IN_Z)] if side > 0.0 else [(-IN_Z, -DOOR_HALF - 0.05), (DOOR_HALF + 0.05, IN_Z)]
-        for z0, z1 in spans:
-            p.cyl((side * (IN_X + SKIN + 0.02), FY - 0.05, z0), (side * (IN_X + SKIN + 0.02), FY - 0.05, z1), 0.028, "M_WoodDark", segs=8)
-    p.cyl((0.0, BELLY_Y - SKIN - 0.12, -2.4), (0.0, BELLY_Y - SKIN - 0.12, 2.4), 0.14, "M_Leather", segs=16)
-    for z in (-2.4, 2.4):
-        p.cyl((0.0, BELLY_Y - SKIN - 0.12, z), (0.0, BELLY_Y - SKIN - 0.12, z + (0.12 if z > 0 else -0.12)), 0.14, "M_Leather", segs=16, r2=0.04)
-
-
 # --- Build -------------------------------------------------------------------------------------
 PARTS = [("EngineGondola_shell", True), ("EngineGondola_glass", True), ("EngineGondola_frames", False),
          ("EngineGondola_floor", False), ("EngineGondola_engines", False), ("EngineGondola_interior", False),
          ("EngineGondola_exterior", False), ("EngineGondola_prop", False)]
 
 
-def build():
+def build(mirror=False):
+    """Build the module; mirror=True builds the port gondola (mirrored across x, lettering kept
+    readable), exported separately so Godot needn't mirror it with a negative scale."""
+    import detail_kit as dk
+    import gondola_detail as gd
     mats = kit.make_materials()
     coll = bpy.data.collections.get(COLLECTION)
     if coll is None:
@@ -633,11 +432,14 @@ def build():
     build_frames(parts["EngineGondola_frames"])
     build_floor(parts["EngineGondola_floor"])
     for ex in (-ENGINE_X, ENGINE_X):
-        build_engine(parts["EngineGondola_engines"], ex)
-    build_drive(parts["EngineGondola_engines"])
-    build_interior(parts["EngineGondola_interior"])
-    build_exterior(parts["EngineGondola_exterior"])
+        gd.build_engine(parts["EngineGondola_engines"], ex)
+    gd.build_drive(parts["EngineGondola_engines"])
+    gd.build_interior(parts["EngineGondola_interior"])
+    gd.build_exterior(parts["EngineGondola_exterior"])
     build_prop(parts["EngineGondola_prop"])
+    if mirror:
+        for pt in parts.values():
+            dk.mirror_part(pt)
     objs = {n: kit.finish(pt, coll, mats) for n, pt in parts.items()}
     objs["EngineGondola_prop"].location = kit.g2b((0.0, 0.0, PROP_Z))
     sol = objs["EngineGondola_shell"].modifiers.new("Skin", "SOLIDIFY")
@@ -654,14 +456,14 @@ def build():
                       ("HITBOX_engine_outboard", (ENGINE_X, FY + 0.55, ENGINE_Z))):
         e = bpy.data.objects.new(name, None)
         e.empty_display_size = 0.2
-        e.location = kit.g2b(pos)
+        e.location = kit.g2b((-pos[0] if mirror else pos[0], pos[1], pos[2]))
         coll.objects.link(e)
     print("EngineGondola built:", ", ".join("%s %d" % (n, len(o.data.polygons)) for n, o in objs.items()))
     return coll
 
 
-def export(coll):
-    path = os.path.join(kit.repo_root(), "game", "assets", "models", "engine_gondola.glb")
+def export(coll, name="engine_gondola.glb"):
+    path = os.path.join(kit.repo_root(), "game", "assets", "models", name)
     for ob in bpy.context.view_layer.objects:
         ob.select_set(False)
     for ob in coll.objects:
@@ -676,3 +478,4 @@ if __name__ == "__main__":
     c = build()
     if EXPORT:
         export(c)
+        export(build(mirror=True), "engine_gondola_port.glb")

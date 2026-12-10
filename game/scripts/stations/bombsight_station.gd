@@ -1,7 +1,7 @@
 class_name BombsightStation
 extends Station
 
-## The bombsight at the aft end of the bomb bay (DESIGN.md §7.5). The aimer looks straight
+## The bombsight beside the release panel, forward of the bomb bay (DESIGN.md §7.5). The aimer looks straight
 ## through a sight in the hull floor: an eyepiece view, black but for a round lens with
 ## graduated crosshairs. The sight swings so the crosshairs sit where a bomb let go now would
 ## land: on an island top under the ship if there is one, else on the fog floor.
@@ -39,6 +39,9 @@ func _init() -> void:
 func _build() -> void:
 	var metal := GreyboxBuilder.make_material(Color(0.25, 0.27, 0.28), 0.8, 0.45)
 	var brass := GreyboxBuilder.make_material(Color(0.78, 0.6, 0.3), 1.0, 0.35)
+	# Modelled sight on its column (build_station_props.py); the grey-box below is the fallback.
+	if StationArt.add(self, "Bombsight_body") != null:
+		return
 	var post := MeshInstance3D.new()
 	var pm := BoxMesh.new()
 	pm.size = Vector3(0.1, 0.9, 0.1)

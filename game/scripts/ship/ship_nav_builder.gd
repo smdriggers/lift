@@ -184,12 +184,11 @@ func _dorsal(ext: Vector2) -> Dictionary:
 	# Dorsal gun: a short ladder at SHAFT_X from the catwalk up through the envelope.
 	var x := ShipGreybox.SHAFT_SIDE * ShipGreybox.SHAFT_X
 	var y_top := ShipDims.AXIS_Y + ShipDims.hull_radius(zt) + 0.1
-	var l := _ladder(Vector3(x, ShipDims.dorsal_floor_y(zt), zt), Vector3(x, y_top, zt), Vector3(x, y_top, zt + 0.6))
+	# The ladder faces forward: off the top forward of the hole, then in to the platform's centre.
+	var l := _ladder(Vector3(x, ShipDims.dorsal_floor_y(zt), zt), Vector3(x, y_top, zt), Vector3(x, y_top, zt - 0.7))
 	g.connect_points(ids[snappedf(zt, 0.01)], l[0])
-	var round_hole := g.add_point(Vector3(0.0, y_top, zt + 0.6))
-	var plat := g.add_point(Vector3(0.0, y_top, zt - 0.4))
-	g.connect_points(l[1], round_hole)
-	g.connect_points(round_hole, plat)
+	var plat := g.add_point(Vector3(0.0, y_top, zt - 1.0))
+	g.connect_points(l[1], plat)
 	return ids
 
 

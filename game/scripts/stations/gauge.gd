@@ -19,6 +19,9 @@ static func make(p_caption: String, p_radius: float = 0.09) -> Gauge:
 
 
 func _ready() -> void:
+	if StationArt.available():
+		_build_model()
+		return
 	var brass := GreyboxBuilder.make_material(Color(0.78, 0.6, 0.3), 1.0, 0.35)
 	var face := GreyboxBuilder.make_material(Color(0.93, 0.91, 0.84), 0.0, 0.6)
 	var black := GreyboxBuilder.make_material(Color(0.08, 0.08, 0.08), 0.2, 0.5)
@@ -52,6 +55,28 @@ func _ready() -> void:
 	label.mesh = text
 	label.material_override = GreyboxBuilder.make_material(Color(0.15, 0.12, 0.08), 0.0, 0.9)
 	label.position = Vector3(0.0, -radius * 0.45, 0.02)
+	add_child(label)
+	set_fraction(0.5)
+
+
+## The modelled gauge (build_station_props.py, radius 0.09), scaled to this one's radius.
+func _build_model() -> void:
+	var k := radius / 0.09
+	StationArt.add(self, "Gauge_body", Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO))
+	_needle = Node3D.new()
+	_needle.position = Vector3(0.0, 0.0, 0.022 * k)
+	_needle.scale = Vector3.ONE * k
+	add_child(_needle)
+	StationArt.add(_needle, "Gauge_needle")
+	var text := TextMesh.new()
+	text.text = caption
+	text.font_size = 16
+	text.pixel_size = 0.0012 * k
+	text.depth = 0.0004
+	var label := MeshInstance3D.new()
+	label.mesh = text
+	label.material_override = GreyboxBuilder.make_material(Color(0.15, 0.12, 0.08), 0.0, 0.9)
+	label.position = Vector3(0.0, -radius * 0.63, 0.0185 * k)
 	add_child(label)
 	set_fraction(0.5)
 

@@ -33,8 +33,9 @@ const ROW_Y := [0.2, 0.6, 1.0]
 const STAGGER_Y := 0.2
 ## The release panel stands on the catwalk just forward of the doors.
 const PANEL_Z := BAY_Z - DOOR_HALF_Z - 0.8
-## The bombsight stands on the catwalk just aft of the doors.
-const SIGHT_Z := BAY_Z + DOOR_HALF_Z + 0.5
+## The bombsight stands beside the release panel, just forward of it on the same side, so
+## the aimer can reach the panel from the sight.
+const SIGHT_Z := PANEL_Z - 0.8
 
 class Falling:
 	var pos: Vector3
