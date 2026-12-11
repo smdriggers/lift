@@ -24,11 +24,17 @@ extends Resource
 @export var gunner_retarget_time: float = 2.0
 @export var gunner_fire_cone_deg: float = 2.0
 
-## The solo crew (DESIGN.md §4.2) and where each starts: station names, or "" for a rigger on
-## damage control. [Proposed]
+## The solo crew (DESIGN.md §4.2) and where each starts: station names, "@gondola_N" for
+## engine gondola N's crew, or "" for a rigger on damage control. [Proposed]
 @export var default_posts: PackedStringArray = PackedStringArray([
-	"Engine_0", "Engine_1", "Engine_2", "Engine_3", "ChinTurret", "TopTurret", "", "",
+	"@gondola_0", "@gondola_1", "@gondola_2", "@gondola_3", "ChinTurret", "TopTurret", "", "",
 	"Helm", "Elevator", "Bombsight", ""])
+
+## Gondola crew (DESIGN.md §4.4): they leave the gun to repair their engine once its health
+## falls below this fraction (and then repair it to full unless a fighter comes into the gun's
+## arc), and they check what needs doing this often, s.
+@export var gondola_repair_below: float = 0.6
+@export var gondola_check_interval: float = 0.25
 
 ## AI helmsman (HelmsmanSim): rudder per degree off course, and per deg/s of turn (damping).
 @export var helm_gain: float = 0.06

@@ -51,6 +51,7 @@ extends Node
 ##   --autotest-helm                      from a keel speaking tube: send riggers to the helm and elevator, order a turn and a climb
 ##   --autotest-nav                       crew nav graph: every station reachable, floor under every walked edge
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
+##   --autotest-gondola-crew              gondola 2's AI crew: on the gun, answers the telegraph, repairs a hurt engine, holds the gun under threat
 ##   --autotest-bombsight                 from the bombsight: open the doors, drop a bomb, check it lands on the reticle
 ##   --autotest-target                    line up on a target ring from the bombsight, drop a bomb, check the ring is struck
 ##   --autotest-aimer                     the default crew's bomb aimer opens the doors over ring 0 and strikes it
@@ -192,6 +193,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_nav()
 	if _args.has("autotest-gondola"):
 		_autotest_gondola()
+	if _args.has("autotest-gondola-crew"):
+		_autotest_gondola_crew()
 	if _args.has("autotest-turret"):
 		_autotest_turret()
 	if _args.has("autotest-trim"):
@@ -916,7 +919,10 @@ func _autotest_comms() -> void:
 	await get_tree().create_timer(0.3).timeout
 	var entered := comms.occupant == multiplayer.get_unique_id()
 	var chin := game.bot_for_occupant(st["ChinTurret"].occupant)
-	var eng := game.bot_for_occupant(st["Engine_1"].occupant)
+	var eng: CrewBot = null
+	for b: CrewBot in game.bots():
+		if b.gondola == 1:
+			eng = b
 	var top := game.bot_for_occupant(st["TopTurret"].occupant)
 	var panel_ok := comms.panel_text().contains(chin.crew_name) if chin != null else false
 	# The chin gunner to the (free) nose turret; the gondola 2 engineer to the dorsal gun (a swap).
@@ -930,9 +936,10 @@ func _autotest_comms() -> void:
 		await get_tree().process_frame
 	Engine.time_scale = 1.0
 	var moved: bool = st["NoseTurret"].occupant == chin.occupant_id() and st["ChinTurret"].occupant == 0
-	var swapped: bool = st["TopTurret"].occupant == eng.occupant_id() and st["Engine_1"].occupant == top.occupant_id()
+	var swapped: bool = st["TopTurret"].occupant == eng.occupant_id() and eng.gondola < 0 and top.gondola == 1 \
+		and st["GondolaGun_1"].occupant == top.occupant_id()
 	var ok: bool = entered and panel_ok and moved and swapped
-	print("COMMS_TEST %s entered=%s roster shown=%s chin->nose=%s engine<->dorsal swapped=%s eta=%.0fs" % [
+	print("COMMS_TEST %s entered=%s roster shown=%s chin->nose=%s gondola 2 crew<->dorsal swapped=%s eta=%.0fs" % [
 		"PASS" if ok else "FAIL", entered, panel_ok, moved, swapped, eta])
 	print(comms.panel_text())
 	get_tree().quit(0 if ok else 1)
@@ -1098,7 +1105,8 @@ func _autotest_gondola() -> void:
 	await get_tree().create_timer(0.5).timeout
 	# The bridge rings FLANK (set on the host directly: our one player is busy in the gondola).
 	tele._apply(5)
-	await get_tree().create_timer(sc.engines.ack_delay + 1.5).timeout
+	# Gondola 3's AI crew walk from its gun to the engine controls, then answer after the delay.
+	await get_tree().create_timer(sc.engines.ack_delay + 4.0).timeout
 	var unanswered := sc.reply_setting(0) == EngineSim.DEFAULT_ORDER and sc.reply_setting(2) == 5
 	var throttle0 := sc.engine_throttle(0)
 	engine.submit(4)
@@ -1109,6 +1117,94 @@ func _autotest_gondola() -> void:
 	var ok := inside and engine.occupant == p.peer_id and unanswered and answered
 	print("GONDOLA_TEST %s walked_in=%s pos=%s crewed=%s stand-in answered alone=%s ours waited=%s answered+spooled=%s throttle %.2f->%.2f" % [
 		"PASS" if ok else "FAIL", inside, p.position, engine.occupant == p.peer_id, sc.reply_setting(2) == 5, unanswered, answered, throttle0, sc.engine_throttle(0)])
+	get_tree().quit(0 if ok else 1)
+
+
+## Polls `cond` every 0.1 s (game time) for up to `timeout` s; true once it holds.
+func _wait_for(cond: Callable, timeout: float) -> bool:
+	var t := 0.0
+	while t < timeout:
+		if cond.call():
+			return true
+		await get_tree().create_timer(0.1).timeout
+		t += 0.1
+	return bool(cond.call())
+
+
+## The default crew's gondola 2 hand (DESIGN.md §4.4): starts on the gun; answers a telegraph
+## order at the engine controls and goes back to the gun while the engines spool up; leaves a
+## lightly damaged engine alone but repairs a badly damaged one to full; and with a fighter in
+## the gun's field of fire, stays on the gun and lets an order wait, but leaves it for a fire.
+func _autotest_gondola_crew() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var st := game.ship.stations
+	var sc := game.ship_controller
+	var ed := game.engine_damage
+	var i := 1
+	var gun := st["GondolaGun_1"] as TurretStation
+	var eng := st["Engine_1"] as EngineStation
+	var tele := st["Telegraph_Starboard"] as TelegraphStation
+	var bot: CrewBot = null
+	for b: CrewBot in game.bots():
+		if b.gondola == i:
+			bot = b
+	if bot == null:
+		print("GONDOLA_CREW_TEST FAIL nobody crews gondola 2")
+		get_tree().quit(1)
+		return
+	Engine.time_scale = 4.0
+	var on_gun := await _wait_for(func() -> bool: return gun.occupant == bot.occupant_id(), 10.0)
+	# An order: the bot goes to the engine controls, answers, and returns to the gun.
+	tele._apply(5)
+	var at_controls := await _wait_for(func() -> bool: return eng.occupant == bot.occupant_id(), 10.0)
+	var answered := await _wait_for(func() -> bool: return sc.reply_setting(i) == 5, 10.0)
+	var back := await _wait_for(func() -> bool: return gun.occupant == bot.occupant_id(), 10.0)
+	var spooled := await _wait_for(func() -> bool: return sc.engine_throttle(i) > 0.99, 15.0)
+	spooled = spooled and eng.occupant == 0
+	# Light damage: left alone. Heavy damage: repaired to full, then back to the gun.
+	ed.sim.health[i] = ed.data.max_health * (bot.data.gondola_repair_below + 0.2)
+	await get_tree().create_timer(3.0).timeout
+	var ignored_light := gun.occupant == bot.occupant_id() and bot.gondola_task == "gun"
+	ed.sim.health[i] = ed.data.max_health * (bot.data.gondola_repair_below - 0.2)
+	var went_repair := await _wait_for(func() -> bool: return bot.gondola_task == "repair", 5.0)
+	var repaired := await _wait_for(func() -> bool: return ed.health_fraction(i) > 0.999, 40.0)
+	var back2 := await _wait_for(func() -> bool: return gun.occupant == bot.occupant_id(), 10.0)
+	# A fighter held in the gun's field of fire, 400 m out and a little below: the bot stays on
+	# the gun and the next order waits until it's gone.
+	var side: float = (ShipGreybox.ENGINE_GONDOLAS[i] as Vector2).x
+	var offset := gun.global_position + Vector3(side * 400.0, -40.0, 0.0)
+	game.spawn_fighter(9001, ShipFrame.ship_to_world_point(sc.display_pose, offset), 0.0, 1)
+	await get_tree().physics_frame
+	var f := game.enemies.get_node_or_null("Fighter_9001") as Fighter
+	# Held at the same spot off the beam, flying along with the ship.
+	var hold := func() -> void:
+		if is_instance_valid(f):
+			f.position = ShipFrame.ship_to_world_point(sc.display_pose, offset)
+			f.velocity = sc.net_velocity
+	if f != null:
+		f.hp = 1.0e9
+		f.set_physics_process(false)
+		get_tree().physics_frame.connect(hold)
+	await get_tree().physics_frame
+	var in_field := gun.fighter_in_field(bot.data.gunner_range)
+	tele._apply(2)
+	var left := await _wait_for(func() -> bool: return gun.occupant != bot.occupant_id(), 8.0)
+	var held := not left and sc.reply_setting(i) == 5
+	# A fire beats the gun: out it goes, then back on the gun while the order still waits.
+	ed.sim.ignite(i)
+	var to_fire := await _wait_for(func() -> bool: return bot.gondola_task == "fire", 3.0)
+	var fire_out := await _wait_for(func() -> bool: return not ed.is_burning(i), 15.0)
+	var back3 := await _wait_for(func() -> bool: return gun.occupant == bot.occupant_id(), 10.0)
+	var still_waits := sc.reply_setting(i) == 5
+	if f != null:
+		get_tree().physics_frame.disconnect(hold)
+		f.queue_free()
+	var answered2 := await _wait_for(func() -> bool: return sc.reply_setting(i) == 2, 15.0)
+	Engine.time_scale = 1.0
+	var ok := on_gun and at_controls and answered and back and spooled and ignored_light and went_repair and repaired and back2 \
+		and in_field and held and to_fire and fire_out and back3 and still_waits and answered2
+	print("GONDOLA_CREW_TEST %s %s on gun=%s to controls=%s answered=%s back to gun=%s spooled unattended=%s light damage ignored=%s repairs heavy=%s repaired=%s back=%s fighter in field=%s held the gun=%s left it for a fire=%s fire out=%s back=%s order waited=%s answered after=%s (%s)" % [
+		"PASS" if ok else "FAIL", bot.crew_name, on_gun, at_controls, answered, back, spooled, ignored_light, went_repair, repaired, back2, in_field, held, to_fire, fire_out, back3, still_waits, answered2, bot.net_task])
 	get_tree().quit(0 if ok else 1)
 
 

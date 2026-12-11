@@ -9,6 +9,9 @@ extends RefCounted
 ## Crew per gondola:
 ## - CREW_STANDIN: acknowledges by itself after ack_delay (stand-in for AI crew until M4).
 ## - CREW_MANUAL: a player at the gondola's engine station sets the reply with set_reply().
+## - CREW_PRESENT: someone is in the gondola but not at the reply handle (an AI gondola crew
+##   member at the gun, say). New orders wait for them; the engines keep running up to the
+##   setting already acknowledged.
 ## - CREW_NONE: nobody there. The gondola holds its last throttle (DESIGN.md §6.1 [Decided]).
 
 const SETTING_NAMES := ["ASTERN", "STOP", "SLOW", "HALF", "FULL", "FLANK"]
@@ -17,6 +20,7 @@ const DEFAULT_ORDER := 3
 const CREW_NONE := 0
 const CREW_STANDIN := 1
 const CREW_MANUAL := 2
+const CREW_PRESENT := 3
 
 var ack_delay: float = 2.0
 var throttle_rate: float = 0.25
@@ -62,7 +66,7 @@ func step(dt: float) -> void:
 		if crew[i] == CREW_NONE:
 			_timers[i] = 0.0
 			continue
-		if crew[i] == CREW_MANUAL:
+		if crew[i] == CREW_MANUAL or crew[i] == CREW_PRESENT:
 			_timers[i] = 0.0
 		elif acks[i] != orders[i]:
 			_timers[i] += dt

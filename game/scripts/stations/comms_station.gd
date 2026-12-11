@@ -11,9 +11,12 @@ extends Station
 ## elevator wheel steers for the standing order (WheelStation, HelmsmanSim). Sending a bot to
 ## a post another bot holds swaps them.
 
-## Pseudo-posts: stand by on the keel amidships; damage control (patch, extinguish, repair).
+## Pseudo-posts: stand by on the keel amidships; damage control (patch, extinguish, repair);
+## crew an engine gondola ("@gondola_N": answer its telegraph, man its gun, keep its engines
+## going, as needed; CrewBot).
 const POST_KEEL := "@keel"
 const POST_REPAIR := "@repair"
+const POST_GONDOLA := "@gondola_"
 const COURSE_STEP := 10.0
 const ALTITUDE_STEP := 50.0
 
@@ -38,10 +41,13 @@ func posts() -> PackedStringArray:
 		return out
 	var names: Array = []
 	for n: String in g.ship.stations:
-		# No AI bomb aimer yet: the release panel isn't a post.
-		if not (g.ship.stations[n] is CommsStation or g.ship.stations[n] is BombReleaseStation):
+		# No AI bomb aimer yet: the release panel isn't a post. A gondola's engine controls and
+		# gun aren't posts either: its crew work both (POST_GONDOLA).
+		if not (g.ship.stations[n] is CommsStation or g.ship.stations[n] is BombReleaseStation or n.begins_with("Engine_") or n.begins_with("GondolaGun_")):
 			names.append(n)
 	names.sort_custom(func(a: String, b: String) -> bool: return _post_rank(a) < _post_rank(b) or (_post_rank(a) == _post_rank(b) and a < b))
+	for i: int in ShipGreybox.ENGINE_GONDOLAS.size():
+		out.append(POST_GONDOLA + str(i))
 	for n: String in names:
 		out.append(n)
 	out.append(POST_REPAIR)
@@ -50,11 +56,15 @@ func posts() -> PackedStringArray:
 
 
 static func _post_rank(n: String) -> int:
-	if n.begins_with("Engine_"):
-		return 0
-	if n.ends_with("Turret") or n.begins_with("GondolaGun"):
-		return 1
-	return 2
+	return 1 if n.ends_with("Turret") else 2
+
+
+## The gondola a post crews (POST_GONDOLA + index), or -1.
+static func gondola_of_post(post: String) -> int:
+	if not post.begins_with(POST_GONDOLA):
+		return -1
+	var tail := post.substr(POST_GONDOLA.length())
+	return int(tail) if tail.is_valid_int() else -1
 
 
 func post_label(post: String) -> String:
@@ -62,6 +72,9 @@ func post_label(post: String) -> String:
 		return "stand by on the keel"
 	if post == POST_REPAIR:
 		return "damage control"
+	var gondola := gondola_of_post(post)
+	if gondola >= 0:
+		return "crew gondola %d (%s)" % [gondola + 1, "port" if (ShipGreybox.ENGINE_GONDOLAS[gondola] as Vector2).x < 0.0 else "starboard"]
 	var st := game().ship.stations.get(post) as Station
 	return st.display_name if st != null else post
 
@@ -203,14 +216,23 @@ func _apply(v: Variant) -> void:
 	if post == POST_REPAIR:
 		b.start_damage_control()
 		return
+	var gondola := gondola_of_post(post)
+	if gondola >= 0:
+		if gondola < ShipGreybox.ENGINE_GONDOLAS.size():
+			b.assign_gondola(gondola)
+		return
 	var st := g.ship.stations.get(post) as Station
 	if st == null or st is CommsStation:
 		return
-	# Another bot at that post (or on its way) swaps with this one.
+	# Another bot at that post (or on its way) swaps with this one: it takes this one's
+	# post, or its gondola.
 	var old_post := b.target_station
+	var old_gondola := b.gondola
 	for other: CrewBot in g.bots():
-		if other != b and other.target_station == st:
-			if old_post != null:
+		if other != b and other.gondola < 0 and other.target_station == st:
+			if old_gondola >= 0:
+				other.assign_gondola(old_gondola)
+			elif old_post != null:
 				other.send_to_station(String(old_post.name))
 			else:
 				other.stand_by_on_keel()

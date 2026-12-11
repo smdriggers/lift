@@ -288,7 +288,7 @@ func _bot_aim(delta: float, crew: CrewData) -> void:
 		var best_d := crew.gunner_range
 		for f: Fighter in g.alive_fighters():
 			var d := f.position.distance_to(me)
-			if d < best_d:
+			if d < best_d and in_field_of_fire(f.position):
 				best_d = d
 				_bot_target = f
 		var err := deg_to_rad(crew.gunner_aim_error_deg)
@@ -298,6 +298,27 @@ func _bot_aim(delta: float, crew: CrewData) -> void:
 	var d := _bot_target.position.distance_to(me)
 	var miss := _bot_offset * d
 	_autogun_on_target = aim_at_world(_bot_target.position + miss, _bot_target.velocity) < crew.gunner_fire_cone_deg
+
+
+## Is a world-space point inside the arc this mount can traverse and elevate through?
+func in_field_of_fire(world_pos: Vector3) -> bool:
+	var pose := game().ship_controller.display_pose
+	var to := world_pos - pose * global_position
+	if to.length_squared() < 0.01:
+		return false
+	var dir_local := global_transform.basis.inverse() * ShipFrame.world_to_ship_dir(pose, to.normalized())
+	var yaw := atan2(-dir_local.x, -dir_local.z)
+	var pitch := asin(clampf(dir_local.normalized().y, -1.0, 1.0))
+	return absf(yaw) <= deg_to_rad(gun.yaw_limit_deg) and pitch >= deg_to_rad(gun.pitch_min_deg) and pitch <= deg_to_rad(gun.pitch_max_deg)
+
+
+## Is a live fighter within `range_m` and inside this mount's field of fire?
+func fighter_in_field(range_m: float) -> bool:
+	var me := game().ship_controller.display_pose * global_position
+	for f: Fighter in game().alive_fighters():
+		if f.position.distance_to(me) <= range_m and in_field_of_fire(f.position):
+			return true
+	return false
 
 
 func hud_text() -> String:

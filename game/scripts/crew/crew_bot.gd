@@ -118,6 +118,7 @@ func apply_damage(amount: float) -> bool:
 		return false
 	_leave_station()
 	_end_damage_control()
+	_end_gondola()
 	target_station = null
 	walker.set_path(position, game.nav.g, PackedInt64Array())
 	net_task = "killed"
@@ -137,11 +138,18 @@ func hit_centres() -> Array[Vector3]:
 
 ## Host: go and crew `station_name`. False if there's no way there.
 func send_to_station(station_name: String) -> bool:
+	if not game.ship.stations.has(station_name) or not game.nav.station_points.has(station_name):
+		return false
+	_end_damage_control()
+	_end_gondola()
+	return _go_station(station_name)
+
+
+func _go_station(station_name: String) -> bool:
 	var st := game.ship.stations.get(station_name) as Station
 	if st == null or not game.nav.station_points.has(station_name):
 		return false
 	_leave_station()
-	_end_damage_control()
 	if not _go(game.nav.station_points[station_name]):
 		return false
 	_stepping_aside = false
@@ -169,7 +177,139 @@ func stand_by_on_keel() -> bool:
 ## Host (comms order): stand by on the keel, off any duty.
 func order_keel() -> void:
 	_end_damage_control()
+	_end_gondola()
 	stand_by_on_keel()
+
+
+# --- Gondola crew (DESIGN.md §4.4) ----------------------------------------------------
+
+## Host: the engine gondola this bot crews (0-3), or -1. Gondola crew aren't tied to one
+## station: they take on whatever the gondola needs, most urgent first (_gondola_pick).
+var gondola: int = -1
+## What they're doing there: "gun", "telegraph", "fire", "repair" or "standby".
+var gondola_task: String = ""
+var _g_check: float = 0.0
+
+
+func assign_gondola(i: int) -> void:
+	_leave_station()
+	_end_damage_control()
+	target_station = null
+	_stepping_aside = false
+	gondola = i
+	gondola_task = ""
+	_g_check = 0.0
+	net_task = "to gondola %d" % (i + 1)
+
+
+func _end_gondola() -> void:
+	if gondola >= 0:
+		_drop_job()
+	gondola = -1
+	gondola_task = ""
+
+
+## The job a gondola task takes up, so two of the gondola's crew never do the same one.
+static func _gondola_claim(task: String) -> String:
+	return "engine" if task == "fire" or task == "repair" else task
+
+
+## What gondola crew should be doing now:
+## - Put out an engine fire first, even off the gun.
+## - Never leave the gun for anything else while a fighter is in its field of fire, and go
+##   straight back to it from a fire.
+## - Otherwise, in order: answer a telegraph order nobody has
+##   answered; repair the engine once it's below `gondola_repair_below` (and on to full,
+##   unless a fighter comes into the free gun's arc); man the gun; stand by in the aisle.
+## Crew mates sharing the gondola split the jobs; a job a player is doing is theirs.
+func _gondola_pick() -> String:
+	var i := gondola
+	var gun := game.ship.stations.get("GondolaGun_%d" % i) as TurretStation
+	var eng := game.ship.stations.get("Engine_%d" % i) as EngineStation
+	var ed := game.engine_damage
+	var sc := game.ship_controller
+	var me := occupant_id()
+	var taken := {}
+	for b: CrewBot in game.bots():
+		if b != self and b.gondola == i and b.gondola_task != "":
+			taken[_gondola_claim(b.gondola_task)] = true
+	if ed.is_burning(i) and not taken.has("engine"):
+		return "fire"
+	var threat := gun != null and not gun.is_disabled() and gun.fighter_in_field(data.gunner_range)
+	# On the gun, on the way to it, or just done with a fire (the one thing that takes them off
+	# it): stay, or go back, while there's a fighter to shoot at.
+	if threat and (gun.occupant == me or (gun.occupant == 0 and (gondola_task == "gun" or gondola_task == "fire"))):
+		return "gun"
+	var wants: Array[String] = []
+	if eng != null and (eng.occupant == 0 or eng.occupant == me) and sc.ordered_setting(i) != sc.reply_setting(i):
+		wants.append("telegraph")
+	var health := ed.health_fraction(i)
+	if not ed.is_burning(i) and health < 0.999:
+		var topping_up := gondola_task == "repair" and not (threat and gun.occupant == 0)
+		if health < data.gondola_repair_below or topping_up:
+			wants.append("repair")
+	if gun != null and (gun.occupant == 0 or gun.occupant == me):
+		wants.append("gun")
+	for w: String in wants:
+		if not taken.has(_gondola_claim(w)):
+			return w
+	return "standby"
+
+
+func _gondola_step(delta: float) -> void:
+	_g_check -= delta
+	if _g_check <= 0.0:
+		_g_check = data.gondola_check_interval
+		var want := _gondola_pick()
+		if want != gondola_task or _gondola_stalled():
+			_gondola_start(want)
+		net_task = _gondola_text()
+	if (gondola_task == "fire" or gondola_task == "repair") and walker.done():
+		_work_job(delta)
+
+
+## Sent to a station but not there and not on the way (no path, or it was taken and freed).
+func _gondola_stalled() -> bool:
+	if not walker.done() or (gondola_task != "gun" and gondola_task != "telegraph"):
+		return false
+	return crewing() == null and (target_station == null or target_station.occupant == 0)
+
+
+func _gondola_start(task: String) -> void:
+	_drop_job()
+	gondola_task = task
+	var i := gondola
+	match task:
+		"gun":
+			_go_station("GondolaGun_%d" % i)
+		"telegraph":
+			_go_station("Engine_%d" % i)
+		"fire", "repair":
+			_leave_station()
+			target_station = null
+			var stand := game.engine_damage.work_point(i)
+			if _go(game.nav.g.attach_point(stand)):
+				_job = [game.engine_damage, i, stand, 0]
+				var key := _job_key(game.engine_damage, i)
+				if not game.job_claims.has(key):
+					game.job_claims[key] = bot_id
+		_:
+			_leave_station()
+			target_station = null
+			_go(game.nav.g.attach_point(game.engine_damage.work_point(i)))
+
+
+func _gondola_text() -> String:
+	var what := "standing by"
+	match gondola_task:
+		"gun":
+			what = "on the gun" if crewing() != null else "to the gun"
+		"telegraph":
+			what = "answering the telegraph" if crewing() != null else "to the engine controls"
+		"fire", "repair":
+			var prompt := String(game.engine_damage.hold_prompt(gondola))
+			what = ("working: %s" if _at_job else "to %s") % prompt
+	return "gondola %d: %s" % [gondola + 1, what]
 
 
 # --- Damage control (DESIGN.md §8) ----------------------------------------------------
@@ -186,6 +326,7 @@ var _dc_idle: bool = false
 
 
 func start_damage_control() -> void:
+	_end_gondola()
 	_leave_station()
 	target_station = null
 	_stepping_aside = false
@@ -226,18 +367,26 @@ func _dc_step(delta: float) -> void:
 			stand_by_on_keel()
 			net_task = "damage control: standing by"
 		return
+	if _work_job(delta):
+		net_task = "working: %s" % _job[0].call(&"hold_prompt", _job[1])
+
+
+## Works the current hold-E job as a player would (the same hold time). True while working.
+func _work_job(delta: float) -> bool:
+	if _job.is_empty():
+		return false
 	var node: Node = _job[0]
 	var id: int = _job[1]
 	if not node.call(&"hold_available", id):
 		_drop_job()
-		return
+		return false
 	if not _at_job:
-		return
+		return false
 	_job_time += delta
-	net_task = "working: %s" % node.call(&"hold_prompt", id)
 	if _job_time >= float(node.call(&"hold_time", id)):
 		_job_time = 0.0
 		node.call(&"hold_done", id)
+	return true
 
 
 ## Takes the most urgent unclaimed job, nearest first; false if there's none it can reach.
@@ -301,7 +450,8 @@ func _physics_process(delta: float) -> void:
 		if _body_time >= data.body_time:
 			queue_free()
 		return
-	if not walker.done():
+	var walking := not walker.done()
+	if walking:
 		walker.advance(delta)
 		position = walker.position
 		var h := walker.heading()
@@ -310,6 +460,10 @@ func _physics_process(delta: float) -> void:
 		net_climbing = walker.climbing()
 		if walker.done():
 			_arrived()
+	if gondola >= 0:
+		_gondola_step(delta)
+	elif walking:
+		pass
 	elif damage_control:
 		_dc_step(delta)
 	elif target_station != null and crewing() == null:
@@ -319,7 +473,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _arrived() -> void:
-	if damage_control:
+	if damage_control or (gondola >= 0 and not _job.is_empty()):
 		_at_job = not _job.is_empty()
 		return
 	if _stepping_aside:
@@ -353,7 +507,7 @@ func _stand_by(delta: float) -> void:
 	_standby_check = 0.5
 	var st_name := String(target_station.name)
 	if target_station.occupant == 0:
-		send_to_station(st_name)
+		_go_station(st_name)
 		return
 	net_task = "standing by at %s" % target_station.display_name
 	var g := game.nav.g
