@@ -8,3 +8,4 @@ shadow_distance = 30.0
 lamp_fade_distance = 30.0
 bridge_lamp = Vector3(0.9, 5, 1)
 shaft_lamp = Vector3(0.7, 4, 1)
+day_dim = 0.3

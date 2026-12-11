@@ -20,6 +20,14 @@ const WORLD_LAYER := 1 << 4
 ## its own (ship_art_import.gd sets it), so lights and probes can treat the outside apart from
 ## the inside.
 const EXTERIOR_LAYER := 1 << 5
+## Art inside the hull's cover (keel, gas cells, frames, ladders, catwalks), on this layer alone
+## (ship_art_import.gd sets it). It all sits in the cover's shadow, so its own shadows from the
+## sun and the sky fill lights could never show: their shadow_caster_mask is SKY_CASTER_MASK,
+## which leaves it out. It must be on no other layer: a mesh casts if any of its layers is in
+## the mask. It was most of what those five lights drew into their shadow maps.
+const HULL_INTERIOR_LAYER := 1 << 6
+## Shadow caster mask for the sun and the sky fill lights: everything but the hull's interior.
+const SKY_CASTER_MASK := 0xFFFFF & ~HULL_INTERIOR_LAYER
 ## Light cull mask for the ship's lamps: the ship only.
 const LAMP_MASK := 0xFFFFF & ~(NO_LAMP_LAYER | WORLD_LAYER)
 

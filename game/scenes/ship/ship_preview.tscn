@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ship/ship.tscn" id="2"]
 [ext_resource type="Environment" path="res://assets/data/sky_environment.tres" id="3"]
 [ext_resource type="Script" path="res://scripts/world/sky_fill.gd" id="4"]
+[ext_resource type="CameraAttributesPractical" path="res://assets/data/camera_exposure.tres" id="5"]
 
 [node name="ShipPreview" type="Node3D"]
 script = ExtResource("1")
@@ -13,6 +14,7 @@ editor_description = "The sun (the moon by night). Changing hour, clouds or stor
 transform = Transform3D(1, 0, 0, 0, 0.5735765, 0.8191520, 0, -0.8191520, 0.5735765, 0, 0, 0)
 light_angular_distance = 2.5
 shadow_enabled = true
+shadow_caster_mask = 1048511
 directional_shadow_split_1 = 0.02
 directional_shadow_split_2 = 0.08
 directional_shadow_split_3 = 0.3
@@ -27,6 +29,7 @@ script = ExtResource("4")
 light_energy = 0.35
 light_specular = 0.0
 shadow_enabled = true
+shadow_caster_mask = 1048511
 shadow_blur = 4.0
 directional_shadow_mode = 0
 directional_shadow_max_distance = 150.0
@@ -36,6 +39,7 @@ sky_mode = 1
 light_energy = 0.35
 light_specular = 0.0
 shadow_enabled = true
+shadow_caster_mask = 1048511
 shadow_blur = 4.0
 directional_shadow_mode = 0
 directional_shadow_max_distance = 150.0
@@ -45,6 +49,7 @@ sky_mode = 1
 light_energy = 0.35
 light_specular = 0.0
 shadow_enabled = true
+shadow_caster_mask = 1048511
 shadow_blur = 4.0
 directional_shadow_mode = 0
 directional_shadow_max_distance = 150.0
@@ -54,6 +59,7 @@ sky_mode = 1
 light_energy = 0.35
 light_specular = 0.0
 shadow_enabled = true
+shadow_caster_mask = 1048511
 shadow_blur = 4.0
 directional_shadow_mode = 0
 directional_shadow_max_distance = 150.0
@@ -62,5 +68,6 @@ sky_mode = 1
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 editor_description = "The game's environment (assets/data/sky_environment.tres, also used by the level): ambient light, SSAO, SSIL, glow, tonemapping and fog. Edits here are the game's."
 environment = ExtResource("3")
+camera_attributes = ExtResource("5")
 
 [node name="Ship" parent="." instance=ExtResource("2")]
