@@ -258,7 +258,7 @@ func _climb(input: Vector2, wish: Vector3, speed: float, looking_down: bool) -> 
 	# Pushing towards the rungs only climbs, unless we're at the top and stepping off.
 	var facing := _ladder_facing()
 	var area := _ladders[_ladders.size() - 1]
-	var near_top := position.y >= float(area.get_meta(&"top", INF)) - 1.15
+	var near_top := position.y >= (area as Ladder).top - 1.15
 	var along := horizontal.dot(facing)
 	if along > 0.0 and not near_top:
 		horizontal -= facing * along
@@ -274,7 +274,7 @@ func _facing_ladder() -> bool:
 func _ladder_facing() -> Vector3:
 	if _ladders.is_empty():
 		return Vector3.ZERO
-	return _ladders[_ladders.size() - 1].get_meta(&"facing", Vector3.ZERO)
+	return (_ladders[_ladders.size() - 1] as Ladder).facing
 
 
 func ladder_entered(area: Area3D) -> void:

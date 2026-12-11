@@ -38,15 +38,6 @@ EXPORT = "--export" in sys.argv
 COLLECTION = "GasCells"
 
 SKINS = ("M_CellSkinA", "M_CellSkinB", "M_CellSkinC")
-kit.MATS.update({
-    # Linear colours (glTF): about the grey-box's tan, sRGB (0.74, 0.68, 0.56), give or take a little.
-    "M_CellSkinA": ((0.48, 0.39, 0.25), 0.0, 0.95, 0.0, False),
-    "M_CellSkinB": ((0.45, 0.36, 0.225), 0.0, 0.95, 0.0, False),
-    "M_CellSkinC": ((0.5, 0.415, 0.27), 0.0, 0.95, 0.0, False),
-    "M_CellPatch": ((0.33, 0.25, 0.15), 0.0, 0.95, 0.0, False),
-    "M_Cord": ((0.6, 0.55, 0.42), 0.0, 1.0, 0.0, False),
-    "M_Stencil": ((0.34, 0.12, 0.08), 0.0, 0.9, 0.0, False),
-})
 
 PITCH = 1.6      # diamond size of the net (m)
 DEPTH = 0.07     # how far the creases sit in from the pillows' crowns
@@ -404,3 +395,4 @@ if __name__ == "__main__":
     c = build()
     if EXPORT:
         export(c)
+        kit.save_blend("gas_cells")

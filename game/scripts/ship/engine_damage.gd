@@ -4,9 +4,9 @@ extends Node3D
 ## Engine damage, fire and repair in the four engine gondolas (DESIGN.md §8 [Proposed]).
 ## Lives in ship space. The host owns the EngineDamageSim, feeds each engine's power to EngineSim
 ## and replicates health and fires. Crew fight a fire and repair the engine by holding E on the
-## engine block.
-
-const FIRE_COLOR := Color(1.0, 0.45, 0.12)
+## engine block. Its parts are nodes in ship.tscn, per gondola i: `Fire_i` and `Smoke_i` (emitters
+## over both engine blocks, on while it burns), `FireLight_i`, and the blocks' hold-E volumes
+## `EngineBlock_i_0` and `EngineBlock_i_1`.
 
 var game: Game
 var data: EngineDamageData
@@ -43,97 +43,19 @@ func _ready() -> void:
 	sync.replication_config = cfg
 	add_child(sync)
 	for i: int in ShipGreybox.ENGINE_GONDOLAS.size():
-		_build_engine(i)
+		_fires.append(get_node("Fire_%d" % i) as Node3D)
+		_smokes.append(get_node("Smoke_%d" % i) as Node3D)
+		_lights.append(get_node("FireLight_%d" % i) as OmniLight3D)
+		# Both engines share one health (the gondola's power plant); either block is a hold-E target.
+		for k: int in 2:
+			var area := get_node("EngineBlock_%d_%d" % [i, k]) as Area3D
+			area.set_meta(&"hold", self)
+			area.set_meta(&"hold_id", i)
 
 
 ## Ship-space centre of gondola i's outboard engine block.
 func engine_block_centre(i: int) -> Vector3:
 	return game.ship.engine_blocks(i)[1]
-
-
-func _build_engine(i: int) -> void:
-	# Both engines share one health (the gondola's power plant); either block is a hold-E target.
-	var fire_root := Node3D.new()
-	var smoke_root := Node3D.new()
-	add_child(fire_root)
-	add_child(smoke_root)
-	var blocks := game.ship.engine_blocks(i)
-	for k: int in blocks.size():
-		var p: Vector3 = blocks[k]
-		var area := Area3D.new()
-		area.name = "EngineBlock_%d_%d" % [i, k]
-		area.collision_layer = Station.INTERACT_LAYER
-		area.collision_mask = 0
-		area.monitoring = false
-		area.set_meta(&"hold", self)
-		area.set_meta(&"hold_id", i)
-		area.position = p
-		var cs := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = ShipGreybox.ENGINE_BLOCK_SIZE + Vector3(0.1, 0.1, 0.1)
-		cs.shape = box
-		area.add_child(cs)
-		add_child(area)
-		var fire := _particles(Vector3(0.5, 0.1, 2.4), FIRE_COLOR * 1.6, 0.6, 1.2, 30, true)
-		fire.position = p + Vector3(0.0, 0.6, 0.0)
-		fire_root.add_child(fire)
-		var smoke := _particles(Vector3(0.5, 0.1, 2.0), Color(0.12, 0.11, 0.1, 0.7), 2.5, 0.9, 18, false)
-		smoke.position = p + Vector3(0.0, 0.65, 0.0)
-		smoke_root.add_child(smoke)
-	_fires.append(fire_root)
-	_smokes.append(smoke_root)
-	var light := OmniLight3D.new()
-	light.light_color = FIRE_COLOR
-	light.omni_range = 4.0
-	light.position = (blocks[0] + blocks[1]) * 0.5 + Vector3(0.0, 1.0, 0.0)
-	light.visible = false
-	add_child(light)
-	_lights.append(light)
-
-
-func _particles(extents: Vector3, color: Color, life: float, rise: float, amount: int, additive: bool) -> CPUParticles3D:
-	# A soft round puff rather than a hard square.
-	var puff := Gradient.new()
-	puff.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
-	puff.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = puff
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(0.5, 0.0)
-	tex.width = 32
-	tex.height = 32
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_texture = tex
-	if additive:
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.vertex_color_use_as_albedo = true
-	mat.disable_fog = true
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.35, 0.35)
-	quad.material = mat
-	var ps := CPUParticles3D.new()
-	ps.mesh = quad
-	ps.amount = amount
-	ps.lifetime = life
-	ps.emitting = false
-	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	ps.emission_box_extents = extents * 0.5
-	ps.direction = Vector3.UP
-	ps.spread = 15.0
-	ps.gravity = Vector3(0.0, rise, 0.0)
-	ps.initial_velocity_min = 0.2
-	ps.initial_velocity_max = 0.6
-	ps.scale_amount_min = 0.6
-	ps.scale_amount_max = 1.4
-	var ramp := Gradient.new()
-	ramp.set_color(0, color)
-	ramp.set_color(1, Color(color.r, color.g, color.b, 0.0))
-	ps.color_ramp = ramp
-	return ps
 
 
 ## Host: a round hit gondola i.

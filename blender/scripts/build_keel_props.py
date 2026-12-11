@@ -32,10 +32,6 @@ import detail_kit as dk  # noqa: E402
 EXPORT = "--export" in sys.argv
 COLLECTION = "KeelProps"
 
-kit.MATS.update({
-    "M_BagCanvas": ((0.5, 0.45, 0.33), 0.0, 0.85, 0.0, False),
-    "M_TankPaint": ((0.6, 0.61, 0.58), 0.6, 0.4, 0.0, False),
-})
 
 Part = kit.Part
 X = Vector((1.0, 0.0, 0.0))
@@ -405,3 +401,4 @@ if __name__ == "__main__":
     c = build()
     if EXPORT:
         export(c)
+        kit.save_blend("keel_props")

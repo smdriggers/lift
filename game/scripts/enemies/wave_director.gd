@@ -1,23 +1,20 @@
 class_name WaveDirector
 extends Node
 
-## Host-only: sends fighters in waves (IMPLEMENTATION.md §4.7). Wave N has N+1 fighters
-## (capped); the next wave comes a short while after the last fighter goes down.
-## M1 placeholder for mission-driven waves (MissionData, M6).
-
-const FIRST_DELAY := 6.0
-const BETWEEN_WAVES := 10.0
-const MAX_PER_WAVE := 6
-const SPAWN_DISTANCE := 2400.0
+## Host-only: sends the level's fighter waves (IMPLEMENTATION.md §4.7), the FighterWave nodes
+## under its "Waves" node, in order. Each comes its `delay` after the one before it is shot
+## down. After the last wave there are no more.
 
 var game: Game
 var enabled: bool = true
+## The level's waves (TestWorld.waves()), the same on every peer.
+var plan: Array[FighterWave] = []
 
 # Replicated host -> clients (for the HUD).
 var net_wave: int = 0
 var net_alive: int = 0
 
-var _cooldown: float = FIRST_DELAY
+var _cooldown: float = -1.0
 var _next_id: int = 1
 var _rng := RandomNumberGenerator.new()
 
@@ -39,26 +36,33 @@ func _physics_process(delta: float) -> void:
 	if not multiplayer.is_server() or not enabled:
 		return
 	net_alive = game.alive_fighters().size()
-	if net_alive > 0:
+	if net_alive > 0 or net_wave >= plan.size():
 		return
+	if _cooldown < 0.0:
+		_cooldown = plan[net_wave].delay
 	_cooldown -= delta
 	if _cooldown <= 0.0:
-		_cooldown = BETWEEN_WAVES
-		_spawn_wave()
+		_cooldown = -1.0
+		_spawn_wave(plan[net_wave])
 
 
-func _spawn_wave() -> void:
+## Every wave has been sent and shot down.
+func all_down() -> bool:
+	return net_wave >= plan.size() and net_alive == 0
+
+
+func _spawn_wave(wave: FighterWave) -> void:
 	net_wave += 1
-	var count := mini(net_wave + 1, MAX_PER_WAVE)
+	var count := wave.fighters
 	var ship_pos := game.ship_controller.display_pose.origin
 	var bearing := _rng.randf() * TAU
 	for i: int in count:
 		var b := bearing + _rng.randf_range(-0.35, 0.35)
-		var pos := ship_pos + Vector3(cos(b) * SPAWN_DISTANCE, _rng.randf_range(-120.0, 260.0), sin(b) * SPAWN_DISTANCE)
+		var pos := ship_pos + Vector3(cos(b) * wave.distance, _rng.randf_range(-120.0, 260.0), sin(b) * wave.distance)
 		pos += Vector3(_rng.randf_range(-80, 80), 0.0, _rng.randf_range(-80, 80))
 		var to_ship := ship_pos - pos
 		var yaw := atan2(-to_ship.x, -to_ship.z)
 		game.spawn_fighter(_next_id, pos, yaw, _rng.randi())
 		_next_id += 1
 	net_alive = count
-	print("[combat] wave %d: %d fighters" % [net_wave, count])
+	print("[combat] wave %d of %d: %d fighters" % [net_wave, plan.size(), count])

@@ -1,0 +1,42 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/stations/telegraph_station.gd" id="1_1fnwd"]
+[ext_resource type="Script" path="res://scripts/ship/art_part.gd" id="2_k30yg"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_s4p15"]
+size = Vector3(0.5, 0.6, 0.4)
+
+[node name="Telegraph" type="Node3D" unique_id=2113786756]
+script = ExtResource("1_1fnwd")
+display_name = "the port telegraph"
+stand_offset = Vector3(0, 0, 0.6)
+
+[node name="Telegraph_body" type="MeshInstance3D" parent="." unique_id=1379919661]
+script = ExtResource("2_k30yg")
+source = "res://assets/models/station_props.glb"
+part = "Telegraph_body"
+
+[node name="Handle" type="Node3D" parent="." unique_id=1126983373]
+transform = Transform3D(0.94923544, 0.31456655, 0, -0.31456655, 0.94923544, 0, 0, 0, 1, 0, 1.3, 0.07)
+
+[node name="Telegraph_handle" type="MeshInstance3D" parent="Handle" unique_id=175923488]
+script = ExtResource("2_k30yg")
+source = "res://assets/models/station_props.glb"
+part = "Telegraph_handle"
+
+[node name="AckNeedle" type="Node3D" parent="." unique_id=2053353723]
+transform = Transform3D(0.94923544, 0.31456655, 0, -0.31456655, 0.94923544, 0, 0, 0, 1, 0, 1.3, 0.055)
+
+[node name="Telegraph_needle" type="MeshInstance3D" parent="AckNeedle" unique_id=1151813213]
+script = ExtResource("2_k30yg")
+source = "res://assets/models/station_props.glb"
+part = "Telegraph_needle"
+
+[node name="Interact" type="Area3D" parent="." unique_id=1388079234]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Interact" unique_id=507567076]
+shape = SubResource("BoxShape3D_s4p15")

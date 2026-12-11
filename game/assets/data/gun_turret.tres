@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="GunData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/gun_data.gd" id="1_y0b55"]
+
+[resource]
+script = ExtResource("1_y0b55")

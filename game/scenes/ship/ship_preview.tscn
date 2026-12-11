@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ship/ship_preview.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/ship/ship.tscn" id="2"]
+[ext_resource type="Environment" path="res://assets/data/sky_environment.tres" id="3"]
+
+[node name="ShipPreview" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+editor_description = "The sun (the moon by night). Changing hour, clouds or storm on ShipPreview sets its direction, colour and energy as the game would; edit it freely after that. Its shadow settings match the level's Sun (scenes/levels/island_strike.tscn), which is the one the game uses."
+transform = Transform3D(1, 0, 0, 0, 0.5735765, 0.8191520, 0, -0.8191520, 0.5735765, 0, 0, 0)
+light_angular_distance = 2.5
+shadow_enabled = true
+directional_shadow_split_1 = 0.02
+directional_shadow_split_2 = 0.08
+directional_shadow_split_3 = 0.3
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 300.0
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+editor_description = "The game's environment (assets/data/sky_environment.tres, also used by the level): ambient light, SSAO, SSIL, glow, tonemapping and fog. Edits here are the game's."
+environment = ExtResource("3")
+
+[node name="Ship" parent="." instance=ExtResource("2")]

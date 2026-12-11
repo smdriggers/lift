@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/stations/wheel_station.gd" id="1_mhogs"]
+[ext_resource type="Script" path="res://scripts/ship/art_part.gd" id="2_hfgvg"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ecwmd"]
+size = Vector3(1, 1, 0.4)
+
+[node name="ShipWheel" type="Node3D" unique_id=470623684]
+script = ExtResource("1_mhogs")
+display_name = "the helm"
+stand_offset = Vector3(0, 0, 0.75)
+
+[node name="Wheel" type="Node3D" parent="." unique_id=777212510]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+
+[node name="Wheel_body" type="MeshInstance3D" parent="Wheel" unique_id=930416987]
+script = ExtResource("2_hfgvg")
+source = "res://assets/models/station_props.glb"
+part = "Wheel_body"
+
+[node name="Interact" type="Area3D" parent="." unique_id=112131443]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Interact" unique_id=909121547]
+shape = SubResource("BoxShape3D_ecwmd")

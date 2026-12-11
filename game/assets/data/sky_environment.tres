@@ -1,0 +1,51 @@
+[gd_resource type="Environment" format=3 uid="uid://dx7wkpt8s860l"]
+
+[ext_resource type="Shader" uid="uid://c864d5pu5jdlj" path="res://assets/shaders/sky.gdshader" id="1_jm4sw"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ok05f"]
+shader = ExtResource("1_jm4sw")
+shader_parameter/zenith_color = Color(0.26765186, 0.43897858, 0.72869766, 0.97535247)
+shader_parameter/horizon_color = Color(0.6835683, 0.7720662, 0.8622071, 1)
+shader_parameter/ground_color = Color(0.560526, 0.63309425, 0.70700985, 0.82)
+shader_parameter/glow_color = Color(1, 0.42, 0.16, 1)
+shader_parameter/glow = 0.0
+shader_parameter/sun_dir = Vector3(-0.29605177, 0.8058619, 0.5127767)
+shader_parameter/sun_color = Color(1, 0.95, 0.86, 1)
+shader_parameter/sun_disc = 0.6983664654969005
+shader_parameter/stars = 0.0
+shader_parameter/milky_way = 0.0
+shader_parameter/moon_dir = Vector3(0.27905622, 0.3758201, -0.883678)
+shader_parameter/moon_disc = 0.12535248491226755
+shader_parameter/moon_phase = 0.62
+shader_parameter/flash = 0.0
+
+[sub_resource type="Sky" id="Sky_ga22v"]
+sky_material = SubResource("ShaderMaterial_ok05f")
+
+[resource]
+resource_name = "SkyEnvironment"
+background_mode = 2
+sky = SubResource("Sky_ga22v")
+ambient_light_source = 3
+ambient_light_sky_contribution = 0.01
+ambient_light_energy = 0.01
+reflected_light_source = 1
+tonemap_mode = 4
+tonemap_exposure = 1.05
+ssao_enabled = true
+ssao_radius = 0.8
+ssao_intensity = 2.5
+ssao_power = 1.6
+ssao_detail = 0.8
+ssil_enabled = true
+ssil_radius = 3.0
+ssil_intensity = 0.8
+glow_enabled = true
+glow_intensity = 0.5
+glow_bloom = 0.02
+glow_hdr_threshold = 1.2
+fog_enabled = true
+fog_light_color = Color(0.6835683, 0.7720662, 0.8622071, 1)
+fog_density = 0.0002124
+fog_sky_affect = 0.15
+fog_height_density = 0.015

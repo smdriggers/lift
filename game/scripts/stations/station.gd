@@ -5,13 +5,15 @@ extends Node3D
 ## Occupancy and station state live on the host and replicate (ON_CHANGE). The occupant's peer
 ## runs local_physics()/local_input() and sends values to the host with submit().
 ## Local frame: the operator stands at stand_offset and faces local -Z.
+## Each station type is a scene (scenes/stations/), placed in ship.tscn: its parts are nodes the
+## script finds by name, and its `Interact` Area3D is the volume a player aims at to use it.
 
 const INTERACT_LAYER := 16
 
-var display_name: String = "Station"
-var interact_offset: Vector3 = Vector3(0.0, 1.1, 0.0)
-var interact_size: Vector3 = Vector3(0.7, 0.7, 0.7)
-var stand_offset: Vector3 = Vector3(0.0, 0.0, 0.7)
+## What the HUD calls this station ("the helm").
+@export var display_name: String = "Station"
+## Where the operator stands, in the station's frame (they face -Z).
+@export var stand_offset: Vector3 = Vector3(0.0, 0.0, 0.7)
 
 ## Peer id of whoever is operating this station; 0 = nobody.
 var occupant: int = 0:
@@ -26,20 +28,7 @@ var occupant: int = 0:
 
 func _ready() -> void:
 	add_to_group("stations")
-	_build()
-	var area := Area3D.new()
-	area.name = "Interact"
-	area.collision_layer = INTERACT_LAYER
-	area.collision_mask = 0
-	area.monitoring = false
-	area.position = interact_offset
-	area.set_meta(&"station", self)
-	var cs := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = interact_size
-	cs.shape = shape
-	area.add_child(cs)
-	add_child(area)
+	($Interact as Area3D).set_meta(&"station", self)
 
 	var cfg := SceneReplicationConfig.new()
 	var props := PackedStringArray(["occupant"])
@@ -56,11 +45,6 @@ func _ready() -> void:
 
 
 # --- Overridables ---------------------------------------------------------------
-
-## Build visuals (moving parts belong to the station; static props come from ShipGreybox).
-func _build() -> void:
-	pass
-
 
 ## Extra properties to replicate from the host.
 func _synced_properties() -> PackedStringArray:
@@ -186,3 +170,8 @@ func _occupant_changed(previous: int, current: int) -> void:
 		player.attach_station(self)
 	elif previous == me and player.station == self:
 		player.detach_station()
+
+
+## Station-space centre of the Interact volume.
+func interact_point() -> Vector3:
+	return ($Interact as Node3D).position

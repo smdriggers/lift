@@ -46,12 +46,6 @@ BARREL_R = 0.024
 HIDER_Z0 = -1.76        # flash hider starts here and flares out to the muzzle
 POST_R = 0.06
 
-kit.MATS.update({
-    "M_GunSteel": ((0.13, 0.14, 0.15), 0.85, 0.38, 0.0, False),
-    "M_GunParkerized": ((0.22, 0.22, 0.21), 0.6, 0.62, 0.0, False),
-    "M_Olive": ((0.29, 0.31, 0.2), 0.15, 0.7, 0.0, False),
-    "M_GunWood": ((0.36, 0.2, 0.1), 0.0, 0.5, 0.0, False),
-})
 
 Part = kit.Part
 X_ = Vector((1.0, 0.0, 0.0))
@@ -365,3 +359,4 @@ if __name__ == "__main__":
     c = build()
     if EXPORT:
         export(c)
+        kit.save_blend("turret_gun")

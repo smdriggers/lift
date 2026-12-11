@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/stations/bombsight_station.gd" id="1_kis5h"]
+[ext_resource type="Script" path="res://scripts/ship/art_part.gd" id="2_4uh8s"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_k8k1r"]
+size = Vector3(0.5, 0.5, 0.4)
+
+[node name="Bombsight" type="Node3D" unique_id=1406485360]
+script = ExtResource("1_kis5h")
+display_name = "the bombsight"
+
+[node name="Bombsight_body" type="MeshInstance3D" parent="." unique_id=1246013247]
+script = ExtResource("2_4uh8s")
+source = "res://assets/models/station_props.glb"
+part = "Bombsight_body"
+
+[node name="Interact" type="Area3D" parent="." unique_id=902461240]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -0.05)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Interact" unique_id=1158280150]
+shape = SubResource("BoxShape3D_k8k1r")
+
+[node name="SightCamera" type="Camera3D" parent="." unique_id=2065016718]
+transform = Transform3D(-4.371139e-08, 1, 4.371139e-08, 0, -4.371139e-08, 1, 1, 4.371139e-08, 1.9106855e-15, 0, -0.8, 0)
+fov = 25.0
+near = 0.5
+far = 20000.0

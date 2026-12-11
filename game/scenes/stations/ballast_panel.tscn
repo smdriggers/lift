@@ -1,0 +1,172 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/stations/ballast_station.gd" id="1_cx1xl"]
+[ext_resource type="Script" path="res://scripts/ship/art_part.gd" id="2_t86qr"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jtjik"]
+disable_fog = true
+albedo_color = Color(0.2, 0.45, 0.75, 1)
+roughness = 0.3
+
+[sub_resource type="BoxMesh" id="BoxMesh_v5bb3"]
+size = Vector3(0.05, 0.18, 0.01)
+
+[sub_resource type="BoxMesh" id="BoxMesh_tk7eu"]
+size = Vector3(0.05, 0.18, 0.01)
+
+[sub_resource type="BoxMesh" id="BoxMesh_0xfrc"]
+size = Vector3(0.05, 0.18, 0.01)
+
+[sub_resource type="BoxMesh" id="BoxMesh_1vyns"]
+size = Vector3(0.05, 0.18, 0.01)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rh504"]
+size = Vector3(0.05, 0.18, 0.01)
+
+[sub_resource type="BoxMesh" id="BoxMesh_o56ei"]
+size = Vector3(0.05, 0.18, 0.01)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hno1u"]
+size = Vector3(0.05, 0.18, 0.01)
+
+[sub_resource type="BoxMesh" id="BoxMesh_atuo6"]
+size = Vector3(0.05, 0.18, 0.01)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1vgoh"]
+disable_fog = true
+albedo_color = Color(1, 0.8, 0.2, 1)
+roughness = 0.5
+
+[sub_resource type="BoxMesh" id="BoxMesh_8nsgn"]
+size = Vector3(0.07, 0.015, 0.01)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_8hxon"]
+size = Vector3(0.9, 0.6, 0.3)
+
+[node name="BallastPanel" type="Node3D" unique_id=725279692]
+script = ExtResource("1_cx1xl")
+display_name = "the ballast panel"
+stand_offset = Vector3(0, 0, 0.75)
+
+[node name="Ballast_body" type="MeshInstance3D" parent="." unique_id=681588169]
+script = ExtResource("2_t86qr")
+source = "res://assets/models/station_props.glb"
+part = "Ballast_body"
+
+[node name="Toggle_0" type="Node3D" parent="." unique_id=597044372]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.36, 1.1, -0.08)
+
+[node name="Ballast_toggle" type="MeshInstance3D" parent="Toggle_0" unique_id=399013197]
+script = ExtResource("2_t86qr")
+source = "res://assets/models/station_props.glb"
+part = "Ballast_toggle"
+
+[node name="Level_0" type="MeshInstance3D" parent="." unique_id=1175782085]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.36, 1.32, -0.085)
+material_override = SubResource("StandardMaterial3D_jtjik")
+mesh = SubResource("BoxMesh_v5bb3")
+
+[node name="Toggle_1" type="Node3D" parent="." unique_id=1494053502]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.25714287, 1.1, -0.08)
+
+[node name="Ballast_toggle" type="MeshInstance3D" parent="Toggle_1" unique_id=1291279991]
+script = ExtResource("2_t86qr")
+source = "res://assets/models/station_props.glb"
+part = "Ballast_toggle"
+
+[node name="Level_1" type="MeshInstance3D" parent="." unique_id=615113331]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.25714287, 1.32, -0.085)
+material_override = SubResource("StandardMaterial3D_jtjik")
+mesh = SubResource("BoxMesh_tk7eu")
+
+[node name="Toggle_2" type="Node3D" parent="." unique_id=1209632412]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15428571, 1.1, -0.08)
+
+[node name="Ballast_toggle" type="MeshInstance3D" parent="Toggle_2" unique_id=145183703]
+script = ExtResource("2_t86qr")
+source = "res://assets/models/station_props.glb"
+part = "Ballast_toggle"
+
+[node name="Level_2" type="MeshInstance3D" parent="." unique_id=1200237296]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15428571, 1.32, -0.085)
+material_override = SubResource("StandardMaterial3D_jtjik")
+mesh = SubResource("BoxMesh_0xfrc")
+
+[node name="Toggle_3" type="Node3D" parent="." unique_id=486206270]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05142857, 1.1, -0.08)
+
+[node name="Ballast_toggle" type="MeshInstance3D" parent="Toggle_3" unique_id=1891212901]
+script = ExtResource("2_t86qr")
+source = "res://assets/models/station_props.glb"
+part = "Ballast_toggle"
+
+[node name="Level_3" type="MeshInstance3D" parent="." unique_id=764090903]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05142857, 1.32, -0.085)
+material_override = SubResource("StandardMaterial3D_jtjik")
+mesh = SubResource("BoxMesh_1vyns")
+
+[node name="Toggle_4" type="Node3D" parent="." unique_id=1355423781]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05142857, 1.1, -0.08)
+
+[node name="Ballast_toggle" type="MeshInstance3D" parent="Toggle_4" unique_id=947313923]
+script = ExtResource("2_t86qr")
+source = "res://assets/models/station_props.glb"
+part = "Ballast_toggle"
+
+[node name="Level_4" type="MeshInstance3D" parent="." unique_id=1455395612]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05142857, 1.32, -0.085)
+material_override = SubResource("StandardMaterial3D_jtjik")
+mesh = SubResource("BoxMesh_rh504")
+
+[node name="Toggle_5" type="Node3D" parent="." unique_id=483550753]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15428571, 1.1, -0.08)
+
+[node name="Ballast_toggle" type="MeshInstance3D" parent="Toggle_5" unique_id=2065607355]
+script = ExtResource("2_t86qr")
+source = "res://assets/models/station_props.glb"
+part = "Ballast_toggle"
+
+[node name="Level_5" type="MeshInstance3D" parent="." unique_id=995189009]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15428571, 1.32, -0.085)
+material_override = SubResource("StandardMaterial3D_jtjik")
+mesh = SubResource("BoxMesh_o56ei")
+
+[node name="Toggle_6" type="Node3D" parent="." unique_id=561182875]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25714287, 1.1, -0.08)
+
+[node name="Ballast_toggle" type="MeshInstance3D" parent="Toggle_6" unique_id=2011537544]
+script = ExtResource("2_t86qr")
+source = "res://assets/models/station_props.glb"
+part = "Ballast_toggle"
+
+[node name="Level_6" type="MeshInstance3D" parent="." unique_id=376395475]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25714287, 1.32, -0.085)
+material_override = SubResource("StandardMaterial3D_jtjik")
+mesh = SubResource("BoxMesh_hno1u")
+
+[node name="Toggle_7" type="Node3D" parent="." unique_id=1337909757]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.36, 1.1, -0.08)
+
+[node name="Ballast_toggle" type="MeshInstance3D" parent="Toggle_7" unique_id=1933056734]
+script = ExtResource("2_t86qr")
+source = "res://assets/models/station_props.glb"
+part = "Ballast_toggle"
+
+[node name="Level_7" type="MeshInstance3D" parent="." unique_id=1046376221]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.36, 1.32, -0.085)
+material_override = SubResource("StandardMaterial3D_jtjik")
+mesh = SubResource("BoxMesh_atuo6")
+
+[node name="SelectMark" type="MeshInstance3D" parent="." unique_id=269852537]
+visible = false
+material_override = SubResource("StandardMaterial3D_1vgoh")
+mesh = SubResource("BoxMesh_8nsgn")
+
+[node name="Interact" type="Area3D" parent="." unique_id=1947457904]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, -0.05)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Interact" unique_id=164761566]
+shape = SubResource("BoxShape3D_8hxon")

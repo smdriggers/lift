@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ship/ship_lamp.gd" id="1_lamp"]
+[ext_resource type="Material" path="res://assets/materials/lamp_halo.tres" id="2_halo"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_halo"]
+
+[node name="Lamp" type="Node3D"]
+script = ExtResource("1_lamp")
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range and shadows from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Light" type="OmniLight3D" parent="."]
+editor_description = "The bulb's light. Set from assets/data/lighting.tres by the lamp's kind."
+
+[node name="Halo" type="MeshInstance3D" parent="Light"]
+editor_description = "The glow round the bulb (assets/shaders/lamp_halo.gdshader), sized from assets/data/lighting.tres."
+cast_shadow = 0
+mesh = SubResource("QuadMesh_halo")
+material_override = ExtResource("2_halo")

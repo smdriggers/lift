@@ -13,11 +13,9 @@ const AIM_SEND_INTERVAL := 0.05
 const STATE_SEND_INTERVAL := 0.5
 const ZOOM_FOV := 38.0
 const NORMAL_FOV := 70.0
-const MODEL_PATH := "res://assets/models/turret_gun.glb"
 
-static var _model: PackedScene
-
-var gun: GunData = GunData.new()
+## The gun's handling (assets/data/gun_*.tres).
+@export var gun: GunData
 var ammo: int = 100
 var heat: float = 0.0
 ## Replicated: the gun is jammed (the next gunner inherits it).
@@ -47,120 +45,22 @@ var _shake: float = 0.0
 var _rng := RandomNumberGenerator.new()
 var _jam: GunJamSim
 
-var _yaw_node: Node3D
-var _pitch_node: Node3D
-var _muzzle: Node3D
-var _camera: Camera3D
+@onready var _yaw_node: Node3D = $Yaw
+@onready var _pitch_node: Node3D = $Yaw/Pitch
+@onready var _muzzle: Node3D = $Yaw/Pitch/Muzzle
+@onready var _camera: Camera3D = $Yaw/Pitch/SightCamera
 
 
-static func make(p_name: String, p_display: String, p_gun: GunData = null) -> TurretStation:
-	var s := TurretStation.new()
-	s.name = p_name
-	s.display_name = p_display
-	if p_gun != null:
-		s.gun = p_gun
-		s._jam = GunJamSim.new(p_gun)
-	return s
-
-
-func _init() -> void:
-	interact_offset = Vector3(0.0, 1.3, -0.2)
-	interact_size = Vector3(0.8, 0.6, 1.6)
-	stand_offset = Vector3(0.0, 0.0, 0.95)
+func _ready() -> void:
+	# The scene sets `gun` after _init.
+	if gun == null:
+		gun = GunData.new()
 	ammo = gun.ammo_per_box
+	_local_ammo = ammo
 	health = gun.max_health
-	_rng.randomize()
 	_jam = GunJamSim.new(gun)
-
-
-func _build() -> void:
-	_yaw_node = Node3D.new()
-	_yaw_node.name = "Yaw"
-	_yaw_node.position = Vector3(0.0, 1.3, 0.0)
-	add_child(_yaw_node)
-	_pitch_node = Node3D.new()
-	_pitch_node.name = "Pitch"
-	_yaw_node.add_child(_pitch_node)
-	if not _attach_model():
-		_build_greybox()
-	_muzzle = Node3D.new()
-	_muzzle.name = "Muzzle"
-	_muzzle.position = Vector3(0.0, 0.0, -2.0)
-	_pitch_node.add_child(_muzzle)
-	_camera = Camera3D.new()
-	_camera.name = "SightCamera"
-	_camera.position = Vector3(0.0, 0.34, 0.95)
-	_camera.fov = NORMAL_FOV
-	_camera.near = 0.05
-	_camera.far = 20000.0
-	_pitch_node.add_child(_camera)
-
-
-## M7 art: blender/scripts/build_turret_gun.py exports the mount, yoke and gun about their own
-## pivots (station origin, then the yaw pivot for both the yoke and the gun). Visual only.
-func _attach_model() -> bool:
-	if _model == null:
-		if not ResourceLoader.exists(MODEL_PATH):
-			return false
-		_model = load(MODEL_PATH) as PackedScene
-	var art := _model.instantiate() as Node3D
-	var parents := {"Gun_mount": self as Node3D, "Gun_yaw": _yaw_node, "Gun_pitch": _pitch_node}
-	for node: Node in art.find_children("*", "MeshInstance3D", true, false):
-		var parent: Node3D = parents.get(String(node.name))
-		if parent == null:
-			continue
-		node.get_parent().remove_child(node)
-		node.owner = null
-		(node as MeshInstance3D).transform = Transform3D.IDENTITY
-		parent.add_child(node)
-	art.free()
-	return true
-
-
-## The grey-box gun, used when the model hasn't been exported.
-func _build_greybox() -> void:
-	var steel := GreyboxBuilder.make_material(Color(0.2, 0.21, 0.22), 0.8, 0.4)
-	var wood := GreyboxBuilder.make_material(Color(0.42, 0.27, 0.15), 0.0, 0.7)
-	var olive := GreyboxBuilder.make_material(Color(0.32, 0.34, 0.24), 0.2, 0.7)
-	# Pintle post.
-	_mesh(self, _cyl(0.07, 0.07, 1.25), Vector3(0.0, 0.62, 0.0), Vector3.ZERO, steel)
-	_mesh(_yaw_node, _box(Vector3(0.22, 0.12, 0.3)), Vector3(0.0, -0.02, 0.0), Vector3.ZERO, steel)
-	# Receiver, perforated jacket (drawn as slotted segments), barrel, flared cone muzzle.
-	_mesh(_pitch_node, _box(Vector3(0.2, 0.24, 0.9)), Vector3(0.0, 0.0, 0.05), Vector3.ZERO, steel)
-	for i: int in 5:
-		_mesh(_pitch_node, _cyl(0.085, 0.085, 0.14), Vector3(0.0, 0.0, -0.5 - 0.19 * float(i)), Vector3(PI * 0.5, 0.0, 0.0), steel)
-	_mesh(_pitch_node, _cyl(0.035, 0.035, 1.4), Vector3(0.0, 0.0, -1.0), Vector3(PI * 0.5, 0.0, 0.0), steel)
-	_mesh(_pitch_node, _cyl(0.035, 0.11, 0.3), Vector3(0.0, 0.0, -1.85), Vector3(-PI * 0.5, 0.0, 0.0), steel)
-	# Spade grips and a wooden cheek piece.
-	for gx: float in [-0.12, 0.12]:
-		_mesh(_pitch_node, _box(Vector3(0.05, 0.16, 0.05)), Vector3(gx, -0.04, 0.6), Vector3.ZERO, wood)
-	_mesh(_pitch_node, _box(Vector3(0.3, 0.03, 0.03)), Vector3(0.0, 0.03, 0.56), Vector3.ZERO, steel)
-	# Ammo box on the left of the receiver.
-	_mesh(_pitch_node, _box(Vector3(0.18, 0.26, 0.34)), Vector3(-0.22, -0.05, 0.0), Vector3.ZERO, olive)
-
-
-func _mesh(parent: Node3D, m: Mesh, pos: Vector3, rot: Vector3, mat: Material) -> void:
-	var mi := MeshInstance3D.new()
-	mi.mesh = m
-	mi.position = pos
-	mi.rotation = rot
-	mi.material_override = mat
-	parent.add_child(mi)
-
-
-func _box(size: Vector3) -> BoxMesh:
-	var b := BoxMesh.new()
-	b.size = size
-	return b
-
-
-func _cyl(top: float, bottom: float, h: float) -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = top
-	c.bottom_radius = bottom
-	c.height = h
-	c.radial_segments = 12
-	return c
+	_rng.randomize()
+	super()
 
 
 func _synced_properties() -> PackedStringArray:

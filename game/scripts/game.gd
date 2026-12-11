@@ -5,6 +5,16 @@ extends Node3D
 ## enemies, rounds in flight, effects and the HUD. Built identically on every peer before
 ## connecting, so replicated node paths always exist.
 
+## The ship (IMPLEMENTATION.md §5.3): its art, cover, lamps and probes are in the scene; its root
+## (ShipGreybox) still builds the collision, stations and ladders in code.
+## Used only if the level has no ship under its ShipStart.
+const SHIP_SCENE := preload("res://scenes/ship/ship.tscn")
+## The level (IMPLEMENTATION.md §15, levels): the world round the ship, its targets and waves.
+const LEVEL_SCENE := preload("res://scenes/levels/island_strike.tscn")
+
+## How the sortie ended (net_outcome).
+enum Outcome { FLYING, WON, LOST }
+
 signal hit_confirmed(killed: bool)
 
 var ship: ShipGreybox
@@ -39,7 +49,9 @@ var debug_pitch_deg: float = 0.0
 var debug_autowalk: bool = false
 ## Debug: start altitude (m, NAN = default) and fog countdown (s, <= 0 = default) overrides.
 var debug_start_altitude: float = NAN
-var debug_start_heading: float = 0.0
+var debug_start_heading: float = NAN
+## Debug: the sky at the start, (hour, clouds, storm); NAN parts come from the level.
+var debug_sky: Vector3 = Vector3(NAN, NAN, NAN)
 var debug_fog_countdown: float = -1.0
 ## Debug: uncrewed gondolas hold their throttle instead of using stand-in crews.
 ## Start with no AI crew aboard (tests that need every station free).
@@ -57,10 +69,12 @@ var net_targets_struck: PackedByteArray = PackedByteArray()
 var _targets_shown: PackedByteArray = PackedByteArray()
 ## Names of AI crew killed this sortie (they don't come back: DESIGN.md §4.5).
 var net_crew_lost: PackedStringArray = PackedStringArray()
+## FLYING until every target in the level is struck (WON) or the ship is lost in the fog (LOST).
+var net_outcome: int = Outcome.FLYING
 ## The weather and the hour, set by the host: (hour 0-24, cloud cover 0-1, storm 0-1).
 ## Every peer lights its sky from it (SkyLighting).
 var net_sky: Vector3 = Vector3(14.0, 0.3, 0.0)
-var sky_data: SkyData = SkyData.new()
+var sky_data: SkyData = SkyData.ship()
 var _sky_shown: Vector3 = Vector3(-1.0, -1.0, -1.0)
 var _lightning: LightningSim
 ## Debug: one strike ahead of the ship after 1.5 s, held lit (for screenshots).
@@ -73,20 +87,40 @@ var _next_spawn_index: int = 0
 
 func _ready() -> void:
 	add_to_group("game")
-	environment = _make_environment()
-	var we := WorldEnvironment.new()
-	we.environment = environment
-	add_child(we)
-
-	ship = ShipGreybox.new()
+	world = LEVEL_SCENE.instantiate() as TestWorld
+	world.name = "World"
+	var start := world.get_node_or_null("ShipStart") as Node3D
+	# The ship sits in the level at ShipStart, to be seen and lit there in the editor. In play it
+	# lives in ship space at the origin and the world moves round it (IMPLEMENTATION.md §3.1),
+	# so it's taken out of the level and put under Game.
+	ship = start.get_node_or_null("Ship") as ShipGreybox if start != null else null
+	if ship != null:
+		start.remove_child(ship)
+		ship.owner = null
+		ship.transform = Transform3D.IDENTITY
+	else:
+		ship = SHIP_SCENE.instantiate() as ShipGreybox
 	ship.name = "Ship"
 	add_child(ship)
 	nav = ShipNavBuilder.build(ship)
+	# The sky starts at the level's TimeOfDay, unless --time, --clouds or --storm set it.
+	var tod := world.get_node_or_null("TimeOfDay") as TimeOfDay
+	if tod != null:
+		net_sky = tod.sky()
+	for i: int in 3:
+		if not is_nan(debug_sky[i]):
+			net_sky[i] = debug_sky[i]
 	ship_controller = ShipController.new()
 	ship_controller.name = "ShipController"
+	# The ship starts at the level's ShipStart marker, facing its -Z.
+	if start != null:
+		ship_controller.start_xz = Vector2(start.position.x, start.position.z)
+		ship_controller.start_altitude = start.position.y
+		ship_controller.start_heading_deg = wrapf(-rad_to_deg(start.rotation.y), 0.0, 360.0)
 	if not is_nan(debug_start_altitude):
 		ship_controller.start_altitude = debug_start_altitude
-	ship_controller.start_heading_deg = debug_start_heading
+	if not is_nan(debug_start_heading):
+		ship_controller.start_heading_deg = debug_start_heading
 	if debug_fog_countdown > 0.0:
 		ship_controller.fog_data = FogFloorData.new()
 		ship_controller.fog_data.countdown = debug_fog_countdown
@@ -100,15 +134,19 @@ func _ready() -> void:
 		ship.stations["GasValves"] as GasValveStation)
 	for i: int in ShipGreybox.ENGINE_GONDOLAS.size():
 		ship_controller.engine_stations.append(ship.stations["Engine_%d" % i] as EngineStation)
-	world = TestWorld.new()
-	world.name = "World"
 	world.ship = ship_controller
-	world.environment = environment
 	add_child(world)
+	# The level's WorldEnvironment: the sky, fog and exposure follow net_sky (TestWorld.apply_sky).
+	environment = world.environment
+	environment.fog_density = sky_data.base_fog_density
 	world.clouds.visible = not debug_no_clouds
 	enemies = Node3D.new()
 	enemies.name = "Enemies"
 	world.add_child(enemies)
+	# The world is on its own layer, which the ship's lamps leave alone (ShipLighting).
+	ShipLighting.set_layer(world, ShipLighting.WORLD_LAYER)
+	enemies.child_entered_tree.connect(func(n: Node) -> void:
+		(func() -> void: ShipLighting.set_layer(n, ShipLighting.WORLD_LAYER)).call_deferred())
 
 	fx = WorldFx.new()
 	fx.name = "Fx"
@@ -118,19 +156,14 @@ func _ready() -> void:
 	gas_damage.name = "GasDamage"
 	gas_damage.game = self
 	add_child(gas_damage)
-	engine_damage = EngineDamage.new()
-	engine_damage.name = "EngineDamage"
+	engine_damage = ship.get_node("EngineDamage") as EngineDamage
 	engine_damage.setup(self)
-	add_child(engine_damage)
-	control_surfaces = ControlSurfaces.new()
-	control_surfaces.name = "ControlSurfaces"
+	# The fins and the keel bays' props are parts of ship.tscn.
+	control_surfaces = ship.get_node("ControlSurfaces") as ControlSurfaces
 	control_surfaces.setup(self)
-	add_child(control_surfaces)
 	ship_controller.surfaces = control_surfaces.sim
-	keel_bays = KeelBays.new()
-	keel_bays.name = "KeelBays"
+	keel_bays = ship.get_node("KeelBays") as KeelBays
 	keel_bays.game = self
-	add_child(keel_bays)
 	projectiles = ProjectileManager.new()
 	projectiles.name = "Projectiles"
 	add_child(projectiles)
@@ -162,11 +195,12 @@ func _ready() -> void:
 	waves.name = "Waves"
 	waves.game = self
 	waves.enabled = combat_enabled
+	waves.plan = world.waves()
 	add_child(waves)
 
 	var cfg := SceneReplicationConfig.new()
 	net_targets_struck.resize(world.targets.size())
-	for prop: String in ["net_kills", "net_ship_hits", "net_crew_lost", "net_targets_struck", "net_sky"]:
+	for prop: String in ["net_kills", "net_ship_hits", "net_crew_lost", "net_targets_struck", "net_sky", "net_outcome"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -192,7 +226,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _sky_shown != net_sky:
 		_sky_shown = net_sky
-		world.apply_sky(SkyLighting.evaluate(net_sky.x, net_sky.y, net_sky.z, sky_data))
+		var sky := SkyLighting.evaluate(net_sky.x, net_sky.y, net_sky.z, sky_data)
+		world.apply_sky(sky)
 	if multiplayer.is_server():
 		if _lightning == null:
 			_lightning = LightningSim.new(sky_data, 1)
@@ -207,9 +242,21 @@ func _process(delta: float) -> void:
 	if _targets_shown != net_targets_struck:
 		_targets_shown = net_targets_struck.duplicate()
 		world.show_struck(_targets_shown)
-	# Ship lost in the fog: the sortie is over (what follows is DESIGN.md §6.5 [Open]).
-	if multiplayer.is_server() and ship_controller.net_ship_lost and waves.enabled:
+	if multiplayer.is_server() and net_outcome == Outcome.FLYING:
+		_check_outcome()
+
+
+## Host: the sortie is won when every target in the level is struck, and lost when the ship is
+## lost in the fog (DESIGN.md §6.5, §7.5). Either way the fighters stop coming. What follows is
+## DESIGN.md §6.5 [Open].
+func _check_outcome() -> void:
+	if ship_controller.net_ship_lost:
+		net_outcome = Outcome.LOST
+	elif not net_targets_struck.is_empty() and targets_struck() == net_targets_struck.size():
+		net_outcome = Outcome.WON
+	if net_outcome != Outcome.FLYING:
 		waves.enabled = false
+		print("[mission] %s" % ("target destroyed: mission complete" if net_outcome == Outcome.WON else "ship lost in the fog: mission failed"))
 
 
 func begin_host() -> void:
@@ -424,7 +471,7 @@ func status_text() -> String:
 		int(sc.net_rudder * 100.0), int(sc.net_elevator * 100.0), "ON (P)" if sc.net_autopilot else "OFF (P)"])
 	lines.append("Lift  " + sc.buoyancy_text())
 	lines.append("Engines  " + engine_damage.status_text() + "     Controls  " + control_surfaces.status_text())
-	lines.append("Wave %d   fighters %d   kills %d   hull hits taken %d   targets struck %d/%d" % [waves.net_wave, waves.net_alive, net_kills, net_ship_hits,
+	lines.append("Wave %d/%d   fighters %d   kills %d   hull hits taken %d   targets struck %d/%d" % [waves.net_wave, waves.plan.size(), waves.net_alive, net_kills, net_ship_hits,
 		targets_struck(), net_targets_struck.size()])
 	if debug_tools != null:
 		lines.append(debug_tools.status_text())
@@ -449,39 +496,3 @@ func targets_struck() -> int:
 	for b: int in net_targets_struck:
 		n += b
 	return n
-
-
-func _make_environment() -> Environment:
-	# The sky shader's colours, the sun and the fog follow net_sky (TestWorld.apply_sky).
-	var sky_mat := ShaderMaterial.new()
-	sky_mat.shader = load("res://assets/shaders/sky.gdshader")
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	# Sky light fills the shadows; the sun does the modelling. AgX keeps the bright sky and the
-	# polished metal from clipping to flat white (IMPLEMENTATION.md §15, lighting).
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.45
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.74, 0.79, 0.85)
-	env.fog_density = sky_data.base_fog_density
-	env.fog_sky_affect = 0.15
-	env.fog_height_density = 0.015
-	# Contact shadows in corners and under fittings, and light bounced off the floor and walls.
-	env.ssao_enabled = true
-	env.ssao_radius = 0.8
-	env.ssao_intensity = 2.5
-	env.ssao_power = 1.6
-	env.ssao_detail = 0.8
-	env.ssil_enabled = true
-	env.ssil_radius = 3.0
-	env.ssil_intensity = 0.8
-	env.glow_enabled = true
-	env.glow_intensity = 0.5
-	env.glow_bloom = 0.02
-	env.glow_hdr_threshold = 1.2
-	return env

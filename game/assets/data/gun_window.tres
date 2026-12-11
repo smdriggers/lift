@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="GunData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/gun_data.gd" id="1_io14s"]
+
+[resource]
+script = ExtResource("1_io14s")
+yaw_limit_deg = 75.0
+pitch_min_deg = -60.0
+pitch_max_deg = 35.0
