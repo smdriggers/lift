@@ -32,6 +32,8 @@ var _fog_floor_mat: StandardMaterial3D
 
 
 func _ready() -> void:
+	if _run_directly():
+		return
 	sun = $Sun as DirectionalLight3D
 	environment = ($WorldEnvironment as WorldEnvironment).environment
 	_fog_floor_mat = ($FogFloor as MeshInstance3D).material_override as StandardMaterial3D
@@ -81,6 +83,16 @@ func _process(_delta: float) -> void:
 		environment.fog_density = lerpf(_base_fog_density, IN_FOG_DENSITY, k * k)
 
 
+## Run on its own from the editor (Run Current Scene, F6), a level isn't a game yet: open the
+## main scene, which starts a solo game in this level.
+func _run_directly() -> bool:
+	if get_parent() != get_tree().root or get_tree().current_scene != self:
+		return false
+	Game.direct_level = scene_file_path
+	get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn")
+	return true
+
+
 ## The level's fighter waves, in order (the children of its "Waves" node).
 func waves() -> Array[FighterWave]:
 	var out: Array[FighterWave] = []
@@ -101,7 +113,7 @@ func show_struck(struck: PackedByteArray) -> void:
 ## Lights the world for the hour and the weather: the sun (or moon), the sky shader, fog,
 ## exposure and how many clouds show. Directions are world space, and this node is the world.
 func apply_sky(l: SkyLighting) -> void:
-	SkyApply.apply(l, sun, environment)
+	SkyApply.apply(l, sun, environment, get_node_or_null("SkyFill") as SkyFill)
 	if environment != null:
 		_base_fog_density = l.fog_density
 	if _fog_floor_mat != null:

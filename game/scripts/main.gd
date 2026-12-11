@@ -4,6 +4,7 @@ extends Node
 ##
 ## User args (after `--`):
 ##   --solo | --host | --join=ADDRESS     start without the menu
+##   --level=NAME                         play scenes/levels/NAME.tscn (default island_strike)
 ##   --bind=IP                            host bind address (default all interfaces)
 ##   --view=bridge|nav|ladder|keel_aft    start the local player at a debug viewpoint
 ##   --pitch=DEG                          initial look pitch
@@ -93,6 +94,11 @@ func _ready() -> void:
 	DisplayServer.window_set_title("Lift")
 	_setup_input()
 	_parse_args()
+	if Game.direct_level != "":
+		# A level was run on its own from the editor: a solo game in that level.
+		_args["solo"] = ""
+		_args["level"] = Game.direct_level
+		Game.direct_level = ""
 	_build_menu()
 	if _args.has("quit-after"):
 		_quit_after(_arg_float("quit-after", 10.0))
@@ -108,6 +114,9 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	_menu.hide()
 	game = Game.new()
 	game.name = "Game"
+	if _args.has("level"):
+		var level := str(_args["level"])
+		game.level_path = level if level.begins_with("res://") else "res://scenes/levels/%s.tscn" % level
 	game.debug_view = str(_args.get("view", ""))
 	game.debug_pitch_deg = _arg_float("pitch", 0.0)
 	game.debug_autowalk = _args.has("autowalk")

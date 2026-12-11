@@ -8,7 +8,9 @@ extends EditorScenePostImport
 ##    window-rain shader will go), and *_glass meshes cast no shadow (they let the sun in);
 ##  - the envelope gets its inside face: the same mesh drawn with the cover's own shader (the
 ##    outer face is one-sided, so without it you'd see the sky from inside the hull);
-##  - the engine propellers go on the layer the lamps leave alone (they spin every frame).
+##  - the engine propellers go on the layer the lamps leave alone (they spin every frame);
+##  - what's on the outside of the hull (the envelope's outer face, the gondola rigging) goes on
+##    ShipLighting.EXTERIOR_LAYER.
 
 const GLASS := preload("res://assets/materials/glass.tres")
 const COVER := preload("res://assets/materials/cover_inner.tres")
@@ -38,7 +40,12 @@ func _post_import(scene: Node) -> Object:
 		if name == "EngineGondola_prop":
 			# It spins beside the gondola lamps, which leave it alone (ShipLighting.NO_LAMP_LAYER).
 			mi.layers = ShipLighting.NO_LAMP_LAYER
+		if asset == "gondola_rigging":
+			# Outside the hull: the gondola struts and their mounting plates.
+			mi.layers = ShipLighting.EXTERIOR_LAYER
 		if asset == "envelope" and name == "Envelope":
+			# The outer face, on the outside's layer.
+			mi.layers = ShipLighting.EXTERIOR_LAYER
 			var inner := MeshInstance3D.new()
 			inner.name = "EnvelopeInner"
 			inner.mesh = mi.mesh

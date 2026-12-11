@@ -10,7 +10,7 @@ extends Node3D
 ## Used only if the level has no ship under its ShipStart.
 const SHIP_SCENE := preload("res://scenes/ship/ship.tscn")
 ## The level (IMPLEMENTATION.md §15, levels): the world round the ship, its targets and waves.
-const LEVEL_SCENE := preload("res://scenes/levels/island_strike.tscn")
+const DEFAULT_LEVEL := "res://scenes/levels/island_strike.tscn"
 
 ## How the sortie ended (net_outcome).
 enum Outcome { FLYING, WON, LOST }
@@ -50,6 +50,11 @@ var debug_autowalk: bool = false
 ## Debug: start altitude (m, NAN = default) and fog countdown (s, <= 0 = default) overrides.
 var debug_start_altitude: float = NAN
 var debug_start_heading: float = NAN
+## The level to load (--level picks another). Every peer must load the same one.
+var level_path: String = DEFAULT_LEVEL
+## A level run on its own from the editor (Run Current Scene) sets this to its path and opens
+## the main scene, which starts a solo game in it (TestWorld._run_directly).
+static var direct_level: String = ""
 ## Debug: the sky at the start, (hour, clouds, storm); NAN parts come from the level.
 var debug_sky: Vector3 = Vector3(NAN, NAN, NAN)
 var debug_fog_countdown: float = -1.0
@@ -76,6 +81,8 @@ var net_outcome: int = Outcome.FLYING
 var net_sky: Vector3 = Vector3(14.0, 0.3, 0.0)
 var sky_data: SkyData = SkyData.ship()
 var _sky_shown: Vector3 = Vector3(-1.0, -1.0, -1.0)
+## Host: real seconds per hour of sky time (the level's TimeOfDay); 0 holds the hour still.
+var _seconds_per_hour: float = 0.0
 var _lightning: LightningSim
 ## Debug: one strike ahead of the ship after 1.5 s, held lit (for screenshots).
 var debug_lightning: bool = false
@@ -87,7 +94,7 @@ var _next_spawn_index: int = 0
 
 func _ready() -> void:
 	add_to_group("game")
-	world = LEVEL_SCENE.instantiate() as TestWorld
+	world = (load(level_path) as PackedScene).instantiate() as TestWorld
 	world.name = "World"
 	var start := world.get_node_or_null("ShipStart") as Node3D
 	# The ship sits in the level at ShipStart, to be seen and lit there in the editor. In play it
@@ -107,6 +114,7 @@ func _ready() -> void:
 	var tod := world.get_node_or_null("TimeOfDay") as TimeOfDay
 	if tod != null:
 		net_sky = tod.sky()
+		_seconds_per_hour = tod.seconds_per_hour
 	for i: int in 3:
 		if not is_nan(debug_sky[i]):
 			net_sky[i] = debug_sky[i]
@@ -229,6 +237,8 @@ func _process(delta: float) -> void:
 		var sky := SkyLighting.evaluate(net_sky.x, net_sky.y, net_sky.z, sky_data)
 		world.apply_sky(sky)
 	if multiplayer.is_server():
+		if _seconds_per_hour > 0.0:
+			net_sky.x = fposmod(net_sky.x + delta / _seconds_per_hour, 24.0)
 		if _lightning == null:
 			_lightning = LightningSim.new(sky_data, 1)
 		if debug_lightning and Time.get_ticks_msec() > 1500:

@@ -4,11 +4,14 @@ extends RefCounted
 
 ## Puts a SkyLighting state on the sun and the environment (IMPLEMENTATION.md §15, lighting).
 ## Shared by the game (TestWorld) and the editor's ship preview (ShipPreview), so both look the
-## same. The sun and the environment are nodes in their scenes; the environment's fixed
-## settings (SSAO, glow, ambient, tonemapping) are in assets/data/sky_environment.tres.
+## same. The sun, the sky's fill lights (SkyFill) and the environment are nodes in their scenes;
+## the environment's fixed settings (SSAO, glow, ambient, tonemapping) are in
+## assets/data/sky_environment.tres.
 
 
-static func apply(l: SkyLighting, sun: DirectionalLight3D, env: Environment) -> void:
+static func apply(l: SkyLighting, sun: DirectionalLight3D, env: Environment, fill: SkyFill = null) -> void:
+	if fill != null:
+		fill.apply(l)
 	if sun != null:
 		var travel := -l.light_dir
 		var up := Vector3.UP if absf(travel.y) < 0.99 else Vector3.FORWARD

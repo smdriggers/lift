@@ -7,6 +7,7 @@
 [ext_resource type="Script" uid="uid://y22b5b415gin" path="res://scripts/enemies/fighter_wave.gd" id="5_7ejp8"]
 [ext_resource type="PackedScene" path="res://scenes/ship/ship.tscn" id="6_ship"]
 [ext_resource type="Script" uid="uid://ddgssq3gjf6ru" path="res://scripts/world/time_of_day.gd" id="7_tod"]
+[ext_resource type="Script" path="res://scripts/world/sky_fill.gd" id="8_fill"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_esxyi"]
 cull_mode = 2
@@ -285,6 +286,46 @@ directional_shadow_split_3 = 0.3
 directional_shadow_blend_splits = true
 directional_shadow_max_distance = 300.0
 directional_shadow_pancake_size = 40.0
+
+[node name="SkyFill" type="Node3D" parent="."]
+editor_description = "The sky's light: four soft, shadowed lights low in the sky (elevation_degrees) to the north, east, south and west, each the colour of the sky in its direction (scripts/world/sky_fill.gd). They stand in for ambient light, which is off (assets/data/sky_environment.tres): the sky lights only what it can reach through windows, doorways, hatches and holes. Set energy and elevation_degrees here, and the shadows on each light; specular is off so only the sun and lamps make highlights."
+script = ExtResource("8_fill")
+
+[node name="North" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+shadow_enabled = true
+shadow_blur = 4.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 150.0
+sky_mode = 1
+
+[node name="East" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+shadow_enabled = true
+shadow_blur = 4.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 150.0
+sky_mode = 1
+
+[node name="South" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+shadow_enabled = true
+shadow_blur = 4.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 150.0
+sky_mode = 1
+
+[node name="West" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+shadow_enabled = true
+shadow_blur = 4.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 150.0
+sky_mode = 1
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1366267952]
 editor_description = "The sky, ambient light, fog, SSAO, SSIL, glow and tonemapping (assets/data/sky_environment.tres, shared with the ship preview). In play the sky colours, fog colour and density and the exposure follow the time of day."

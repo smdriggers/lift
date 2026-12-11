@@ -104,10 +104,18 @@ def streamlined_strut(p, a, b, chord=0.24, thick=0.08, mat="M_StrutPaint", flow=
 
 def hull_fitting(p, q):
     """A doubler plate on the envelope at a hard point, bolted round, with a lug standing off it."""
+    # All of it stands outside the cover (on the true radius or beyond): anything inside would
+    # show through into the hull, lit like the outside.
     n = Vector((q.x, q.y - AXIS_Y, 0.0)).normalized()
-    dk.lathe_axis(p, [(0.0, -0.02), (0.2, -0.02), (0.2, 0.0), (0.17, 0.02), (0.0, 0.025)], q, n, "M_Steel", segs=24)
-    dk.bolt_ring(p, q + n * 0.012, n, 0.165, 10, 0.012, 0.01, "M_Steel")
-    dk.rbox(p, q - n * 0.06, (0.03, 0.12, 0.1), "M_Steel", bevel=0.01, rot=kit.basis_along(n))
+    dk.lathe_axis(p, [(0.0, 0.002), (0.2, 0.002), (0.2, 0.022), (0.17, 0.042), (0.0, 0.047)], q, n, "M_Steel", segs=24)
+    dk.bolt_ring(p, q + n * 0.034, n, 0.165, 10, 0.012, 0.01, "M_Steel")
+    dk.rbox(p, q + n * 0.09, (0.03, 0.12, 0.1), "M_Steel", bevel=0.01, rot=kit.basis_along(n))
+
+
+def on_plate(q):
+    """A strut or wire end at hard point q, lifted onto its plate's face (hull_fitting) so it
+    doesn't touch the cover and show through inside."""
+    return q + Vector((q.x, q.y - AXIS_Y, 0.0)).normalized() * 0.03
 
 
 def build_suspension(p, g):
@@ -121,22 +129,22 @@ def build_suspension(p, g):
         top_out = hull_point(side, zz, OUTBOARD_STRUT_DEG)
         low_in = Vector((c.x, roof, zz))
         low_out = Vector((c.x + side * 1.0, roof - 0.12, zz))
-        streamlined_strut(p, top_in, low_in)
-        streamlined_strut(p, top_out, low_out)
+        streamlined_strut(p, on_plate(top_in), low_in)
+        streamlined_strut(p, on_plate(top_out), low_out)
         hull_fitting(p, top_in)
         hull_fitting(p, top_out)
         p.box(low_out + Vector((0.0, -0.02, 0.0)), (0.2, 0.06, 0.3), "M_Steel")
         # Crossed wires in the transverse plane of each strut pair.
-        wire(p, top_in, low_out, buckle=0.7)
-        wire(p, top_out, low_in, buckle=0.7)
+        wire(p, on_plate(top_in), low_out, buckle=0.7)
+        wire(p, on_plate(top_out), low_in, buckle=0.7)
         # Drag wires from the hull to the gondola's ends.
         end = Vector((c.x, roof, z + sz * 4.0))
-        wire(p, Vector(g["attach"]) + Vector((0.0, 0.0, -sz * dz)), end, buckle=0.75)
+        wire(p, on_plate(Vector(g["attach"]) + Vector((0.0, 0.0, -sz * dz))), end, buckle=0.75)
     # Crossed wires between the fore and aft struts.
     a0 = Vector(g["attach"]) + Vector((0.0, 0.0, -dz))
     a1 = Vector(g["attach"]) + Vector((0.0, 0.0, dz))
-    wire(p, a0, Vector((c.x, roof, z + dz)), buckle=0.72)
-    wire(p, a1, Vector((c.x, roof, z - dz)), buckle=0.72)
+    wire(p, on_plate(a0), Vector((c.x, roof, z + dz)), buckle=0.72)
+    wire(p, on_plate(a1), Vector((c.x, roof, z - dz)), buckle=0.72)
 
 
 def hull_crossing(a, b):

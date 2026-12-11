@@ -16,6 +16,10 @@ const NO_LAMP_LAYER := 1 << 3
 ## one MultiMesh kilometres across whose bounds take in the ship, so the lamps must not pair
 ## with it either.
 const WORLD_LAYER := 1 << 4
+## What's on the outside of the hull (the cover's outer face, the gondola rigging), on a layer of
+## its own (ship_art_import.gd sets it), so lights and probes can treat the outside apart from
+## the inside.
+const EXTERIOR_LAYER := 1 << 5
 ## Light cull mask for the ship's lamps: the ship only.
 const LAMP_MASK := 0xFFFFF & ~(NO_LAMP_LAYER | WORLD_LAYER)
 

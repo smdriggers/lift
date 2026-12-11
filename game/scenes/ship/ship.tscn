@@ -5619,6 +5619,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.1546683, -69)
 size = Vector3(3.2, 2.4, 5)
 box_projection = true
 
+[node name="BridgeProbe" type="ReflectionProbe" parent="."]
+editor_description = "Reflections on the bridge: the room itself and the sky through its glass, captured once at start, so brass and steel reflect the cabin and not just open sky. intensity is how strong the reflections are; ambient comes from the sky (assets/data/sky_environment.tres)."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.1546683, -74.3)
+size = Vector3(3.4, 2.6, 5.6)
+box_projection = true
+
 [node name="Helm" parent="." unique_id=470623684 instance=ExtResource("12_wcdsx")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -4.3546686, -74.75)
 

@@ -32,6 +32,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_control_car as kit  # noqa: E402
 import build_keel as keel        # noqa: E402
+import build_envelope as envelope  # noqa: E402
 import detail_kit as dk          # noqa: E402
 import gondola_detail as gd      # noqa: E402
 import keel_detail as kd         # noqa: E402
@@ -854,7 +855,12 @@ def build_envelope_seams(parts, lay):
         return bay0 - 0.05 < z < bay1 + 0.05 and math.sin(a) < 0.0 and abs(r * math.cos(a)) < bay_hx + 0.1
 
     def pt(z, a, inset=0.025):
-        r = R(z) - inset
+        # The cover is flat panels between envelope.N_AROUND points round the hull, so inside
+        # a panel it lies short of the true radius (3 cm mid-panel amidships). Measure the
+        # inset from the panel, or the tape pokes out through the cover.
+        step = 2.0 * math.pi / envelope.N_AROUND
+        centre = (math.floor(a / step) + 0.5) * step
+        r = R(z) * math.cos(step * 0.5) / math.cos(a - centre) - inset
         return Vector((r * math.cos(a), ay + r * math.sin(a), z))
 
     zs = [zn + (zt - zn) * (0.5 - 0.5 * math.cos(math.pi * i / 160)) for i in range(161)]
