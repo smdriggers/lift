@@ -69,3 +69,16 @@ func test_reply_ignored_without_manual_crew() -> void:
 	var e := EngineSim.new(1)
 	e.set_reply(0, 0)
 	check(e.acks[0] == EngineSim.DEFAULT_ORDER, "stand-in gondola ignores stray replies")
+
+
+func test_present_crew_spools_to_the_acknowledged_setting_but_waits_on_new_orders() -> void:
+	var e := EngineSim.new(1)
+	e.set_order(0, 5)
+	_run(e, e.ack_delay + 0.1)
+	check(e.acks[0] == 5, "answered FLANK at the handle")
+	# Then walked off to the gun before the engines had spooled up.
+	e.set_crew(0, EngineSim.CREW_PRESENT)
+	e.set_order(0, 1)
+	_run(e, 10.0)
+	check(e.acks[0] == 5, "a new order waits for someone at the handle")
+	check_near(e.throttles[0], 1.0, 0.001, "still runs up to the acknowledged FLANK")

@@ -142,11 +142,14 @@ func _physics_process(delta: float) -> void:
 			engines.set_order(i, t.order)
 		var es: EngineStation = engine_stations[i] if i < engine_stations.size() else null
 		# A player works the reply handle; AI crew answer after a short delay (as the M3
-		# stand-ins did); an empty gondola holds its throttle (DESIGN.md §4.4, §6.1).
+		# stand-ins did); someone elsewhere in the gondola keeps the engines running to the
+		# setting already answered; an empty gondola holds its throttle (DESIGN.md §4.4, §6.1).
 		if es != null and es.occupant > 0:
 			engines.set_crew(i, EngineSim.CREW_MANUAL)
 		elif es != null and es.occupant < 0:
 			engines.set_crew(i, EngineSim.CREW_STANDIN)
+		elif _game() != null and _game().anyone_in_gondola(i):
+			engines.set_crew(i, EngineSim.CREW_PRESENT)
 		else:
 			engines.set_crew(i, EngineSim.CREW_NONE)
 	engines.step(delta)
@@ -186,6 +189,15 @@ func _physics_process(delta: float) -> void:
 	for i: int in thr.size():
 		thr[i] *= engines.power[i]
 	net_engine_throttles = thr
+
+
+var _game_node: Game = null
+
+
+func _game() -> Game:
+	if _game_node == null and is_inside_tree():
+		_game_node = get_tree().get_first_node_in_group("game") as Game
+	return _game_node
 
 
 func _process(delta: float) -> void:

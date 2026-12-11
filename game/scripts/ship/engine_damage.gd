@@ -92,9 +92,14 @@ func bot_jobs() -> Array:
 	var out := []
 	for i: int in net_health.size():
 		if hold_available(i):
-			var c := game.ship.gondola_centre(i)
-			out.append([i, Vector3(c.x, c.y - ShipGreybox.GONDOLA_HALF.y, c.z + 2.0)])
+			out.append([i, work_point(i)])
 	return out
+
+
+## Ship-space point in gondola i's aisle where whoever works its engines stands.
+func work_point(i: int) -> Vector3:
+	var c := game.ship.gondola_centre(i)
+	return Vector3(c.x, c.y - ShipGreybox.GONDOLA_HALF.y, c.z + 2.0)
 
 
 # --- Hold-E job (see Player._update_hold) ---

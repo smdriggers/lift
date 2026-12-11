@@ -340,7 +340,8 @@ func _spawn_bot(data: Variant) -> Node:
 
 
 ## Host: the solo crew (DESIGN.md §4.2), at their posts as the sortie starts. An empty post
-## name is a rigger, on damage control (CrewBot) from the start.
+## name is a rigger, on damage control (CrewBot) from the start; "@gondola_N" is gondola N's
+## crew, who start at its gun.
 func _spawn_default_crew() -> void:
 	var posts := CrewData.new().default_posts
 	for i: int in posts.size():
@@ -348,8 +349,13 @@ func _spawn_default_crew() -> void:
 		var pos := ship.spawn_point(i) + Vector3(0.0, 0.0, 4.0 + float(i / 4) * 1.5)
 		if post != "" and ship.stations.has(post):
 			pos = (ship.global_transform.affine_inverse() * (ship.stations[post] as Station).stand_transform()).origin
+		var gondola := CommsStation.gondola_of_post(post)
+		if gondola >= 0:
+			pos = (ship.global_transform.affine_inverse() * (ship.stations["GondolaGun_%d" % gondola] as Station).stand_transform()).origin
 		var b := spawn_bot(pos)
-		if post != "":
+		if gondola >= 0:
+			b.assign_gondola(gondola)
+		elif post != "":
 			b.send_to_station(post)
 		else:
 			b.start_damage_control()
@@ -371,6 +377,24 @@ func damage_jobs() -> Array:
 		if t != null and t.occupant == 0 and t.hold_available(0):
 			out.append([t, 0, (ship.global_transform.affine_inverse() * t.stand_transform()).origin, 4])
 	return out
+
+
+## Host: is any player or AI crew member inside engine gondola i (ship space)?
+func anyone_in_gondola(i: int) -> bool:
+	for b: CrewBot in bots():
+		if _in_gondola(i, b.position):
+			return true
+	for child: Node in players.get_children():
+		var p := child as Player
+		if p != null and not p.is_dead() and _in_gondola(i, p.position):
+			return true
+	return false
+
+
+func _in_gondola(i: int, pos: Vector3) -> bool:
+	var c := ship.gondola_centre(i)
+	var h := ShipGreybox.GONDOLA_HALF
+	return absf(pos.x - c.x) <= h.x and absf(pos.z - c.z) <= h.z and pos.y >= c.y - h.y - 0.3 and pos.y <= c.y + h.y
 
 
 func bot_for_occupant(occupant: int) -> CrewBot:
