@@ -1066,10 +1066,17 @@ def build_shaft(parts):
     ym, h = (y_top + y_bot) * 0.5, y_top - y_bot
     import car_turret
     car_turret.shaft_walls(sh, hx, hw, HZ0, HZ1, y_bot, y_top)
-    # riveted bands round the trunk between the car roof and the hull
+    # riveted bands round the trunk between the car roof and the hull: four strips hugging the
+    # outside of the walls (shaft_walls: sides at hw + 0.08, ends 0.08 past HZ0/HZ1), leaving the
+    # shaft open (a single box here once plugged it with three slabs)
+    zc = (HZ0 + HZ1) * 0.5
+    t = 0.03
     for y in (ROOF + SKIN + 0.25, ROOF + SKIN + 0.8, HULL_Y_CAR - 0.1):
         if y < y_top - 0.05:
-            sh.box((hx, y, (HZ0 + HZ1) * 0.5), (2.0 * hw + 0.2, 0.05, HZ1 - HZ0 + 0.2), "M_Steel")
+            for s in (-1.0, 1.0):
+                sh.box((hx + s * (hw + 0.08 + t * 0.5), y, zc), (t, 0.05, HZ1 - HZ0 + 0.16 + 2.0 * t), "M_Steel")
+            for z in (HZ0 - 0.08 - t * 0.5, HZ1 + 0.08 + t * 0.5):
+                sh.box((hx, y, z), (2.0 * hw + 0.16, 0.05, t), "M_Steel")
     # hatch coaming in the ceiling, lid swung open against the forward shaft wall
     for (a, b) in (((hx - hw, HZ0), (hx + hw, HZ0)), ((hx - hw, HZ1), (hx + hw, HZ1)), ((hx - hw, HZ0), (hx - hw, HZ1)), ((hx + hw, HZ0), (hx + hw, HZ1))):
         sh.strut((a[0], ROOF - 0.03, a[1]), (b[0], ROOF - 0.03, b[1]), 0.06, "M_Brass")

@@ -31,6 +31,7 @@ extends Node
 ##   --camera=dorsal                      a fixed camera above and aft of the dorsal gun position
 ##   --camera-at=x,y,z --camera-look=x,y,z  a fixed camera anywhere in ship space (art close-ups)
 ##   --no-clouds                          no volumetric clouds (frame-time comparison)
+##   --perf-off=a,b,...                   switch rendering features off to measure them (see _perf_off)
 ##   --dump-layout[=PATH]                 write the grey-box layout the Blender scripts build from
 ##                                        (default blender/data/ship_layout.json) and quit
 ##   --debug-lightning                    host: a strike ahead of the ship after 1.5 s, held lit
@@ -176,6 +177,8 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		game.use_outside_camera(Vector3(-9.0, -9.0, BombBay.BAY_Z + 7.0), Vector3(0.0, 0.0, BombBay.BAY_Z))
 	elif _args.has("camera-at") and _args.has("camera-look"):
 		game.use_outside_camera(_arg_vec3("camera-at"), _arg_vec3("camera-look"))
+	if _args.has("perf-off"):
+		_perf_off(str(_args["perf-off"]).split(","))
 	if _args.has("autotest-shot"):
 		_autotest_shot(str(_args["autotest-shot"]), _arg_float("shot-delay", 3.0))
 	if _args.has("autotest-net"):
@@ -295,8 +298,63 @@ func _autotest_shot(path: String, delay: float) -> void:
 		frames += 1
 	var img := get_viewport().get_texture().get_image()
 	var err := img.save_png(path)
-	print("SHOT_SAVED %s (%s) ready=%dms cpu=%.2fms gpu=%.2fms" % [path, error_string(err), ready_ms, cpu / maxi(frames, 1), gpu / maxi(frames, 1)])
+	print("SHOT_SAVED %s (%s) ready=%dms cpu=%.2fms gpu=%.2fms draws=%d objects=%d prims=%d" % [path, error_string(err), ready_ms, cpu / maxi(frames, 1), gpu / maxi(frames, 1),
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 	get_tree().quit(0 if err == OK else 1)
+
+
+## Debug (--perf-off=a,b,...): switch rendering features off 2 s after the start, to measure what
+## each costs with --autotest-shot. ssil, ssao, glow, fog, msaa, clouds, sun_shadow, sun_2splits,
+## fills, fill_shadow, lamp_shadow, lamps, halos, world, scale75, scale50.
+func _perf_off(what: PackedStringArray) -> void:
+	await get_tree().create_timer(2.0).timeout
+	var env := game.environment
+	var vp := get_viewport()
+	for w: String in what:
+		match w:
+			"ssil": env.ssil_enabled = false
+			"ssao": env.ssao_enabled = false
+			"glow": env.glow_enabled = false
+			"fog": env.fog_enabled = false
+			"msaa": vp.msaa_3d = Viewport.MSAA_DISABLED
+			"clouds": game.world.clouds.visible = false
+			"sun_shadow": game.world.sun.shadow_enabled = false
+			"sun_2splits": game.world.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			"scale75": vp.scaling_3d_scale = 0.75
+			"fsr75":
+				vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+				vp.scaling_3d_scale = 0.75
+			"smaa": vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
+			"scale50": vp.scaling_3d_scale = 0.5
+			"sun_casters0": game.world.sun.shadow_caster_mask = 0
+			"sun_pcss": game.world.sun.light_angular_distance = 0.0
+			"filter_hard": RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
+			"filter_low": RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+			"world":
+				for c: Node in game.world.get_children():
+					if c is Node3D and c.name not in ["Sun", "SkyFill", "WorldEnvironment", "Clouds"]:
+						(c as Node3D).visible = false
+			_:
+				pass
+	for n: Node in game.world.find_children("*", "DirectionalLight3D", true, false):
+		if n.get_parent().name == "SkyFill":
+			if "fills" in what:
+				(n as DirectionalLight3D).visible = false
+			if "fill_blur" in what:
+				(n as DirectionalLight3D).shadow_blur = 1.0
+			if "fill_shadow" in what:
+				(n as DirectionalLight3D).shadow_enabled = false
+	for n: Node in game.ship.find_children("*", "OmniLight3D", true, false):
+		if "lamps" in what:
+			(n as OmniLight3D).visible = false
+		if "lamp_shadow" in what:
+			(n as OmniLight3D).shadow_enabled = false
+	if "halos" in what:
+		for n: Node in game.ship.find_children("Halo", "", true, false):
+			(n as Node3D).visible = false
+	print("[perf-off] ", what)
 
 
 func _autotest_client(seconds: float) -> void:

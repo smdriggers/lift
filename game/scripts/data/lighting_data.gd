@@ -97,10 +97,24 @@ const PATH := "res://assets/data/lighting.tres"
 		halo_near_fade = v
 		emit_changed()
 
+@export_group("Daylight")
+## The lamps in rooms with windows (gondolas, bridge, nav/comms) in full daylight, against their
+## energy at night (0..1): by day the sky through the windows outshines them. Their halos dim
+## with them. They follow the sky's daylight, so they come up through dusk.
+@export_range(0.0, 1.0, 0.01) var day_dim: float = 0.15:
+	set(v):
+		day_dim = v
+		emit_changed()
+
 ## True for the caged bulbs hung under a cap (keel, catwalks, gondolas), whose light sits
 ## caged_bulb_drop below the mount point.
 func caged(kind: StringName) -> bool:
 	return kind in [&"keel", &"dorsal", &"side", &"gondola"]
+
+
+## True for the lamps in rooms with windows, which dim by day (day_dim).
+func windowed(kind: StringName) -> bool:
+	return kind in [&"gondola", &"bridge", &"navcomms"]
 
 
 ## (energy, range, shadows) for a lamp kind.

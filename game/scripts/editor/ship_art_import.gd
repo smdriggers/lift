@@ -10,9 +10,13 @@ extends EditorScenePostImport
 ##    outer face is one-sided, so without it you'd see the sky from inside the hull);
 ##  - the engine propellers go on the layer the lamps leave alone (they spin every frame);
 ##  - what's on the outside of the hull (the envelope's outer face, the gondola rigging) goes on
-##    ShipLighting.EXTERIOR_LAYER.
+##    ShipLighting.EXTERIOR_LAYER;
+##  - what's inside the cover goes on ShipLighting.HULL_INTERIOR_LAYER alone, which the sun and the
+##    sky fill lights leave out of their shadow casters.
 
 const GLASS := preload("res://assets/materials/glass.tres")
+## Assets wholly inside the cover.
+const INTERIOR_ASSETS: Array[String] = ["keel", "keel_props", "gas_cells"]
 const COVER := preload("res://assets/materials/cover_inner.tres")
 
 
@@ -37,6 +41,8 @@ func _post_import(scene: Node) -> Object:
 						(src as BaseMaterial3D).disable_fog = true
 					swapped[src] = src
 			mi.mesh.surface_set_material(i, swapped[src])
+		if _inside_hull(asset, name):
+			mi.layers = ShipLighting.HULL_INTERIOR_LAYER
 		if name == "EngineGondola_prop":
 			# It spins beside the gondola lamps, which leave it alone (ShipLighting.NO_LAMP_LAYER).
 			mi.layers = ShipLighting.NO_LAMP_LAYER
@@ -55,3 +61,17 @@ func _post_import(scene: Node) -> Object:
 			mi.get_parent().add_child(inner)
 			inner.owner = scene
 	return scene
+
+
+## Inside the cover, where the sun and the sky fill lights can't reach. What stands at an opening
+## (the bay doors, the end turrets, the gangways out to the gondolas, the platforms) still casts.
+static func _inside_hull(asset: String, name: String) -> bool:
+	if asset in INTERIOR_ASSETS:
+		return true
+	if asset == "hull_internals":
+		for p: String in ["Dorsal_", "Envelope_seams_", "Frame_", "Ladder_", "RopeLadder_", "Side_"]:
+			if name.begins_with(p):
+				return true
+	if asset == "bomb_bay":
+		return name in ["Bay_frame", "Bay_racks", "Bomb"]
+	return false

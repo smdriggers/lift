@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ship/ship.tscn" id="6_ship"]
 [ext_resource type="Script" uid="uid://ddgssq3gjf6ru" path="res://scripts/world/time_of_day.gd" id="7_tod"]
 [ext_resource type="Script" path="res://scripts/world/sky_fill.gd" id="8_fill"]
+[ext_resource type="CameraAttributesPractical" path="res://assets/data/camera_exposure.tres" id="9_exposure"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_esxyi"]
 cull_mode = 2
@@ -279,6 +280,7 @@ light_energy = 2.28
 light_indirect_energy = 2.0
 light_angular_distance = 0.5
 shadow_enabled = true
+shadow_caster_mask = 1048511
 shadow_blur = 2.2394254
 directional_shadow_split_1 = 0.02
 directional_shadow_split_2 = 0.08
@@ -295,6 +297,7 @@ script = ExtResource("8_fill")
 light_energy = 0.35
 light_specular = 0.0
 shadow_enabled = true
+shadow_caster_mask = 1048511
 shadow_blur = 4.0
 directional_shadow_mode = 0
 directional_shadow_max_distance = 150.0
@@ -304,6 +307,7 @@ sky_mode = 1
 light_energy = 0.35
 light_specular = 0.0
 shadow_enabled = true
+shadow_caster_mask = 1048511
 shadow_blur = 4.0
 directional_shadow_mode = 0
 directional_shadow_max_distance = 150.0
@@ -313,6 +317,7 @@ sky_mode = 1
 light_energy = 0.35
 light_specular = 0.0
 shadow_enabled = true
+shadow_caster_mask = 1048511
 shadow_blur = 4.0
 directional_shadow_mode = 0
 directional_shadow_max_distance = 150.0
@@ -322,6 +327,7 @@ sky_mode = 1
 light_energy = 0.35
 light_specular = 0.0
 shadow_enabled = true
+shadow_caster_mask = 1048511
 shadow_blur = 4.0
 directional_shadow_mode = 0
 directional_shadow_max_distance = 150.0
@@ -330,6 +336,7 @@ sky_mode = 1
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1366267952]
 editor_description = "The sky, ambient light, fog, SSAO, SSIL, glow and tonemapping (assets/data/sky_environment.tres, shared with the ship preview). In play the sky colours, fog colour and density and the exposure follow the time of day."
 environment = ExtResource("2_aal0q")
+camera_attributes = ExtResource("9_exposure")
 
 [node name="FogFloor" type="MeshInstance3D" parent="." unique_id=2140978575]
 editor_description = "The top of the fog floor. A ship that sinks into it has a short time to climb out, or the mission fails. This plane only shows it: the height the game uses is TestWorld.FOG_FLOOR_Y (0)."

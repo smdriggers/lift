@@ -19,6 +19,11 @@ extends Node3D
 		energy_scale = v
 		_apply()
 
+## How much daylight there is (SkyLighting.daylight, 0 at night, 1 by day), for every lamp:
+## SkyApply sets it. Lamps in windowed rooms dim with it (LightingData.day_dim).
+static var daylight: float = 0.0
+const GROUP := &"ship_lamps"
+
 ## The light, in the bulb (below this node for the caged lamps).
 var light: OmniLight3D
 var _halo: MeshInstance3D
@@ -26,7 +31,20 @@ var _halo_mat: ShaderMaterial
 var _data: LightingData
 
 
+## Set the daylight for every lamp (SkyApply calls this when it lights the sky).
+static func set_daylight(d: float) -> void:
+	if absf(d - daylight) < 0.002:
+		return
+	daylight = d
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	for n: Node in tree.get_nodes_in_group(GROUP):
+		(n as ShipLamp)._apply()
+
+
 func _enter_tree() -> void:
+	add_to_group(GROUP)
 	if _data == null:
 		_data = LightingData.ship()
 	if not _data.changed.is_connected(_apply):
@@ -48,10 +66,11 @@ func _apply() -> void:
 	if light == null or _data == null:
 		return
 	var k := _data.lamp(StringName(kind))
+	var day := lerpf(1.0, _data.day_dim, daylight) if _data.windowed(StringName(kind)) else 1.0
 	var caged := _data.caged(StringName(kind))
 	light.position = Vector3(0.0, -_data.caged_bulb_drop if caged else 0.0, 0.0)
 	light.light_color = _data.lamp_color
-	light.light_energy = k.x * energy_scale
+	light.light_energy = k.x * energy_scale * day
 	light.omni_range = k.y
 	light.omni_attenuation = _data.lamp_attenuation
 	light.light_size = _data.bulb_size
@@ -66,5 +85,5 @@ func _apply() -> void:
 	# Never culled for being outside its tiny box before the vertex shader turns it.
 	_halo.extra_cull_margin = _data.halo_size
 	_halo_mat.set_shader_parameter("color", _data.lamp_color)
-	_halo_mat.set_shader_parameter("energy", _data.halo_energy)
+	_halo_mat.set_shader_parameter("energy", _data.halo_energy * day)
 	_halo_mat.set_shader_parameter("near_fade", _data.halo_near_fade)

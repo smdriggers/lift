@@ -12,6 +12,7 @@ extends RefCounted
 static func apply(l: SkyLighting, sun: DirectionalLight3D, env: Environment, fill: SkyFill = null) -> void:
 	if fill != null:
 		fill.apply(l)
+	ShipLamp.set_daylight(l.daylight)
 	if sun != null:
 		var travel := -l.light_dir
 		var up := Vector3.UP if absf(travel.y) < 0.99 else Vector3.FORWARD
