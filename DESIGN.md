@@ -177,7 +177,7 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
 - Below the islands is a fog layer you can't see through.
 - When the ship's lowest point enters the fog, a **countdown** starts (about 60 s, tunable). Climb out before it ends.
 - **[Proposed]** Once clear of the fog the clock recovers at 1 s per second, so dipping in and out repeatedly still runs it down.
-- **[Proposed]** If the countdown runs out, the ship is lost and the mission fails. Inside the fog visibility is near zero, instruments are what you fly by, and the ambience turns threatening.
+- **[Decided]** If the countdown runs out, the ship is lost and the mission fails (the user, 2026-12-10). Inside the fog visibility is near zero, instruments are what you fly by, and the ambience turns threatening.
 - What happens after a loss (restart the mission, or campaign consequences) is **[Open]**.
 
 ---
@@ -212,7 +212,7 @@ One invented design:
 - **Bombers/torpedo planes** (later): slower and tougher. They make level runs over the ship.
 - **Plane damage:** hit points plus a few component hits (engine on fire and smoking, pilot hit). Kills should read clearly: smoke trail, a spinning fall, debris.
 - **Attack-run structure:** approach, commit, strafe, break. Every attack has a predictable window when a gunner can punish it, so good leading pays off.
-- Enemies arrive in waves set by the mission script.
+- Enemies arrive in waves set by the mission. **[Decided]** The first level sends three waves of fighters (the user, 2026-12-10), each a while after the one before is shot down; then no more.
 
 ### 7.5 Bombing [Decided in outline]
 - The bomb bay is a room in the keel. Its doors open in the hull underside to drop ordnance.
@@ -234,7 +234,7 @@ One invented design:
   - ~~No AI bomb aimer yet.~~ A bot can be posted to the bombsight (the AI bomb aimer, §4); the release panel isn't a post.
 - **[Proposed]**
   - ~~A bombsight station in the bomb-bay floor: the bomb aimer guides the ship over the target by calling corrections to the bridge.~~ **[Decided]** The bombsight is only an aiming reticle: looking down through the hull floor, it marks where a bomb dropped now is expected to land. **[Decided]** It's an eye-to-lens view: black but for a round lens with a little fisheye toward the edge and graduated crosshairs, and the landing zone is what you see under the crosshairs. Lining the ship up is left to the crew talking to the bridge. Built as the station "Bombsight"; **[Decided]** it stands beside the release panel, just forward of the doors (user decision, 2026-12-10; IMPLEMENTATION.md §14).
-  - **[Proposed]** Ground targets, for now: painted red-and-white target rings (outer ring 30 m in radius). **[Decided]** The test sky has only five islands, all within 4 km of the start, and every one has a target ring. A bomb landing inside a ring strikes it; the ring turns black and the status line counts struck rings. Real mission targets come with the mission data (M6).
+  - **[Proposed]** Ground targets, for now: painted red-and-white target rings (outer ring 30 m in radius). ~~The test sky has only five islands, all within 4 km of the start, and every one has a target ring.~~ **[Decided]** The first level (the user, 2026-12-10) has one island with one target ring, ahead of the ship. Bombing the target wins the mission; losing the ship in the fog loses it (§6.5). A bomb landing inside a ring strikes it; the ring turns black and the status line counts struck rings.
   - Bombs are loaded onto the racks from the magazine before or during a sortie.
   - A release can be a single bomb or a stick.
 

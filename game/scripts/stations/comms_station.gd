@@ -18,7 +18,7 @@ const COURSE_STEP := 10.0
 const ALTITUDE_STEP := 50.0
 
 ## True for a speaking tube (a horn on a pipe) rather than the main panel.
-var is_tube: bool = false
+@export var is_tube: bool = false
 
 var _sel_row: int = 0
 ## Post picked for each crew row, by bot id (local).
@@ -28,80 +28,6 @@ var _course: float = -1.0
 var _altitude: float = -1.0
 ## Local: the last order sent, for the panel.
 var _last_order: String = ""
-
-
-static func make() -> CommsStation:
-	var s := CommsStation.new()
-	s.name = "Comms"
-	s.display_name = "the comms panel"
-	return s
-
-
-## A speaking tube: a brass horn on a pipe, mounted over a walkway. The station sits at the
-## horn; its user stands at `stand_offset` (the walkway) facing it.
-static func make_tube(p_name: String, p_display: String) -> CommsStation:
-	var s := CommsStation.new()
-	s.name = p_name
-	s.display_name = p_display
-	s.is_tube = true
-	s.interact_offset = Vector3(0.0, 1.55, 0.0)
-	s.interact_size = Vector3(0.35, 0.4, 0.35)
-	s.stand_offset = Vector3(0.0, 0.0, 0.7)
-	return s
-
-
-func _init() -> void:
-	interact_offset = Vector3(0.0, 1.1, -0.35)
-	interact_size = Vector3(0.6, 0.6, 0.5)
-	stand_offset = Vector3(0.0, 0.0, 0.6)
-
-
-func _build() -> void:
-	# Modelled speaking tube or telephone board (build_station_props.py), else the grey-box.
-	if StationArt.add(self, "Tube_body" if is_tube else "Comms_body") != null:
-		return
-	var brass := GreyboxBuilder.make_material(Color(0.78, 0.6, 0.3), 1.0, 0.35)
-	var black := GreyboxBuilder.make_material(Color(0.1, 0.1, 0.1), 0.3, 0.5)
-	if is_tube:
-		# Pipe down from overhead, bending into a horn mouth that faces the user.
-		var pipe := MeshInstance3D.new()
-		var pm := CylinderMesh.new()
-		pm.top_radius = 0.025
-		pm.bottom_radius = 0.025
-		pm.height = 0.45
-		pipe.mesh = pm
-		pipe.position = Vector3(0.0, 1.85, 0.0)
-		pipe.material_override = brass
-		add_child(pipe)
-		var horn := MeshInstance3D.new()
-		var hm := CylinderMesh.new()
-		hm.top_radius = 0.03
-		hm.bottom_radius = 0.09
-		hm.height = 0.18
-		horn.mesh = hm
-		horn.position = Vector3(0.0, 1.55, 0.07)
-		horn.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
-		horn.material_override = brass
-		add_child(horn)
-		return
-	# Switchboard face on the radio set, and a handset on a hook.
-	var board := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.5, 0.3, 0.03)
-	board.mesh = bm
-	board.position = Vector3(0.0, 1.2, -0.27)
-	board.material_override = black
-	add_child(board)
-	var handset := MeshInstance3D.new()
-	var hsm := CylinderMesh.new()
-	hsm.top_radius = 0.03
-	hsm.bottom_radius = 0.03
-	hsm.height = 0.22
-	handset.mesh = hsm
-	handset.position = Vector3(0.22, 1.05, -0.22)
-	handset.rotation = Vector3(0.0, 0.0, PI * 0.5)
-	handset.material_override = brass
-	add_child(handset)
 
 
 ## Every post a bot can be sent to, in panel order (comms points aren't posts).

@@ -1,0 +1,377 @@
+[gd_scene format=3 uid="uid://xxj8x8u6q170"]
+
+[ext_resource type="Script" uid="uid://osnsbgfh3ghe" path="res://scripts/world/test_world.gd" id="1_5nfp4"]
+[ext_resource type="Environment" uid="uid://dx7wkpt8s860l" path="res://assets/data/sky_environment.tres" id="2_aal0q"]
+[ext_resource type="Script" uid="uid://bxjhomj0mjw5e" path="res://scripts/world/island.gd" id="3_5gafj"]
+[ext_resource type="Script" uid="uid://rwbm16w1yh7a" path="res://scripts/world/bomb_target.gd" id="4_w1xuk"]
+[ext_resource type="Script" uid="uid://y22b5b415gin" path="res://scripts/enemies/fighter_wave.gd" id="5_7ejp8"]
+[ext_resource type="PackedScene" path="res://scenes/ship/ship.tscn" id="6_ship"]
+[ext_resource type="Script" uid="uid://ddgssq3gjf6ru" path="res://scripts/world/time_of_day.gd" id="7_tod"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_esxyi"]
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.8, 0.83, 0.87, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_bspqk"]
+size = Vector2(40000, 40000)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ogwcl"]
+albedo_color = Color(0.42, 0.36, 0.3, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_8c05x"]
+top_radius = 150.0
+bottom_radius = 12.0
+height = 270.0
+radial_segments = 10
+rings = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_v256y"]
+albedo_color = Color(0.32, 0.45, 0.22, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_gqsr7"]
+top_radius = 150.0
+bottom_radius = 145.5
+height = 4.0
+radial_segments = 10
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5nxax"]
+albedo_color = Color(0.66, 0.6, 0.54, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_r6sgx"]
+size = Vector3(22, 14, 30)
+
+[sub_resource type="BoxMesh" id="BoxMesh_72to1"]
+size = Vector3(16, 26, 16)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ebkhy"]
+size = Vector3(30, 10, 18)
+
+[sub_resource type="BoxMesh" id="BoxMesh_l8rot"]
+size = Vector3(14, 38, 14)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lov68"]
+albedo_color = Color(0.12, 0.11, 0.1, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0c8tn"]
+albedo_color = Color(0.92, 0.9, 0.85, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_amgd2"]
+top_radius = 30.0
+bottom_radius = 30.0
+height = 0.1
+radial_segments = 32
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vitjm"]
+albedo_color = Color(0.75, 0.12, 0.1, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_11ouq"]
+top_radius = 22.5
+bottom_radius = 22.5
+height = 0.1
+radial_segments = 32
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_s50i3"]
+top_radius = 15.0
+bottom_radius = 15.0
+height = 0.1
+radial_segments = 32
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_li5ux"]
+top_radius = 7.5
+bottom_radius = 7.5
+height = 0.1
+radial_segments = 32
+
+[node name="IslandStrike" type="Node3D" unique_id=2071023270]
+editor_description = "The level: everything round the ship, in world space (the game moves this whole node round the ship). Win by striking every BombTarget; lose if the ship sinks into the fog floor and can't climb out."
+script = ExtResource("1_5nfp4")
+
+[node name="ShipStart" type="Marker3D" parent="." unique_id=765715230]
+editor_description = "Where the ship starts: its centre, at this height, heading along this marker's -Z. The Ship under it is the ship the game uses: in play it is taken out and the world moves round it. Its parts are open here (Editable Children): change one in this level and the level keeps the change; change ship.tscn to change the ship everywhere."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 600, 0)
+gizmo_extents = 40.0
+
+[node name="Ship" parent="ShipStart" unique_id=1267151758 instance=ExtResource("6_ship")]
+
+[node name="Lamp_keel_0" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="0" unique_id=1541760545]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_1" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="1" unique_id=101460401]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_2" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="2" unique_id=1735807094]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_3" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="3" unique_id=758058445]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_4" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="4" unique_id=1801854103]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_5" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="5" unique_id=791809971]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_6" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="6" unique_id=468638538]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_7" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="7" unique_id=2038606294]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_8" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="8" unique_id=2074907755]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_9" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="9" unique_id=977080597]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_10" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="10" unique_id=1976599550]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_11" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="11" unique_id=1205331267]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_12" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="12" unique_id=497528363]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_13" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="13" unique_id=1691954738]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_14" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="14" unique_id=1598082168]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_15" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="15" unique_id=1653931298]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_keel_16" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="16" unique_id=129913925]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_bridge_17" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="17" unique_id=1373627315]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_navcomms_18" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="18" unique_id=1689839885]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_shaft_19" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="19" unique_id=1844210940]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_gondola_20" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="20" unique_id=635209484]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_gondola_21" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="21" unique_id=735202273]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_gondola_22" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="22" unique_id=1139757979]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_gondola_23" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="23" unique_id=1726473752]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_gondola_24" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="24" unique_id=1904325905]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_gondola_25" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="25" unique_id=1350148954]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_gondola_26" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="26" unique_id=882331186]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_gondola_27" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="27" unique_id=406336509]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_28" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="28" unique_id=1339366773]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_29" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="29" unique_id=11443703]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_30" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="30" unique_id=53746878]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_31" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="31" unique_id=1578913272]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_32" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="32" unique_id=660708369]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_33" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="33" unique_id=608106736]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_34" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="34" unique_id=1220059114]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_35" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="35" unique_id=661400264]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_36" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="36" unique_id=38105454]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_37" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="37" unique_id=1103250072]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_38" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="38" unique_id=1873850663]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_39" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="39" unique_id=270553141]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_40" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="40" unique_id=580320506]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_41" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="41" unique_id=53403375]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_42" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="42" unique_id=775832206]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_dorsal_43" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="43" unique_id=828722437]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_side_44" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="44" unique_id=2134176548]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_side_45" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="45" unique_id=2134157878]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_side_46" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="46" unique_id=1619119529]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_side_47" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="47" unique_id=332525004]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_side_48" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="48" unique_id=2108965571]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_side_49" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="49" unique_id=881913895]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_side_50" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="50" unique_id=573256540]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_side_51" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="51" unique_id=332134739]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_side_52" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="52" unique_id=1751902132]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_side_53" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="53" unique_id=1026050393]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_side_54" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="54" unique_id=1186777691]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="Lamp_side_55" parent="ShipStart/Ship/Lighting" parent_id_path=PackedInt32Array(1267151758, 1216233219) index="55" unique_id=1131053503]
+editor_description = "A ship's lamp. Its kind (and energy scale) picks its energy, range, shadows and cone from assets/data/lighting.tres, which drives Light and Halo: edit that resource to tune every lamp of a kind."
+
+[node name="TimeOfDay" type="Node" parent="." unique_id=590660208]
+editor_description = "The hour and weather the level starts at. Change them to light the level (and the ship) in the editor as the game would."
+script = ExtResource("7_tod")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1896872901]
+editor_description = "The sun by day and the moon by night. In play, its direction, colour and energy follow the time of day and the weather (assets/data/sky.tres); its shadow settings are used as set here. It lights the whole ship: the hull's cover shades the inside."
+transform = Transform3D(0.8660253, 0.40293095, -0.29605177, 0, 0.5921035, 0.8058619, 0.5, -0.69789684, 0.5127767, 0, 0, 0)
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 2.28
+light_indirect_energy = 2.0
+light_angular_distance = 0.5
+shadow_enabled = true
+shadow_blur = 2.2394254
+directional_shadow_split_1 = 0.02
+directional_shadow_split_2 = 0.08
+directional_shadow_split_3 = 0.3
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 300.0
+directional_shadow_pancake_size = 40.0
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1366267952]
+editor_description = "The sky, ambient light, fog, SSAO, SSIL, glow and tonemapping (assets/data/sky_environment.tres, shared with the ship preview). In play the sky colours, fog colour and density and the exposure follow the time of day."
+environment = ExtResource("2_aal0q")
+
+[node name="FogFloor" type="MeshInstance3D" parent="." unique_id=2140978575]
+editor_description = "The top of the fog floor. A ship that sinks into it has a short time to climb out, or the mission fails. This plane only shows it: the height the game uses is TestWorld.FOG_FLOOR_Y (0)."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.065239, 14.38913, -7.333473)
+material_override = SubResource("StandardMaterial3D_esxyi")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_bspqk")
+
+[node name="Island" type="Node3D" parent="." unique_id=1458332152]
+editor_description = "A floating island. The node is the middle of its flat top; bombs land on a disc of `radius` there."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 400, -2600)
+script = ExtResource("3_5gafj")
+
+[node name="Rock" type="MeshInstance3D" parent="Island" unique_id=2138932145]
+transform = Transform3D(0.921061, 0, 0.38941833, 0, 1, 0, -0.38941833, 0, 0.921061, 0, -138, 0)
+material_override = SubResource("StandardMaterial3D_ogwcl")
+mesh = SubResource("CylinderMesh_8c05x")
+
+[node name="Grass" type="MeshInstance3D" parent="Island" unique_id=1776065173]
+transform = Transform3D(0.921061, 0, 0.38941833, 0, 1, 0, -0.38941833, 0, 0.921061, 0, -2, 0)
+material_override = SubResource("StandardMaterial3D_v256y")
+mesh = SubResource("CylinderMesh_gqsr7")
+
+[node name="Building_0" type="MeshInstance3D" parent="Island" unique_id=56328601]
+transform = Transform3D(0.9553365, 0, 0.29552022, 0, 1, 0, -0.29552022, 0, 0.9553365, 70, 7, 25)
+material_override = SubResource("StandardMaterial3D_5nxax")
+mesh = SubResource("BoxMesh_r6sgx")
+
+[node name="Building_1" type="MeshInstance3D" parent="Island" unique_id=603343474]
+transform = Transform3D(0.4535961, 0, 0.8912074, 0, 1, 0, -0.8912074, 0, 0.4535961, -55, 13, 60)
+material_override = SubResource("StandardMaterial3D_5nxax")
+mesh = SubResource("BoxMesh_72to1")
+
+[node name="Building_2" type="MeshInstance3D" parent="Island" unique_id=762329025]
+transform = Transform3D(-0.41614684, 0, 0.9092974, 0, 1, 0, -0.9092974, 0, -0.41614684, -80, 5, -40)
+material_override = SubResource("StandardMaterial3D_5nxax")
+mesh = SubResource("BoxMesh_ebkhy")
+
+[node name="Building_3" type="MeshInstance3D" parent="Island" unique_id=1655612537]
+transform = Transform3D(0.7648422, 0, 0.64421767, 0, 1, 0, -0.64421767, 0, 0.7648422, 35, 19, -95)
+material_override = SubResource("StandardMaterial3D_5nxax")
+mesh = SubResource("BoxMesh_l8rot")
+
+[node name="Target" type="Node3D" parent="Island" unique_id=490267468]
+editor_description = "The bombing target: strike it (a bomb inside the outer ring) to win. Its radius is the widest ring's. Every BombTarget in the level must be struck."
+script = ExtResource("4_w1xuk")
+struck_material = SubResource("StandardMaterial3D_lov68")
+
+[node name="Ring_0" type="MeshInstance3D" parent="Island/Target" unique_id=1348078403]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+material_override = SubResource("StandardMaterial3D_0c8tn")
+mesh = SubResource("CylinderMesh_amgd2")
+
+[node name="Ring_1" type="MeshInstance3D" parent="Island/Target" unique_id=1069287642]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+material_override = SubResource("StandardMaterial3D_vitjm")
+mesh = SubResource("CylinderMesh_11ouq")
+
+[node name="Ring_2" type="MeshInstance3D" parent="Island/Target" unique_id=562794896]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+material_override = SubResource("StandardMaterial3D_0c8tn")
+mesh = SubResource("CylinderMesh_s50i3")
+
+[node name="Ring_3" type="MeshInstance3D" parent="Island/Target" unique_id=1176091019]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
+material_override = SubResource("StandardMaterial3D_vitjm")
+mesh = SubResource("CylinderMesh_li5ux")
+
+[node name="Waves" type="Node" parent="." unique_id=1776487291]
+editor_description = "The fighter waves, sent in this order. Each comes its delay after the one before is shot down. Add, remove or reorder them here."
+
+[node name="Wave_1" type="Node" parent="Waves" unique_id=744100711]
+script = ExtResource("5_7ejp8")
+delay = 6.0
+
+[node name="Wave_2" type="Node" parent="Waves" unique_id=2147014348]
+script = ExtResource("5_7ejp8")
+fighters = 3
+
+[node name="Wave_3" type="Node" parent="Waves" unique_id=661290856]
+script = ExtResource("5_7ejp8")
+fighters = 4
+
+[editable path="ShipStart/Ship"]
+[editable path="ShipStart/Ship/EnvelopeArt"]
+[editable path="ShipStart/Ship/HullInternalsArt"]

@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/stations/comms_station.gd" id="1_fytok"]
+[ext_resource type="Script" path="res://scripts/ship/art_part.gd" id="2_4gcsf"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_8fwkb"]
+size = Vector3(0.6, 0.6, 0.5)
+
+[node name="CommsPanel" type="Node3D" unique_id=212255757]
+script = ExtResource("1_fytok")
+display_name = "the comms panel"
+stand_offset = Vector3(0, 0, 0.6)
+
+[node name="Comms_body" type="MeshInstance3D" parent="." unique_id=1690796156]
+script = ExtResource("2_4gcsf")
+source = "res://assets/models/station_props.glb"
+part = "Comms_body"
+
+[node name="Interact" type="Area3D" parent="." unique_id=645313966]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, -0.35)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Interact" unique_id=1809626357]
+shape = SubResource("BoxShape3D_8fwkb")

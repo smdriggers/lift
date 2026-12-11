@@ -43,14 +43,6 @@ COLLECTION = "HullInternals"
 CHUNK = 20.0
 ALU = keel.ALU
 
-kit.MATS.update({
-    "M_KeelAlu": ((0.6, 0.61, 0.62), 0.75, 0.42, 0.0, False),
-    "M_Wire": ((0.35, 0.36, 0.38), 0.8, 0.4, 0.0, False),
-    "M_DeckWood": ((0.5, 0.38, 0.25), 0.0, 0.75, 0.0, False),
-    "M_Envelope": ((0.72, 0.73, 0.74), 0.3, 0.55, 0.0, False),
-    # The doped tapes over the outer cover's seams, a shade darker than the grey-box envelope.
-    "M_Tape": ((0.34, 0.34, 0.335), 0.3, 0.6, 0.0, True),
-})
 lattice = keel.lattice
 
 # Hull frame girders (girder_kit.beam): main-ring segments and longitudinals.
@@ -954,3 +946,4 @@ if __name__ == "__main__":
     c = build()
     if EXPORT:
         export(c)
+        kit.save_blend("hull_internals")

@@ -6,6 +6,10 @@ extends Node3D
 ## rudders, the side ones the elevators, each deflecting with what the ship is actually getting.
 ## Enemy rounds that hit a fin wear down its surface (ControlSurfaceSim, host only); crew repair
 ## it at the cable quadrants at the aft end of the keel by holding E.
+## The parts are nodes in ship.tscn: the fins (ArtParts from blender/scripts/build_fins.py), each
+## surface on a `Hinge_<Top|Bottom|Port|Starboard>` node that swings it, and the quadrants
+## (`Quadrant_*` with their `CableQuadrant_*` Area3Ds). The hit boxes come from the constants
+## below, which build_fins.py also builds to (layout "fins").
 
 ## LZ 127's long, low fins (refs/graf-zeppelin-plan.webp): the root runs from FIN_Z0 back to the
 ## trailing edge at FIN_Z1; the leading edge sweeps out to the tip, which runs from FIN_TIP_Z0 to
@@ -16,7 +20,10 @@ const FIN_Z1 := 102.3
 const TIP_RADIUS := 15.0
 const SURFACE_LENGTH := 3.5
 const THICKNESS := 0.3
-## Fins as (radial direction, surface index).
+## How far the fin's root sinks into the envelope.
+const ROOT_INSET := 0.5
+## Fins as (radial direction, surface index), with their hinge nodes' names in HINGES.
+const HINGES := ["Hinge_Top", "Hinge_Bottom", "Hinge_Port", "Hinge_Starboard"]
 const FINS := [[Vector3.UP, ControlSurfaceSim.RUDDER], [Vector3.DOWN, ControlSurfaceSim.RUDDER],
 		[Vector3.LEFT, ControlSurfaceSim.ELEVATOR], [Vector3.RIGHT, ControlSurfaceSim.ELEVATOR]]
 
@@ -49,8 +56,15 @@ func _ready() -> void:
 	sync.name = "Sync"
 	sync.replication_config = cfg
 	add_child(sync)
-	_build_fins()
-	_build_repair_points()
+	for h: String in HINGES:
+		_pivots.append(get_node(h) as Node3D)
+	_hit_boxes()
+	for i: int in 2:
+		var area := get_node("CableQuadrant_%s" % ControlSurfaceSim.NAMES[i]) as Area3D
+		area.set_meta(&"hold", self)
+		area.set_meta(&"hold_id", i)
+	if ShipDims.keel_extent().y < FIN_Z0:
+		push_warning("ControlSurfaces: the keel ends forward of the fins")
 
 
 ## Distance from the hull axis to the middle of each fin's span (at the trailing edge).
@@ -60,116 +74,24 @@ static func fin_offset() -> float:
 
 ## Where the fin's root meets the hull at z (sunk a little into the envelope).
 static func _root_r(z: float) -> float:
-	return ShipDims.hull_radius(z) - 0.5
+	return ShipDims.hull_radius(z) - ROOT_INSET
 
 
-## The fin's outline in its own plane, as (distance from the axis, z).
-static func outline() -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	pts.append(Vector2(TIP_RADIUS, FIN_TIP_Z0))
-	pts.append(Vector2(TIP_RADIUS, FIN_Z1))
-	var n := 8
-	for k: int in n + 1:
-		var z := lerpf(FIN_Z1, FIN_Z0, float(k) / n)
-		pts.append(Vector2(_root_r(z), z))
-	return pts
-
-
-## A flat slab of the outline, `thick` through, in the plane spanned by `radial` and the ship's
-## z axis, centred on the hull axis.
-static func _slab(outline_pts: PackedVector2Array, radial: Vector3, thick: float) -> ArrayMesh:
+## A box round each fin and its surface, for hit_test.
+func _hit_boxes() -> void:
 	var axis := Vector3(0.0, ShipDims.AXIS_Y, 0.0)
-	var across := radial.cross(Vector3.BACK).normalized()
-	var tris := Geometry2D.triangulate_polygon(outline_pts)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var pt := func(p: Vector2, side: float) -> Vector3:
-		return axis + radial * p.x + Vector3(0.0, 0.0, p.y) + across * side * thick * 0.5
-	for side: float in [-1.0, 1.0]:
-		for t: int in range(0, tris.size(), 3):
-			var idx := [tris[t], tris[t + 1], tris[t + 2]] if side > 0.0 else [tris[t], tris[t + 2], tris[t + 1]]
-			for i: int in idx:
-				st.add_vertex(pt.call(outline_pts[i], side))
-	var n := outline_pts.size()
-	for i: int in n:
-		var a := outline_pts[i]
-		var b := outline_pts[(i + 1) % n]
-		var q := [pt.call(a, -1.0), pt.call(b, -1.0), pt.call(b, 1.0), pt.call(a, 1.0)]
-		for tri: Array in [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]]:
-			for k: int in tri:
-				st.add_vertex(q[k])
-	st.generate_normals()
-	return st.commit()
-
-
-func _build_fins() -> void:
-	# Outside the hull, so fog applies (like the envelope).
-	var fin_mat := GreyboxBuilder.make_material(Color(0.55, 0.53, 0.48), 0.0, 0.8, true)
-	var surf_mat := GreyboxBuilder.make_material(Color(0.45, 0.42, 0.36), 0.0, 0.8, true)
-	var axis := Vector3(0.0, ShipDims.AXIS_Y, 0.0)
-	var shape := outline()
-	var span := TIP_RADIUS - _root_r(FIN_Z1)
 	var low := _root_r(FIN_Z1)
 	for z: float in [FIN_Z0, FIN_TIP_Z0, FIN_Z1]:
 		low = minf(low, _root_r(z))
 	for f: Array in FINS:
 		var dir: Vector3 = f[0]
-		var radial := axis + dir * fin_offset()
 		var vertical := absf(dir.y) > 0.5
-		var fin := MeshInstance3D.new()
-		fin.mesh = _slab(shape, dir, THICKNESS)
-		fin.material_override = fin_mat
-		add_child(fin)
-		var size := Vector3(THICKNESS, span, 0.0) if vertical else Vector3(span, THICKNESS, 0.0)
-		# The control surface hinges on the fin's trailing edge.
-		var pivot := Node3D.new()
-		pivot.position = Vector3(radial.x, radial.y, FIN_Z1)
-		add_child(pivot)
-		var surf := MeshInstance3D.new()
-		var sbox := BoxMesh.new()
-		sbox.size = Vector3(size.x * (0.5 if vertical else 1.0), size.y * (1.0 if vertical else 0.5), SURFACE_LENGTH)
-		surf.mesh = sbox
-		surf.material_override = surf_mat
-		surf.position = Vector3(0.0, 0.0, SURFACE_LENGTH * 0.5)
-		pivot.add_child(surf)
-		_pivots.append(pivot)
 		var reach := TIP_RADIUS - low
 		var half := (Vector3(THICKNESS, reach, 0.0) if vertical else Vector3(reach, THICKNESS, 0.0)) * 0.5
 		half.z = (FIN_Z1 + SURFACE_LENGTH - FIN_Z0) * 0.5
 		var mid := axis + dir * (low + TIP_RADIUS) * 0.5
 		var centre := Vector3(mid.x, mid.y, (FIN_Z0 + FIN_Z1 + SURFACE_LENGTH) * 0.5)
 		_boxes.append(AABB(centre, half))
-
-
-## Cable quadrants at the aft end of the keel, port side: rudder aft, elevator forward of it.
-func _build_repair_points() -> void:
-	var ext := ShipDims.keel_extent()
-	var mat := GreyboxBuilder.make_material(Color(0.2, 0.21, 0.22), 0.8, 0.4)
-	for i: int in 2:
-		var p := repair_point(i)
-		var mi := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.25, 0.5, 0.5)
-		mi.mesh = box
-		mi.material_override = mat
-		mi.position = p
-		add_child(mi)
-		var area := Area3D.new()
-		area.name = "CableQuadrant_%s" % ControlSurfaceSim.NAMES[i]
-		area.collision_layer = Station.INTERACT_LAYER
-		area.collision_mask = 0
-		area.monitoring = false
-		area.set_meta(&"hold", self)
-		area.set_meta(&"hold_id", i)
-		area.position = p
-		var cs := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = Vector3(0.5, 0.7, 0.7)
-		cs.shape = shape
-		area.add_child(cs)
-		add_child(area)
-	if ext.y < FIN_Z0:
-		push_warning("ControlSurfaces: the keel ends forward of the fins")
 
 
 ## Ship-space position of the cable quadrant for surface i.
@@ -259,6 +181,8 @@ func _server_repair(i: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	if game == null:
+		return
 	var sc := game.ship_controller
 	var defl := deg_to_rad(data.max_deflection_deg)
 	for k: int in _pivots.size():

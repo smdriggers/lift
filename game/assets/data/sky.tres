@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="SkyData" format=3 uid="uid://dbegca58lkm7x"]
+
+[ext_resource type="Script" uid="uid://fct5o2jrqgs7" path="res://scripts/data/sky_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+sun_energy = 3.0

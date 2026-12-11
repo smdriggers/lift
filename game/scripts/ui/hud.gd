@@ -121,14 +121,17 @@ func _draw_overlay() -> void:
 		_overlay.draw_string(font, c + Vector2(-24, -40), "KILL", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1.0, 0.3, 0.25))
 
 
-## Fog floor: a countdown while the ship is in the fog, and the loss banner.
+## The sortie's banner: the win, the loss in the fog, or the fog countdown.
 func _draw_fog_warning(size: Vector2) -> void:
 	var sc := game.ship_controller
 	var font := ThemeDB.fallback_font
 	var text := ""
 	var col := Color(1.0, 0.35, 0.25)
-	if sc.net_ship_lost:
-		text = "SHIP LOST IN THE FOG"
+	if game.net_outcome == Game.Outcome.WON:
+		text = "TARGET DESTROYED  -  MISSION COMPLETE"
+		col = Color(0.55, 1.0, 0.5)
+	elif sc.net_ship_lost:
+		text = "SHIP LOST IN THE FOG  -  MISSION FAILED"
 	elif sc.net_in_fog:
 		text = "IN THE FOG  -  CLIMB OUT  %d s" % ceili(sc.net_fog_time_left)
 	elif sc.net_fog_time_left < sc.fog_data.countdown - 0.5:

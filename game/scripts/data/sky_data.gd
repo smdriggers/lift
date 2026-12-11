@@ -1,8 +1,13 @@
+@tool
 class_name SkyData
 extends Resource
 
 ## Look of the sky through the day and in any weather (IMPLEMENTATION.md §15, lighting).
-## Read by SkyLighting. Starting values, tuned by eye.
+## Read by SkyLighting. Starting values, tuned by eye. The game's values are
+## assets/data/sky.tres (PATH): edit it in the inspector, and the ship preview scene follows.
+
+## The game's tuned values.
+const PATH := "res://assets/data/sky.tres"
 
 @export_group("Sun path")
 @export var sunrise_hour: float = 6.0
@@ -70,3 +75,10 @@ extends Resource
 ## Fog multiplier at full overcast and in a full storm.
 @export var overcast_fog: float = 1.6
 @export var storm_fog: float = 6.0
+
+
+## The game's sky values (PATH), or the defaults if that file is missing.
+static func ship() -> SkyData:
+	if ResourceLoader.exists(PATH):
+		return load(PATH) as SkyData
+	return SkyData.new()

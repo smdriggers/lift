@@ -60,15 +60,6 @@ TAIL_LEN, TAIL_STEPS = 0.5, 5
 CYL_Z = [0.95 + 0.42 * k for k in range(6)]
 CRANK_Y = -0.95
 
-kit.MATS.update({
-    "M_EngineCast": ((0.5, 0.5, 0.48), 0.55, 0.55, 0.0, False),
-    "M_EngineBlack": ((0.09, 0.09, 0.09), 0.5, 0.5, 0.0, False),
-    "M_Copper": ((0.72, 0.4, 0.25), 0.9, 0.35, 0.0, False),
-    "M_Exhaust": ((0.32, 0.29, 0.26), 0.7, 0.7, 0.0, False),
-    "M_PropWood": ((0.33, 0.19, 0.09), 0.0, 0.35, 0.0, False),
-    "M_Olive": ((0.29, 0.31, 0.2), 0.15, 0.7, 0.0, False),
-    "M_Red": ((0.55, 0.08, 0.06), 0.1, 0.5, 0.0, False),
-})
 
 Part = kit.Part
 
@@ -479,3 +470,5 @@ if __name__ == "__main__":
     if EXPORT:
         export(c)
         export(build(mirror=True), "engine_gondola_port.glb")
+        build()
+        kit.save_blend("engine_gondola")

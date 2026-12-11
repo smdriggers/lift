@@ -1,0 +1,195 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/stations/gas_valve_station.gd" id="1_j0uk5"]
+[ext_resource type="Script" path="res://scripts/ship/art_part.gd" id="2_ffq2h"]
+[ext_resource type="Script" path="res://scripts/stations/gauge.gd" id="3_fao2b"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_is7he"]
+disable_fog = true
+albedo_color = Color(0.15, 0.12, 0.08, 1)
+roughness = 0.9
+
+[sub_resource type="TextMesh" id="TextMesh_n0uoq"]
+text = "ALT"
+pixel_size = 0.0012
+depth = 0.0004
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4pp2q"]
+disable_fog = true
+albedo_color = Color(0.15, 0.12, 0.08, 1)
+roughness = 0.9
+
+[sub_resource type="TextMesh" id="TextMesh_k8aj1"]
+text = "CLIMB"
+pixel_size = 0.0012
+depth = 0.0004
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_c3rcc"]
+disable_fog = true
+albedo_color = Color(0.15, 0.12, 0.08, 1)
+roughness = 0.9
+
+[sub_resource type="TextMesh" id="TextMesh_sbmus"]
+text = "LIFT"
+pixel_size = 0.0012
+depth = 0.0004
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_b8f1s"]
+disable_fog = true
+albedo_color = Color(0.15, 0.12, 0.08, 1)
+roughness = 0.9
+
+[sub_resource type="TextMesh" id="TextMesh_j7o1o"]
+text = "GAS"
+pixel_size = 0.0012
+depth = 0.0004
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0vdsh"]
+disable_fog = true
+albedo_color = Color(0.15, 0.12, 0.08, 1)
+roughness = 0.9
+
+[sub_resource type="TextMesh" id="TextMesh_0tudp"]
+text = "TRIM"
+pixel_size = 0.0012
+depth = 0.0004
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_r67e8"]
+size = Vector3(0.9, 0.7, 0.3)
+
+[node name="GasValves" type="Node3D" unique_id=505900512]
+script = ExtResource("1_j0uk5")
+display_name = "the gas valves"
+stand_offset = Vector3(0, 0, 0.75)
+
+[node name="GasValve_body" type="MeshInstance3D" parent="." unique_id=497882974]
+script = ExtResource("2_ffq2h")
+source = "res://assets/models/station_props.glb"
+part = "GasValve_body"
+
+[node name="Altimeter" type="Node3D" parent="." unique_id=1861598799]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.32, 1.52, -0.08)
+script = ExtResource("3_fao2b")
+
+[node name="Gauge_body" type="MeshInstance3D" parent="Altimeter" unique_id=1783903358]
+script = ExtResource("2_ffq2h")
+source = "res://assets/models/station_props.glb"
+part = "Gauge_body"
+
+[node name="Needle" type="Node3D" parent="Altimeter" unique_id=1788378229]
+transform = Transform3D(0.58778524, -0.809017, 0, 0.809017, 0.58778524, 0, 0, 0, 1, 0, 0, 0.022)
+
+[node name="Gauge_needle" type="MeshInstance3D" parent="Altimeter/Needle" unique_id=1524943498]
+script = ExtResource("2_ffq2h")
+source = "res://assets/models/station_props.glb"
+part = "Gauge_needle"
+
+[node name="Caption" type="MeshInstance3D" parent="Altimeter" unique_id=1566069999]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0567, 0.0185)
+material_override = SubResource("StandardMaterial3D_is7he")
+mesh = SubResource("TextMesh_n0uoq")
+
+[node name="Variometer" type="Node3D" parent="." unique_id=112744783]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.11, 1.52, -0.08)
+script = ExtResource("3_fao2b")
+
+[node name="Gauge_body" type="MeshInstance3D" parent="Variometer" unique_id=1841698007]
+script = ExtResource("2_ffq2h")
+source = "res://assets/models/station_props.glb"
+part = "Gauge_body"
+
+[node name="Needle" type="Node3D" parent="Variometer" unique_id=1654833688]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.022)
+
+[node name="Gauge_needle" type="MeshInstance3D" parent="Variometer/Needle" unique_id=90912597]
+script = ExtResource("2_ffq2h")
+source = "res://assets/models/station_props.glb"
+part = "Gauge_needle"
+
+[node name="Caption" type="MeshInstance3D" parent="Variometer" unique_id=1631597366]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0567, 0.0185)
+material_override = SubResource("StandardMaterial3D_4pp2q")
+mesh = SubResource("TextMesh_k8aj1")
+
+[node name="LiftGauge" type="Node3D" parent="." unique_id=1889978581]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.11, 1.52, -0.08)
+script = ExtResource("3_fao2b")
+
+[node name="Gauge_body" type="MeshInstance3D" parent="LiftGauge" unique_id=1965473138]
+script = ExtResource("2_ffq2h")
+source = "res://assets/models/station_props.glb"
+part = "Gauge_body"
+
+[node name="Needle" type="Node3D" parent="LiftGauge" unique_id=57713187]
+transform = Transform3D(1, 1.15463195e-14, 0, -1.15463195e-14, 1, 0, 0, 0, 1, 0, 0, 0.022)
+
+[node name="Gauge_needle" type="MeshInstance3D" parent="LiftGauge/Needle" unique_id=1912625178]
+script = ExtResource("2_ffq2h")
+source = "res://assets/models/station_props.glb"
+part = "Gauge_needle"
+
+[node name="Caption" type="MeshInstance3D" parent="LiftGauge" unique_id=117141440]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0567, 0.0185)
+material_override = SubResource("StandardMaterial3D_c3rcc")
+mesh = SubResource("TextMesh_sbmus")
+
+[node name="GasGauge" type="Node3D" parent="." unique_id=685302738]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.32, 1.52, -0.08)
+script = ExtResource("3_fao2b")
+
+[node name="Gauge_body" type="MeshInstance3D" parent="GasGauge" unique_id=882197305]
+script = ExtResource("2_ffq2h")
+source = "res://assets/models/station_props.glb"
+part = "Gauge_body"
+
+[node name="Needle" type="Node3D" parent="GasGauge" unique_id=1332360161]
+transform = Transform3D(-0.70710677, 0.70710677, 0, -0.70710677, -0.70710677, 0, 0, 0, 1, 0, 0, 0.022)
+
+[node name="Gauge_needle" type="MeshInstance3D" parent="GasGauge/Needle" unique_id=1350162588]
+script = ExtResource("2_ffq2h")
+source = "res://assets/models/station_props.glb"
+part = "Gauge_needle"
+
+[node name="Caption" type="MeshInstance3D" parent="GasGauge" unique_id=1683746310]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0567, 0.0185)
+material_override = SubResource("StandardMaterial3D_b8f1s")
+mesh = SubResource("TextMesh_j7o1o")
+
+[node name="TrimGauge" type="Node3D" parent="." unique_id=216103679]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.32, 1.28, -0.08)
+script = ExtResource("3_fao2b")
+
+[node name="Gauge_body" type="MeshInstance3D" parent="TrimGauge" unique_id=275662184]
+script = ExtResource("2_ffq2h")
+source = "res://assets/models/station_props.glb"
+part = "Gauge_body"
+
+[node name="Needle" type="Node3D" parent="TrimGauge" unique_id=1815258827]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.022)
+
+[node name="Gauge_needle" type="MeshInstance3D" parent="TrimGauge/Needle" unique_id=1942692140]
+script = ExtResource("2_ffq2h")
+source = "res://assets/models/station_props.glb"
+part = "Gauge_needle"
+
+[node name="Caption" type="MeshInstance3D" parent="TrimGauge" unique_id=844350708]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0567, 0.0185)
+material_override = SubResource("StandardMaterial3D_0vdsh")
+mesh = SubResource("TextMesh_0tudp")
+
+[node name="Lever" type="Node3D" parent="." unique_id=1218943526]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -0.06)
+
+[node name="GasValve_lever" type="MeshInstance3D" parent="Lever" unique_id=525308568]
+script = ExtResource("2_ffq2h")
+source = "res://assets/models/station_props.glb"
+part = "GasValve_lever"
+
+[node name="Interact" type="Area3D" parent="." unique_id=1109645715]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, -0.05)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Interact" unique_id=2003357474]
+shape = SubResource("BoxShape3D_r67e8")

@@ -1828,6 +1828,16 @@
 		"z_nose": -117.129997253418,
 		"z_tail": 115.0
 	},
+	"fins": {
+		"hinge_r": 9.906210997474,
+		"root_inset": 0.5,
+		"surface_length": 3.5,
+		"thickness": 0.3,
+		"tip_r": 15.0,
+		"tip_z0": 87.0,
+		"z0": 77.3,
+		"z1": 102.3
+	},
 	"frame": {
 		"axis_y": 14.4978,
 		"bay": [

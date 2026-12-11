@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/stations/comms_station.gd" id="1_d4guu"]
+[ext_resource type="Script" path="res://scripts/ship/art_part.gd" id="2_kxbkp"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_o7trx"]
+size = Vector3(0.35, 0.4, 0.35)
+
+[node name="SpeakingTube" type="Node3D" unique_id=525138951]
+script = ExtResource("1_d4guu")
+is_tube = true
+display_name = "the bridge speaking tube"
+
+[node name="Tube_body" type="MeshInstance3D" parent="." unique_id=1887976800]
+script = ExtResource("2_kxbkp")
+source = "res://assets/models/station_props.glb"
+part = "Tube_body"
+
+[node name="Interact" type="Area3D" parent="." unique_id=10346259]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Interact" unique_id=2028470427]
+shape = SubResource("BoxShape3D_o7trx")

@@ -113,11 +113,11 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	game.debug_station = str(_args.get("station", ""))
 	game.debug_no_crew = _args.has("no-crew")
 	game.debug_start_altitude = _arg_float("start-altitude", NAN)
-	game.debug_start_heading = _arg_float("start-heading", 0.0)
+	game.debug_start_heading = _arg_float("start-heading", NAN)
 	game.debug_lightning = _args.has("debug-lightning")
 	game.debug_no_clouds = _args.has("no-clouds")
 	game.debug_fog_countdown = _arg_float("fog-countdown", -1.0)
-	game.net_sky = Vector3(_arg_float("time", game.net_sky.x), _arg_float("clouds", game.net_sky.y), _arg_float("storm", game.net_sky.z))
+	game.debug_sky = Vector3(_arg_float("time", NAN), _arg_float("clouds", NAN), _arg_float("storm", NAN))
 	game.debug_autogun = _args.has("autogun")
 	game.combat_enabled = not _args.has("no-enemies")
 	add_child(game)
@@ -266,11 +266,24 @@ func _back_to_menu(message: String) -> void:
 # --- Automation -----------------------------------------------------------------
 
 func _autotest_shot(path: String, delay: float) -> void:
-	await get_tree().create_timer(delay).timeout
-	await RenderingServer.frame_post_draw
+	# Also reports the startup time and the frame's CPU and GPU cost, averaged over the last
+	# second before the shot (render time, so vsync doesn't cap it).
+	var ready_ms := Time.get_ticks_msec()
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	await get_tree().create_timer(maxf(delay - 1.0, 0.0)).timeout
+	var cpu := 0.0
+	var gpu := 0.0
+	var frames := 0
+	var t1 := Time.get_ticks_msec() + 1000
+	while Time.get_ticks_msec() < t1:
+		await RenderingServer.frame_post_draw
+		cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+		gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		frames += 1
 	var img := get_viewport().get_texture().get_image()
 	var err := img.save_png(path)
-	print("SHOT_SAVED %s (%s)" % [path, error_string(err)])
+	print("SHOT_SAVED %s (%s) ready=%dms cpu=%.2fms gpu=%.2fms" % [path, error_string(err), ready_ms, cpu / maxi(frames, 1), gpu / maxi(frames, 1)])
 	get_tree().quit(0 if err == OK else 1)
 
 
@@ -415,7 +428,7 @@ func _autotest_turret() -> void:
 	var feet := gun.global_transform * gun.stand_offset + Vector3(0.0, 0.02, 0.0)
 	p.position = feet
 	p.velocity = Vector3.ZERO
-	var d := gun.global_transform * gun.interact_offset - (feet + Vector3(0.0, p.head.position.y, 0.0))
+	var d := gun.global_transform * gun.interact_point() - (feet + Vector3(0.0, p.head.position.y, 0.0))
 	p.rotation.y = atan2(-d.x, -d.z)
 	p.head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
 	await get_tree().physics_frame
@@ -528,10 +541,11 @@ func _autotest_target() -> void:
 		waited += 0.25
 	await get_tree().create_timer(0.2).timeout
 	var struck := game.targets_struck() == 1 and game.net_targets_struck[0] == 1
-	var ok := targets == TestWorld.ISLAND_COUNT and targets == game.world.island_tops.size() and aim_off < 5.0 and struck
-	print("TARGET_TEST %s rings=%d crosshairs %.1f m off ring 0, bomb landed %.1f m from its centre, struck=%s (%d/%d)" % [
+	var won := game.net_outcome == Game.Outcome.WON
+	var ok := targets >= 1 and game.world.island_tops.size() >= 1 and aim_off < 5.0 and struck and won == (targets == 1)
+	print("TARGET_TEST %s rings=%d crosshairs %.1f m off ring 0, bomb landed %.1f m from its centre, struck=%s (%d/%d) won=%s" % [
 		"PASS" if ok else "FAIL", targets, aim_off, Vector2(bay.last_impact.x - target.x, bay.last_impact.z - target.z).length(), struck,
-		game.targets_struck(), targets])
+		game.targets_struck(), targets, won])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -1147,9 +1161,12 @@ func _autotest_fog() -> void:
 		if sc.net_in_fog and entered < 0.0:
 			entered = t
 	var lost_after := t - entered
-	var ok := clearance0 > 0.0 and entered > 0.0 and sc.net_ship_lost and absf(lost_after - sc.fog_data.countdown) < 1.5 		and not game.waves.enabled
-	print("FOG_TEST %s clearance at start %.1f m, entered fog at %.1f s, lost %.1f s later (countdown %.0f s), waves stopped=%s" % [
-		"PASS" if ok else "FAIL", clearance0, entered, lost_after, sc.fog_data.countdown, not game.waves.enabled])
+	await get_tree().process_frame
+	var failed := game.net_outcome == Game.Outcome.LOST
+	var ok := clearance0 > 0.0 and entered > 0.0 and sc.net_ship_lost and absf(lost_after - sc.fog_data.countdown) < 1.5 \
+		and not game.waves.enabled and failed
+	print("FOG_TEST %s clearance at start %.1f m, entered fog at %.1f s, lost %.1f s later (countdown %.0f s), waves stopped=%s, mission failed=%s" % [
+		"PASS" if ok else "FAIL", clearance0, entered, lost_after, sc.fog_data.countdown, not game.waves.enabled, failed])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -1316,9 +1333,15 @@ func _build_menu() -> void:
 func _dump_layout(path: String) -> void:
 	if path == "" or path == "true":
 		path = ProjectSettings.globalize_path("res://").path_join("../blender/data/ship_layout.json").simplify_path()
+	# Built first, so a ship that failed to build can't leave the file empty.
+	if game == null or game.ship == null or game.ship.layout.is_empty():
+		push_error("dump-layout: no ship layout")
+		get_tree().quit(1)
+		return
+	var text := JSON.stringify(game.ship.layout, "	")
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_string(JSON.stringify(game.ship.layout, "	"))
+	f.store_string(text)
 	f.close()
 	print("LAYOUT_DUMPED %s" % path)
 	get_tree().quit()

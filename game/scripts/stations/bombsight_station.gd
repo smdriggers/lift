@@ -13,7 +13,8 @@ const LENS_SHADER := preload("res://assets/shaders/bombsight_lens.gdshader")
 ## Islands further than this from the ship (horizontally) aren't checked for the reticle, m.
 const ISLAND_SEARCH := 2500.0
 
-var _camera: Camera3D
+## The sight's view: straight down from under the hull, forward at the top of the frame.
+@onready var _camera: Camera3D = $SightCamera
 var _lens: CanvasLayer
 var _fall_time: float = -1.0
 ## Host, AI aimer: target index -> time (s) before it tries that ring again.
@@ -21,64 +22,6 @@ var _ai_wait: Dictionary = {}
 ## Host, AI aimer: whether a target ring was in range last tick. It works the door lever only
 ## when that changes, so a player at the release panel can still open or shut them.
 var _ai_in_range: int = -1
-
-
-static func make() -> BombsightStation:
-	var s := BombsightStation.new()
-	s.name = "Bombsight"
-	s.display_name = "the bombsight"
-	return s
-
-
-func _init() -> void:
-	interact_offset = Vector3(0.0, 1.0, -0.05)
-	interact_size = Vector3(0.5, 0.5, 0.4)
-	stand_offset = Vector3(0.0, 0.0, 0.7)
-
-
-func _build() -> void:
-	var metal := GreyboxBuilder.make_material(Color(0.25, 0.27, 0.28), 0.8, 0.45)
-	var brass := GreyboxBuilder.make_material(Color(0.78, 0.6, 0.3), 1.0, 0.35)
-	# Modelled sight on its column (build_station_props.py); the grey-box below is the fallback.
-	if StationArt.add(self, "Bombsight_body") != null:
-		return
-	var post := MeshInstance3D.new()
-	var pm := BoxMesh.new()
-	pm.size = Vector3(0.1, 0.9, 0.1)
-	post.mesh = pm
-	post.position = Vector3(0.0, 0.45, -0.1)
-	post.material_override = metal
-	add_child(post)
-	# The sight head with its eyepiece, looking down through a tube in the floor.
-	var head := MeshInstance3D.new()
-	var hm := BoxMesh.new()
-	hm.size = Vector3(0.22, 0.2, 0.3)
-	head.mesh = hm
-	head.position = Vector3(0.0, 0.95, -0.05)
-	head.material_override = brass
-	add_child(head)
-	var tube := MeshInstance3D.new()
-	var tm := CylinderMesh.new()
-	tm.top_radius = 0.06
-	tm.bottom_radius = 0.06
-	tm.height = 1.4
-	tube.mesh = tm
-	tube.position = Vector3(0.0, 0.2, -0.05)
-	tube.material_override = metal
-	add_child(tube)
-
-
-func _ready() -> void:
-	super()
-	# The sight's view: straight down from under the hull, forward at the top of the frame.
-	_camera = Camera3D.new()
-	_camera.name = "SightCamera"
-	_camera.fov = SIGHT_FOV
-	_camera.near = 0.5
-	_camera.far = 20000.0
-	add_child(_camera)
-	var at := Vector3(position.x, position.y - ShipDims.KEEL_FLOOR_OFFSET - 0.3, position.z)
-	_camera.transform = transform.affine_inverse() * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), at)
 
 
 func get_view_camera() -> Camera3D:

@@ -25,6 +25,8 @@ const GONDOLA_SIDES := [-1, 1, -1, 1]
 @export var start_altitude: float = DEFAULT_START_ALTITUDE
 ## Compass heading at the start, degrees (0 = world -Z).
 @export var start_heading_deg: float = 0.0
+## Where on the map it starts (world x, z): the level's ShipStart marker.
+@export var start_xz: Vector2 = Vector2.ZERO
 ## Ship-space points at the bottom of the ship, checked against the fog floor.
 var lowest_points: PackedVector3Array = PackedVector3Array([Vector3.ZERO])
 
@@ -82,7 +84,7 @@ func _ready() -> void:
 	if data == null:
 		data = ShipData.new()
 	motion = ShipMotion.new(data)
-	motion.position = Vector3(0.0, start_altitude, 0.0)
+	motion.position = Vector3(start_xz.x, start_altitude, start_xz.y)
 	motion.yaw = -deg_to_rad(start_heading_deg)
 	net_position = motion.position
 	engines = EngineSim.new(GONDOLA_SIDES.size())

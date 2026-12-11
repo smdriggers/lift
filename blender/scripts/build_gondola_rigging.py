@@ -38,11 +38,6 @@ RAIL_H = 1.0
 STANCHION_PITCH = 0.75
 DOOR_BELOW, DOOR_HEAD = -0.4, 2.2   # ShipGreybox.ENVELOPE_DOOR_BELOW / _HEAD
 
-kit.MATS.update({
-    "M_Wire": ((0.35, 0.36, 0.38), 0.8, 0.4, 0.0, False),
-    "M_KeelAlu": ((0.6, 0.61, 0.62), 0.75, 0.42, 0.0, False),
-    "M_StrutPaint": ((0.55, 0.56, 0.55), 0.5, 0.45, 0.0, False),
-})
 ALU = "M_KeelAlu"
 
 
@@ -288,3 +283,4 @@ if __name__ == "__main__":
     c = build()
     if EXPORT:
         export(c)
+        kit.save_blend("gondola_rigging")

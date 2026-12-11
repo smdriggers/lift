@@ -1,0 +1,76 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/stations/engine_station.gd" id="1_muu7g"]
+[ext_resource type="Script" path="res://scripts/ship/art_part.gd" id="2_qdbru"]
+[ext_resource type="Script" path="res://scripts/stations/gauge.gd" id="3_gh5mn"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qn1mx"]
+disable_fog = true
+albedo_color = Color(0.15, 0.12, 0.08, 1)
+roughness = 0.9
+
+[sub_resource type="TextMesh" id="TextMesh_riae7"]
+text = "RPM"
+pixel_size = 0.0014666667
+depth = 0.0004
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_uf76p"]
+size = Vector3(0.9, 0.7, 0.4)
+
+[node name="EngineControls" type="Node3D" unique_id=908314995]
+script = ExtResource("1_muu7g")
+display_name = "the engine controls (gondola 1)"
+stand_offset = Vector3(0, 0, 0.75)
+
+[node name="EngineTel_body" type="MeshInstance3D" parent="." unique_id=374902602]
+script = ExtResource("2_qdbru")
+source = "res://assets/models/station_props.glb"
+part = "EngineTel_body"
+
+[node name="OrderNeedle" type="Node3D" parent="." unique_id=1907575148]
+transform = Transform3D(0.9135454, 0.40673664, 0, -0.40673664, 0.9135454, 0, 0, 0, 1, 0, 1.3, 0.055)
+
+[node name="EngineTel_order" type="MeshInstance3D" parent="OrderNeedle" unique_id=470837582]
+script = ExtResource("2_qdbru")
+source = "res://assets/models/station_props.glb"
+part = "EngineTel_order"
+
+[node name="ReplyHandle" type="Node3D" parent="." unique_id=1446484810]
+transform = Transform3D(0.9135454, 0.40673664, 0, -0.40673664, 0.9135454, 0, 0, 0, 1, 0, 1.3, 0.08)
+
+[node name="EngineTel_handle" type="MeshInstance3D" parent="ReplyHandle" unique_id=197410845]
+script = ExtResource("2_qdbru")
+source = "res://assets/models/station_props.glb"
+part = "EngineTel_handle"
+
+[node name="Tachometer" type="Node3D" parent="." unique_id=1009753922]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.38, 1.3, 0)
+script = ExtResource("3_gh5mn")
+
+[node name="Gauge_body" type="MeshInstance3D" parent="Tachometer" unique_id=1900943265]
+transform = Transform3D(1.2222222, 0, 0, 0, 1.2222222, 0, 0, 0, 1.2222222, 0, 0, 0)
+script = ExtResource("2_qdbru")
+source = "res://assets/models/station_props.glb"
+part = "Gauge_body"
+
+[node name="Needle" type="Node3D" parent="Tachometer" unique_id=412459261]
+transform = Transform3D(-0.8642416, -0.8642416, 0, 0.8642416, -0.8642416, 0, 0, 0, 1.2222222, 0, 0, 0.026888888)
+
+[node name="Gauge_needle" type="MeshInstance3D" parent="Tachometer/Needle" unique_id=1622415742]
+script = ExtResource("2_qdbru")
+source = "res://assets/models/station_props.glb"
+part = "Gauge_needle"
+
+[node name="Caption" type="MeshInstance3D" parent="Tachometer" unique_id=372750375]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0693, 0.022611111)
+material_override = SubResource("StandardMaterial3D_qn1mx")
+mesh = SubResource("TextMesh_riae7")
+
+[node name="Interact" type="Area3D" parent="." unique_id=143105476]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Interact" unique_id=870312772]
+shape = SubResource("BoxShape3D_uf76p")

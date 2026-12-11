@@ -401,46 +401,7 @@ class Part:
 
 
 # --- Materials ---------------------------------------------------------------------------------
-MATS = {
-    # name: (base colour, metallic, roughness, emission strength, double sided)
-    "M_CarSkin": ((0.70, 0.71, 0.72), 0.75, 0.35, 0.0, False),
-    "M_CarPaint": ((0.78, 0.74, 0.65), 0.0, 0.8, 0.0, False),
-    "M_Brass": ((0.78, 0.6, 0.3), 0.85, 0.4, 0.0, False),
-    "M_Frame": ((0.16, 0.18, 0.16), 0.5, 0.45, 0.0, False),
-    "M_Alu": ((0.62, 0.63, 0.65), 0.8, 0.45, 0.0, False),
-    "M_Wood": ((0.45, 0.3, 0.18), 0.0, 0.55, 0.0, False),
-    "M_WoodDark": ((0.26, 0.16, 0.09), 0.0, 0.6, 0.0, False),
-    "M_Carpet": ((0.38, 0.16, 0.13), 0.0, 1.0, 0.0, False),
-    "M_CarpetBorder": ((0.62, 0.48, 0.22), 0.0, 1.0, 0.0, False),
-    "M_FloorPlate": ((0.42, 0.43, 0.45), 0.8, 0.5, 0.0, False),
-    "M_Seam": ((0.16, 0.16, 0.17), 0.6, 0.6, 0.0, False),
-    "M_Steel": ((0.55, 0.57, 0.6), 0.7, 0.45, 0.0, False),
-    "M_Leather": ((0.55, 0.3, 0.17), 0.0, 0.55, 0.0, False),
-    "M_Canvas": ((0.85, 0.82, 0.72), 0.0, 1.0, 0.0, True),
-    "M_Curtain": ((0.9, 0.88, 0.8), 0.0, 1.0, 0.0, True),
-    "M_Gunmetal": ((0.18, 0.19, 0.2), 0.8, 0.4, 0.0, False),
-    "M_DialFace": ((0.92, 0.9, 0.82), 0.0, 0.5, 0.0, False),
-    "M_Rope": ((0.6, 0.5, 0.35), 0.0, 1.0, 0.0, False),
-    "M_Paper": ((0.88, 0.84, 0.7), 0.0, 0.9, 0.0, True),
-    "M_Bulb": ((1.0, 0.86, 0.62), 0.0, 0.4, 4.0, False),
-    "M_Glass": ((0.75, 0.85, 0.95), 0.0, 0.05, 0.0, True),
-    # Detail pass (detail_kit, build_station_props, car_navcomms).
-    "M_Ink": ((0.04, 0.035, 0.03), 0.0, 0.6, 0.0, False),
-    "M_BlackEnamel": ((0.045, 0.045, 0.05), 0.1, 0.35, 0.0, False),
-    "M_RedEnamel": ((0.5, 0.06, 0.04), 0.0, 0.4, 0.0, False),
-    "M_Bakelite": ((0.11, 0.07, 0.05), 0.0, 0.3, 0.0, False),
-    "M_LampRed": ((1.0, 0.25, 0.1), 0.0, 0.3, 2.5, False),
-    "M_LampGreen": ((0.35, 1.0, 0.4), 0.0, 0.3, 1.5, False),
-    "M_Grille": ((0.3, 0.27, 0.2), 0.6, 0.5, 0.0, True),
-    "M_Crackle": ((0.07, 0.07, 0.065), 0.2, 0.7, 0.0, False),
-    "M_Valve": ((1.0, 0.55, 0.2), 0.0, 0.2, 1.2, False),
-    "M_Wicker": ((0.6, 0.45, 0.25), 0.0, 0.9, 0.0, True),
-    "M_Wool": ((0.3, 0.27, 0.22), 0.0, 1.0, 0.0, False),
-    "M_Copper": ((0.72, 0.42, 0.26), 0.85, 0.42, 0.0, False),
-    "M_Olive": ((0.29, 0.31, 0.2), 0.15, 0.7, 0.0, False),
-    "M_GunSteel": ((0.13, 0.14, 0.15), 0.85, 0.38, 0.0, False),
-    "M_GreenPaint": ((0.24, 0.29, 0.22), 0.1, 0.6, 0.0, False),
-}
+from materials import MATS  # noqa: E402  (shared table; build scripts read it from here)
 
 
 def make_materials():
@@ -1188,6 +1149,19 @@ def finish(part, coll, mats):
     return ob
 
 
+def save_blend(asset):
+    """Save the built scene as blender/<asset>.blend, to open and look at (the script stays the
+    source: rebuild rather than hand-edit). Blender's factory cube, camera and light go first."""
+    for name in ("Cube", "Camera", "Light"):
+        ob = bpy.data.objects.get(name)
+        if ob is not None and all(c.name == "Collection" for c in ob.users_collection):
+            bpy.data.objects.remove(ob)
+    bpy.context.view_layer.update()
+    path = os.path.join(repo_root(), "blender", asset + ".blend")
+    bpy.ops.wm.save_as_mainfile(filepath=path, compress=True, check_existing=False)
+    print("saved", path)
+
+
 def build():
     mats = make_materials()
     coll = clear_collection()
@@ -1239,3 +1213,4 @@ if __name__ == "__main__":
     c = build()
     if EXPORT:
         export(c)
+        save_blend("control_car")

@@ -49,7 +49,11 @@ Full layout: `IMPLEMENTATION.md` §2.
 
 ## Blender work (via Blender MCP)
 - Start each session with `get_addon_status` and `get_scene_info`.
-- Models must fit the playable grey-box: gameplay (collision, ladders, stations, nav graph) still comes from `ship_greybox.gd` / `ship_dims.gd`, and art is visual only for now. The dimensions table and coordinate mapping are in `zeppelin-blender-brief.md`; the rule is in `IMPLEMENTATION.md` §5.3.
+- Models must fit the playable layout: walkable surfaces, ladders and the nav graph follow `ship_greybox.gd` / `ship_dims.gd`, and the collision boxes in `ship.tscn` were placed from them. The dimensions table and coordinate mapping are in `zeppelin-blender-brief.md`; the rule is in `IMPLEMENTATION.md` §5.3.
+- The ship is a real scene, `game/scenes/ship/ship.tscn`, and every part of it lives there, not in code: the art, the stations (instances of `game/scenes/stations/`), bomb bay, keel props, fins and control surfaces, lamps (`lamp.tscn`), engine fire effects, collision boxes and ladders (`IMPLEMENTATION.md` §5.3). A scene shows a mesh out of a glb with an `ArtPart` (`source` + `part`). `ShipGreybox` only computes the layout: if you move collision or a ladder in the editor, change its constant to match. Tune the lighting in the editor with `game/scenes/ship/ship_preview.tscn` and the Resources in `game/assets/data/`.
+- Materials come from `blender/scripts/materials.py`. Each glb is prepared at import by `game/scripts/editor/ship_art_import.gd`; after re-exporting, run `--import`.
+- Each build script's `--export` saves `blender/<asset>.blend`; `build_ship_assembly.py` links them into `blender/ship.blend`.
+- The world round the ship is a level scene, `game/scenes/levels/island_strike.tscn`: the ship (at `ShipStart`, with every part open in the level's tree), time of day, sun, environment, fog floor, island, target and fighter waves are nodes there; tune lighting by opening it in the editor (`IMPLEMENTATION.md` §15, levels). Bombing every target wins; losing the ship in the fog loses.
 - Run `git lfs install` once before committing the first `.blend` (`.gitattributes` already routes `*.blend` and `*.glb` through LFS).
 - Build with idempotent Python scripts saved in `blender/scripts/build_<asset>.py`, or with Geometry Nodes. Avoid one-off manual edits. If you prototype code through `execute_blender_code`, save the final version to the repo.
 - Make modular kits, grey-box at the correct scale first, and work in meters.

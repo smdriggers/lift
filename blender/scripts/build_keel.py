@@ -54,11 +54,6 @@ PERF_CELL = 0.15
 PERF_HOLE = 0.045
 PERF_HALF = 0.225          # half-width of the perforated middle of the plank
 
-kit.MATS.update({
-    "M_KeelBoard": ((0.66, 0.62, 0.54), 0.0, 0.85, 0.0, False),
-    "M_Wire": ((0.35, 0.36, 0.38), 0.8, 0.4, 0.0, False),
-    "M_KeelAlu": ((0.6, 0.61, 0.62), 0.75, 0.42, 0.0, False),
-})
 ALU = "M_KeelAlu"
 
 
@@ -477,3 +472,4 @@ if __name__ == "__main__":
     c = build()
     if EXPORT:
         export(c)
+        kit.save_blend("keel")

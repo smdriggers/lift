@@ -36,13 +36,6 @@ import car_navcomms as nav       # noqa: E402
 EXPORT = "--export" in sys.argv
 COLLECTION = "BombBay"
 
-kit.MATS.update({
-    "M_BombOlive": ((0.3, 0.34, 0.2), 0.3, 0.6, 0.0, False),
-    "M_BombBand": ((0.85, 0.68, 0.12), 0.1, 0.6, 0.0, False),
-    "M_RackSteel": ((0.24, 0.25, 0.26), 0.75, 0.45, 0.0, False),
-    "M_BayDoor": ((0.66, 0.67, 0.68), 0.75, 0.38, 0.0, False),
-    "M_Pad": ((0.25, 0.18, 0.12), 0.0, 0.8, 0.0, False),
-})
 STEEL = "M_RackSteel"
 
 
@@ -475,3 +468,4 @@ if __name__ == "__main__":
     c = build()
     if EXPORT:
         export(c)
+        kit.save_blend("bomb_bay")
