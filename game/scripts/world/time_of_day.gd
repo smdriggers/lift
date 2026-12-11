@@ -20,6 +20,9 @@ extends Node
 	set(v):
 		storm = v
 		_preview()
+## In play, real seconds for each hour of sky time: 0 holds the hour still. At 10, sunrise to
+## sunset (SkyData sunrise_hour to sunset_hour, 12 hours) takes two minutes.
+@export_range(0.0, 600.0, 0.5) var seconds_per_hour: float = 0.0
 
 
 func _ready() -> void:
@@ -39,4 +42,4 @@ func _preview() -> void:
 	var sun := level.get_node_or_null("Sun") as DirectionalLight3D
 	var we := level.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	var l := SkyLighting.evaluate(hour, clouds, storm, SkyData.ship())
-	SkyApply.apply(l, sun, we.environment if we != null else null)
+	SkyApply.apply(l, sun, we.environment if we != null else null, level.get_node_or_null("SkyFill") as SkyFill)

@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/levels/island_strike.tscn" id="1_level"]
+
+[node name="DayCycleTest" instance=ExtResource("1_level")]
+editor_description = "A lighting test: Island Strike with the sky running fast, from an hour before sunrise, so you can watch a whole day go by. Run it with --level=day_cycle_test (add --no-enemies to fly in peace). It inherits island_strike.tscn: lighting tuned there shows here too; a change made here stays in this test. TimeOfDay's seconds_per_hour sets the speed (10: sunrise to sunset in two minutes, a whole day in four)."
+
+[node name="TimeOfDay" parent="."]
+hour = 5.0
+seconds_per_hour = 10.0

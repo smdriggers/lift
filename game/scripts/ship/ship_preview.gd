@@ -37,4 +37,4 @@ func apply_sky() -> void:
 	var sun := get_node_or_null("Sun") as DirectionalLight3D
 	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	var l := SkyLighting.evaluate(hour, clouds, storm, SkyData.ship())
-	SkyApply.apply(l, sun, we.environment if we != null else null)
+	SkyApply.apply(l, sun, we.environment if we != null else null, get_node_or_null("SkyFill") as SkyFill)
