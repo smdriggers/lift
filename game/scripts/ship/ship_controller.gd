@@ -67,6 +67,8 @@ var net_gas_fraction: float = 1.0
 var net_leak_kg_s: float = 0.0
 var net_auto_venting: bool = false
 var net_ballast: PackedFloat32Array = PackedFloat32Array()
+## The ballast bag being refilled from the exhaust condensers, or -1.
+var net_fill_bag: int = -1
 var net_open_holes: int = 0
 ## Static trim, degrees, nose up positive.
 var net_trim_deg: float = 0.0
@@ -109,7 +111,7 @@ func _ready() -> void:
 	display_pose = motion.get_transform()
 	var cfg := SceneReplicationConfig.new()
 	for prop: String in ["net_position", "net_rotation", "net_velocity", "net_throttle", "net_rudder", "net_elevator", "net_autopilot", "net_engine_acks", "net_engine_throttles",
-			"net_lift_kg", "net_mass_kg", "net_pressure_height", "net_gas_fraction", "net_leak_kg_s", "net_auto_venting", "net_ballast", "net_open_holes", "net_trim_deg",
+			"net_lift_kg", "net_mass_kg", "net_pressure_height", "net_gas_fraction", "net_leak_kg_s", "net_auto_venting", "net_ballast", "net_fill_bag", "net_open_holes", "net_trim_deg",
 			"net_fog_time_left", "net_in_fog", "net_ship_lost", "net_fog_clearance"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
@@ -264,6 +266,7 @@ func _publish_buoyancy() -> void:
 	net_auto_venting = buoyancy.auto_venting
 	if net_ballast != buoyancy.ballast:
 		net_ballast = buoyancy.ballast.duplicate()
+	net_fill_bag = buoyancy.fill_bag
 	net_open_holes = buoyancy.open_hole_count()
 	net_trim_deg = buoyancy.trim_deg()
 
@@ -280,6 +283,13 @@ func release_ballast(bag: int) -> void:
 		buoyancy.release_ballast(bag)
 
 
+## Host: send the exhaust condensers' water to ballast bag `bag` (the same bag again stops it).
+func fill_ballast(bag: int) -> void:
+	if is_multiplayer_authority():
+		buoyancy.fill_ballast(bag)
+		net_fill_bag = buoyancy.fill_bag
+
+
 ## One-line buoyancy summary for the HUD.
 func buoyancy_text() -> String:
 	var ballast := 0.0
@@ -289,6 +299,8 @@ func buoyancy_text() -> String:
 		int(altitude()), climb_rate(), int(net_lift_kg), int(net_gas_fraction * 100.0), int(ballast), int(net_pressure_height)]
 	if absf(net_trim_deg) >= 0.5:
 		t += "   trim %.1f° %s" % [absf(net_trim_deg), "nose up" if net_trim_deg > 0.0 else "nose down"]
+	if net_fill_bag >= 0:
+		t += "   refilling bag %d" % (net_fill_bag + 1)
 	if net_auto_venting:
 		t += "   AUTO-VENTING"
 	if net_open_holes > 0:

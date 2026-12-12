@@ -41,6 +41,8 @@ class Falling:
 	var vel: Vector3
 	var age: float
 	var node: Node3D
+	## Time to the next trail puff.
+	var trail_t: float
 
 
 var station: BombReleaseStation
@@ -148,11 +150,25 @@ func _physics_process(dt: float) -> void:
 			_falling[i] = _falling[_falling.size() - 1]
 			_falling.pop_back()
 		else:
+			_trail(g, f, dt)
 			var dir := f.vel.normalized() if f.vel.length() > 1.0 else -f.node.transform.basis.z
 			var want := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD)
 			var rot := f.node.transform.basis.get_rotation_quaternion().slerp(want.get_rotation_quaternion(), clampf(dt * 1.5, 0.0, 1.0))
 			f.node.transform = Transform3D(Basis(rot), f.pos)
 		i -= 1
+
+
+## A falling bomb's smoke trail and tail flare, so the fall can be followed from the ship.
+func _trail(g: Game, f: Falling, dt: float) -> void:
+	var tail := f.pos - f.vel.normalized() * data.bomb_length * 0.6 if f.vel.length() > 1.0 else f.pos
+	if data.tail_flare:
+		g.fx.bomb_flare(tail)
+	if data.trail_interval <= 0.0:
+		return
+	f.trail_t -= dt
+	if f.trail_t <= 0.0:
+		f.trail_t += data.trail_interval
+		g.fx.bomb_trail(tail, data.trail_life)
 
 
 ## Where the fall a->b first strikes an island top or the fog floor; x = INF for no hit.

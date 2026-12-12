@@ -41,7 +41,7 @@ const TURRET_DEPTH := 2.7       # keel floor to turret-pit floor
 const TUB_RADIUS := 1.7
 const TUB_WALL := 1.05
 
-const RING_SIDES := 20
+const RING_SIDES := ShipDims.RING_SIDES
 const GONDOLA_DOOR_HALF := 0.6    # half-width of the keel door and catwalk landing, along z
 const GONDOLA_HALF := Vector3(1.4, 1.3, 4.25)
 const GONDOLA_GUN_Z := -1.9       # gun window centre, relative to gondola centre
@@ -336,7 +336,11 @@ func _build_envelope() -> void:
 	var door_list: Array = []
 	for d: Vector4 in doors:
 		door_list.append([d.x, d.y, d.z, d.w])
-	layout["envelope"] = {"z_nose": z_nose, "z_tail": z_tail, "doors": door_list}
+	# The cover's shape over the frame (BulletHoleGeometry.cover_radius; build_envelope.py builds
+	# the same surface from these).
+	layout["envelope"] = {"z_nose": z_nose, "z_tail": z_tail, "doors": door_list,
+		"sag": BulletHoleGeometry.COVER_SAG, "facet_fade": BulletHoleGeometry.COVER_FACET_FADE,
+		"max_radius": ShipDims.RADIUS}
 	# The cover itself is Blender art (build_envelope.py reads the layout above), in ship.tscn.
 
 

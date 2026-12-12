@@ -35,6 +35,8 @@ MATS = {
     "M_Bakelite": ((0.11, 0.07, 0.05), 0.0, 0.3, 0.0, False),
     "M_LampRed": ((1.0, 0.25, 0.1), 0.0, 0.3, 2.5, False),
     "M_LampGreen": ((0.35, 1.0, 0.4), 0.0, 0.3, 1.5, False),
+    # An unlit indicator lens; BridgeInstruments lights it with a material override.
+    "M_LampLens": ((0.22, 0.17, 0.12), 0.0, 0.15, 0.0, False),
     "M_Grille": ((0.3, 0.27, 0.2), 0.6, 0.5, 0.0, True),
     "M_Crackle": ((0.07, 0.07, 0.065), 0.2, 0.7, 0.0, False),
     "M_Valve": ((1.0, 0.55, 0.2), 0.0, 0.2, 1.2, False),

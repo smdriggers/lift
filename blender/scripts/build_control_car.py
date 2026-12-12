@@ -1185,6 +1185,12 @@ def build():
     import car_exterior
     car_exterior.build(parts)
     objs = {n: finish(p, coll, mats) for n, p in parts.items()}
+    # The bridge instruments' moving parts, each placed at its pivot (car_bridge.MOVING), so the
+    # glb carries the pivot as the node's transform and Godot turns them about their local z.
+    g2b_m = Matrix(((1.0, 0.0, 0.0, 0.0), (0.0, 0.0, -1.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
+    for name, (mp, m) in car_bridge.MOVING.items():
+        ob = finish(mp, coll, mats)
+        ob.matrix_world = g2b_m @ m @ g2b_m.inverted()
     # The shell is the interior surface: thicken it outward. Blender's solidify puts the material
     # offset on the faces left at the original position, so the inside comes out M_CarPaint.
     sol = objs["ControlCar_shell"].modifiers.new("Skin", "SOLIDIFY")

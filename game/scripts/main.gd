@@ -59,10 +59,11 @@ extends Node
 ##   --autotest-target                    line up on a target ring from the bombsight, drop a bomb, check the ring is struck
 ##   --autotest-aimer                     the default crew's bomb aimer opens the doors over ring 0 and strikes it
 ##   --autotest-pivot                     port telegraph ASTERN, starboard FLANK: the ship should swing to port quickly
-##   --autotest-debug                     F1 clears the fighters and stops waves, F2 orbit camera on and back, F3 hides the HUD
+##   --autotest-debug                     F1 clears the fighters and stops waves, F2 orbit camera on (working a bridge station from it) and back, F3 hides the HUD
 ##   --debug-orbit                        start in the F2 outside orbit view
 ##   --debug-over-island                  host: move the ship 400 m above the nearest target ring's island
 ##   --debug-bay-doors                    host: open the bomb-bay doors after 0.5 s
+##   --debug-drop                         host: open the bomb-bay doors, then drop a stick of 6 at 4 s (to look at falling bombs and bursts)
 ##   --autotest-bombs                     at the bomb release: no drop with doors shut, open them, a single and a stick, impacts, lighter ship
 ##   --quit-after=S
 
@@ -246,6 +247,10 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		sc.motion.position = Vector3(best.x, best.y + 400.0, best.z)
 	if _args.has("debug-bay-doors") and multiplayer.is_server():
 		get_tree().create_timer(0.5).timeout.connect(func() -> void: (game.ship.stations["BombRelease"] as BombReleaseStation).set_doors(true))
+	if _args.has("debug-drop") and multiplayer.is_server():
+		var panel := game.ship.stations["BombRelease"] as BombReleaseStation
+		get_tree().create_timer(0.5).timeout.connect(func() -> void: panel.set_doors(true))
+		get_tree().create_timer(4.0).timeout.connect(func() -> void: panel.release(panel.sim.data.stick_size))
 	if _args.has("debug-holes"):
 		_debug_holes_soon()
 	if _args.has("debug-bullet-holes") and multiplayer.is_server():
@@ -478,9 +483,23 @@ func _autotest_buoyancy() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var lift_vented := sc.net_lift_kg
 	var expected_vent := 15.0 * sc.buoyancy.data.vent_rate * sc.buoyancy.data.lift_per_std_m3
-	var ok := absf(lift0) < 5.0 and absf(lift_dropped - lift0 - 2.0 * sc.buoyancy.data.ballast_bag_mass) < 20.0 		and climb > 0.5 and absf(lift_dropped - lift_vented - expected_vent) < expected_vent * 0.15 		and valves.occupant == multiplayer.get_unique_id() and ballast.occupant == 0
-	print("BUOYANCY_TEST %s lift %+.0f -> ballast %+.0f (climb %.2f m/s) -> vented %+.0f (expected -%.0f) ballast=%s" % [
-		"PASS" if ok else "FAIL", lift0, lift_dropped, climb, lift_vented, expected_vent, sc.net_ballast])
+	# Refill bag 1 from the panel with the engines running: water comes back, the ship gets heavier.
+	valves.request_leave()
+	await get_tree().create_timer(0.3).timeout
+	ballast.request_enter()
+	await get_tree().create_timer(0.3).timeout
+	for i: int in sc.engines.count():
+		sc.engines.throttles[i] = 1.0
+	var water0 := sc.net_ballast[0]
+	ballast.submit(-1)
+	await get_tree().create_timer(5.0).timeout
+	var water1 := sc.net_ballast[0]
+	var refilled := sc.net_fill_bag == 0 and water1 > water0 + 2.0 * sc.buoyancy.data.water_recovery_at_full
+	ballast.request_leave()
+	await get_tree().create_timer(0.3).timeout
+	var ok := absf(lift0) < 5.0 and absf(lift_dropped - lift0 - 2.0 * sc.buoyancy.data.ballast_bag_mass) < 20.0 		and climb > 0.5 and absf(lift_dropped - lift_vented - expected_vent) < expected_vent * 0.15 		and valves.occupant == 0 and ballast.occupant == 0 and refilled
+	print("BUOYANCY_TEST %s lift %+.0f -> ballast %+.0f (climb %.2f m/s) -> vented %+.0f (expected -%.0f) -> refilling bag 1 %.0f -> %.0f kg in 5 s, ballast=%s" % [
+		"PASS" if ok else "FAIL", lift0, lift_dropped, climb, lift_vented, expected_vent, water0, water1, sc.net_ballast])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -708,6 +727,30 @@ func _autotest_debug() -> void:
 	_press(KEY_F2)
 	await get_tree().process_frame
 	var orbit_on := dt.orbiting() and get_viewport().get_camera_3d().name == "DebugOrbitCamera"
+	# The keys still work from outside: take a free bridge station, work it, and the view stays.
+	var worked := false
+	var kept_view := false
+	for n: String in ["Helm", "Elevator", "GasValves"]:
+		var s := game.ship.stations.get(n) as Station
+		if s == null or s.occupant != 0:
+			continue
+		s.request_enter()
+		await get_tree().create_timer(0.3).timeout
+		var before := float(s.get(&"value"))
+		Input.action_press("move_forward")
+		Input.action_press("move_right")
+		await get_tree().create_timer(0.6).timeout
+		Input.action_release("move_forward")
+		Input.action_release("move_right")
+		await get_tree().create_timer(0.2).timeout
+		worked = s.occupant == multiplayer.get_unique_id() and not is_equal_approx(float(s.get(&"value")), before)
+		kept_view = get_viewport().get_camera_3d().name == "DebugOrbitCamera"
+		s.submit(before)
+		s.request_leave()
+		await get_tree().create_timer(0.3).timeout
+		kept_view = kept_view and get_viewport().get_camera_3d().name == "DebugOrbitCamera"
+		print("  orbit view: worked %s from outside" % n)
+		break
 	_press(KEY_F2)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -717,9 +760,9 @@ func _autotest_debug() -> void:
 	var hud_hidden := not game.hud.visible
 	_press(KEY_F1)
 	await get_tree().create_timer(0.5).timeout
-	var ok := had > 0 and cleared and stayed_clear and orbit_on and back and hud_hidden and game.waves.enabled
-	print("DEBUG_TEST %s fighters %d -> cleared=%s stayed clear=%s  orbit on=%s back=%s  hud hidden=%s  F1 again on=%s" % [
-		"PASS" if ok else "FAIL", had, cleared, stayed_clear, orbit_on, back, hud_hidden, game.waves.enabled])
+	var ok := had > 0 and cleared and stayed_clear and orbit_on and worked and kept_view and back and hud_hidden and game.waves.enabled
+	print("DEBUG_TEST %s fighters %d -> cleared=%s stayed clear=%s  orbit on=%s station worked from it=%s view kept=%s back=%s  hud hidden=%s  F1 again on=%s" % [
+		"PASS" if ok else "FAIL", had, cleared, stayed_clear, orbit_on, worked, kept_view, back, hud_hidden, game.waves.enabled])
 	get_tree().quit(0 if ok else 1)
 
 

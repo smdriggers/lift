@@ -6,8 +6,26 @@ func test_holes_sit_on_the_envelope() -> void:
 		var p := BulletHoleGeometry.surface_point(10.0, a)
 		var rho := Vector2(p.x, p.y - ShipDims.AXIS_Y).length()
 		var r := ShipDims.hull_radius(10.0)
-		check(rho <= r + 0.001 and rho > r - 0.05, "on the panel, inside the true circle (a=%.2f, %.3f vs %.3f)" % [a, rho, r])
+		check_near(rho, BulletHoleGeometry.cover_radius(10.0, a), 0.001, "on the cover (a=%.2f)" % a)
+		check(rho <= r + 0.001 and rho > r - 0.45, "inside the hull outline, not far (a=%.2f, %.3f vs %.3f)" % [a, rho, r])
 		check_near(BulletHoleGeometry.angle_of(p), a, 0.001, "angle round trip")
+
+
+func test_cover_follows_the_frame() -> void:
+	var step := TAU / ShipDims.RING_SIDES
+	var z_ring := ShipDims.frame_z(6)
+	var z_mid := (ShipDims.frame_z(6) + ShipDims.frame_z(7)) * 0.5
+	var r := ShipDims.hull_radius(z_ring)
+	# On a ring the cover is the ring's polygon: at the corners, on the outline; mid-side, flat.
+	check_near(BulletHoleGeometry.cover_radius(z_ring, step * 0.5), r, 0.001, "on a ring corner")
+	check_near(BulletHoleGeometry.cover_radius(z_ring, 0.0), r * cos(step * 0.5), 0.001, "flat mid-side on a ring")
+	# Between rings it sags most mid-panel (an odd corner, no longitudinal), not at all on a longitudinal.
+	var rm := ShipDims.hull_radius(z_mid)
+	check_near(BulletHoleGeometry.cover_radius(z_mid, step * 0.5), rm, 0.001, "laced to the longitudinal")
+	check(BulletHoleGeometry.cover_radius(z_mid, step * 1.5) < rm - BulletHoleGeometry.COVER_SAG * 0.9, "sags between longitudinals")
+	# Facets fade out to the round dome past the end rings.
+	var z_end := ShipDims.frame_z(0) - BulletHoleGeometry.COVER_FACET_FADE - 0.1
+	check_near(BulletHoleGeometry.cover_radius(z_end, 0.0), ShipDims.hull_radius(z_end), 0.001, "round at the nose dome")
 
 
 func test_normal_points_out() -> void:
@@ -33,12 +51,16 @@ func test_light_down_the_gap_between_cells_goes_on() -> void:
 
 
 func test_light_leaving_the_hull_stops_there() -> void:
-	# In at a shallow angle across the top, it leaves again a chord's length on (2 r sin 11°).
+	# In at a shallow angle across the top, it leaves again about a chord's length on
+	# (2 r sin 11°), just short of the cover.
 	var o := BulletHoleGeometry.surface_point(0.0, PI * 0.5, -0.02)
 	var d := Vector3(1.0, -0.2, 0.0).normalized()
 	var t := BulletHoleGeometry.hull_exit(o, d, 60.0)
 	var chord := 2.0 * ShipDims.hull_radius(0.0) * sin(atan(0.2))
-	check(t < chord and t > chord - 0.6, "leaves a chord on, short of the cover (%.2f of %.2f m)" % [t, chord])
+	var p := o + d * t
+	var inside := BulletHoleGeometry.cover_radius(p.z, BulletHoleGeometry.angle_of(p)) - Vector2(p.x, p.y - ShipDims.AXIS_Y).length()
+	check(absf(t - chord) < 1.5, "leaves about a chord on (%.2f of %.2f m)" % [t, chord])
+	check(inside > 0.0 and inside < 0.15, "just short of the cover (%.3f m inside)" % inside)
 
 
 func test_packing_round_trip() -> void:

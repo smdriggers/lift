@@ -21,6 +21,42 @@ X = Vector((1.0, 0.0, 0.0))
 Y = Vector((0.0, 1.0, 0.0))
 Z = Vector((0.0, 0.0, 1.0))
 
+# The instruments' moving parts (BridgeInstruments, game/scripts/ship/bridge_instruments.gd turns
+# them about their local z): name -> (Part, Godot transform of its pivot). Each is built about
+# its own origin, face in local xy, and build_control_car places it with that transform.
+MOVING = {}
+
+
+def moving(name, origin, right, up, normal):
+    """A new moving part pivoted at origin, with local axes (right, up, normal); normal is the
+    axis it turns about."""
+    p = kit.Part(name)
+    m = Matrix.Identity(4)
+    for k, v in enumerate((right, up, normal)):
+        v = Vector(v).normalized()
+        m[0][k], m[1][k], m[2][k] = v.x, v.y, v.z
+    m[0][3], m[1][3], m[2][3] = origin[0], origin[1], origin[2]
+    MOVING[name] = (p, m)
+    return p
+
+
+def needle_for(name, face, normal, r, ink="M_Ink", hub="M_Brass"):
+    """A dial_gauge needle as its own part, pivoted on the face centre (dial_gauge's return value).
+    At rest it points up the dial; Godot turns it clockwise by -angle about the face normal."""
+    n = Vector(normal).normalized()
+    p = moving(name, face, Y.cross(n).normalized(), Y, n)
+    dk.dial_needle(p, r, ink=ink, hub_mat=hub)
+    return p
+
+
+def lamp_for(name, centre, normal, r=0.012):
+    """A small indicator lamp lens, its own part so Godot can light it (material override)."""
+    n = Vector(normal).normalized()
+    p = moving(name, centre, Y.cross(n).normalized(), Y, n)
+    dk.lathe_axis(p, [(0.0, 0.0), (r, 0.0), (r * 0.9, r * 0.5), (r * 0.5, r * 0.85), (0.0, r * 0.95)], (0, 0, 0),
+                  Z, "M_LampLens", segs=16)
+    return p
+
 
 def gearbox(p, c, axis, length, r, mat="M_Gunmetal"):
     """A cast gear housing: a ribbed drum along axis with bolted end covers and a bearing boss."""
@@ -85,14 +121,18 @@ def build_helm_stand(p):
     dk.lathe_axis(p, [(0.0, -0.06), (0.05, -0.058), (0.085, -0.045), (0.105, -0.02), (0.112, 0.01), (0.112, 0.03),
                       (0.1, 0.03), (0.0, 0.03)], bc, Y, "M_Brass", segs=40)
     card = bc + Y * 0.031
-    dk.disc_ring(p, card + Y * 0.006, Y, 0.0, 0.095, 0.006, "M_DialFace", segs=48)
-    dk.ticks(p, card + Y * 0.006, Y, 0.075, 0.093, 72, 0.0, math.tau * 71 / 72, 0.0012, "M_Ink", thick=0.0006,
+    # The card turns with the heading (BridgeInstruments): its own part, face up, north forward.
+    cp = moving("Bridge_compass_card", card + Y * 0.006, X, -Z, Y)
+    o = Vector((0.0, 0.0, 0.0))
+    lz = Z
+    dk.disc_ring(cp, o, lz, 0.0, 0.095, 0.006, "M_DialFace", segs=48)
+    dk.ticks(cp, o, lz, 0.075, 0.093, 72, 0.0, math.tau * 71 / 72, 0.0012, "M_Ink", thick=0.0006,
              major_every=9, major_in=0.068)
-    for name, d in (("N", -Z), ("E", X), ("S", Z), ("W", -X)):
-        right = d.cross(Y)
-        dk.text(p, name, card + Y * 0.0066 + d * 0.055, right, d, 0.026, "M_RedEnamel" if name == "N" else "M_Ink",
+    for name, d in (("N", Y), ("E", X), ("S", -Y), ("W", -X)):
+        right = d.cross(lz)
+        dk.text(cp, name, o + lz * 0.0006 + d * 0.055, right, d, 0.026, "M_RedEnamel" if name == "N" else "M_Ink",
                 depth=0.0008)
-    dk.lathe_axis(p, [(0.0, 0.0), (0.012, 0.0), (0.006, 0.012), (0.0, 0.014)], card + Y * 0.006, Y, "M_Brass", segs=12)
+    dk.lathe_axis(cp, [(0.0, 0.0), (0.012, 0.0), (0.006, 0.012), (0.0, 0.014)], o, lz, "M_Brass", segs=12)
     dk.torus(p, card + Y * 0.012, Y, 0.103, 0.006, "M_Brass", segs=40, rsegs=6)
     dk.rbox(p, card + Vector((0.0, 0.012, -0.1)), (0.006, 0.02, 0.012), "M_RedEnamel", bevel=0.001)   # lubber line
     # A binnacle lamp aft on the starboard side (no quadrant spheres: art-polish-list.md item 11).
@@ -123,17 +163,19 @@ def build_elevator_stand(p):
     # altimeter, variometer, an inclinometer (a bubble in a curved tube) and a trim-angle scale.
     bx = -1.47
     fb = Face(p, (bx, 0.0, ez), -Z, X)
-    b0, b1 = F + 1.02, F + 1.82
+    b0, b1 = F + 1.02, F + 1.99
     bm = (b0 + b1) * 0.5
     fb.box(0.0, bm, 0.5, b1 - b0, 0.025, "M_WoodDark", bevel=0.008)
     fb.box(0.0, bm, 0.46, b1 - b0 - 0.04, 0.004, "M_Wood", c=0.025, bevel=0.002)
     fb.screws4(0.0, bm, 0.5, b1 - b0, 0.025, inset=0.018, mat="M_Brass")
-    fb.gauge(-0.11, F + 1.66, 0.029, 0.095, frac=0.3)
-    fb.label(-0.11, F + 1.54, 0.029, "ALTITUDE", size=0.01, plate="M_Brass")
-    fb.gauge(0.12, F + 1.66, 0.029, 0.08, frac=0.5, face="M_BlackEnamel", case="M_Gunmetal")
-    fb.label(0.12, F + 1.54, 0.029, "CLIMB", size=0.01, plate="M_Brass")
+    # Altimeter in hundreds of metres; variometer in m/s (BridgeInstruments sets the ranges).
+    fb.gauge(-0.11, F + 1.66, 0.029, 0.095, needle="Bridge_needle_altitude", labels=("0", "10", "20"))
+    fb.label(-0.11, F + 1.54, 0.029, "ALTITUDE x100 M", size=0.008, plate="M_Brass")
+    fb.gauge(0.12, F + 1.66, 0.029, 0.08, face="M_BlackEnamel", case="M_Gunmetal", needle="Bridge_needle_climb",
+             labels=("-6", "0", "+6"), red=False)
+    fb.label(0.12, F + 1.54, 0.029, "CLIMB M/S", size=0.009, plate="M_Brass")
     # Inclinometer: a brass channel bent in an arc, a dark liquid with a bubble, and a scale.
-    ic = fb.P(0.0, F + 1.47, 0.029)
+    ic = fb.P(0.0, F + 1.82, 0.029)   # along the top, clear of the wheel rim
     arc_c = ic + fb.u * 0.55
     for k in range(25):
         t = -0.32 + 0.64 * k / 24
@@ -141,20 +183,23 @@ def build_elevator_stand(p):
         if k % 4 == 0:
             dk.rbox(p, q + fb.n * 0.012, (0.003, 0.03, 0.002), "M_Ink", bevel=0.0,
                     rot=fb.rot @ Matrix.Rotation(-t, 3, "Z"))
-    dk.torus(p, arc_c + fb.n * 0.01, fb.n, 0.55, 0.012, "M_Brass", segs=200, rsegs=8, arc=0.66, start=-0.33 - math.pi / 2)
-    dk.torus(p, arc_c + fb.n * 0.02, fb.n, 0.55, 0.007, "M_Ink", segs=200, rsegs=6, arc=0.6, start=-0.3 - math.pi / 2)
-    bub_t = 0.07
-    bub = arc_c + (fb.r * math.sin(bub_t) - fb.u * math.cos(bub_t)) * 0.55 + fb.n * 0.026
-    dk.lathe_axis(p, [(0.0, -0.012), (0.006, -0.008), (0.007, 0.0), (0.006, 0.008), (0.0, 0.012)], bub, fb.r, "M_DialFace",
-                  segs=10)
-    fb.label(0.0, F + 1.38, 0.029, "INCLINATION", size=0.009, plate="M_Brass")
+    # torus measures start from frame(axis)'s u (+z here), so +pi/2 puts the bend below the centre.
+    dk.torus(p, arc_c + fb.n * 0.01, fb.n, 0.55, 0.012, "M_Brass", segs=200, rsegs=8, arc=0.66, start=-0.33 + math.pi / 2)
+    dk.torus(p, arc_c + fb.n * 0.02, fb.n, 0.55, 0.007, "M_Ink", segs=200, rsegs=6, arc=0.6, start=-0.3 + math.pi / 2)
+    # The bubble swings round the arc's centre with the ship's pitch (BridgeInstruments).
+    bp = moving("Bridge_incline_bubble", arc_c, fb.r, fb.u, fb.n)
+    dk.lathe_axis(bp, [(0.0, -0.012), (0.006, -0.008), (0.007, 0.0), (0.006, 0.008), (0.0, 0.012)],
+                  (0.0, -0.55, 0.026), X, "M_DialFace", segs=10)
+    fb.label(0.0, F + 1.94, 0.029, "INCLINATION", size=0.009, plate="M_Brass")
     # Trim scale: a vertical ivory strip with a sliding brass pointer.
     fb.box(-0.19, F + 1.2, 0.04, 0.26, 0.004, "M_DialFace", c=0.029, bevel=0.0)
     for k in range(11):
         fb.box(-0.2, F + 1.08 + 0.024 * k, 0.012 if k % 5 else 0.022, 0.0015, 0.001, "M_Ink", c=0.033, bevel=0.0)
     fb.box(-0.165, F + 1.23, 0.02, 0.012, 0.01, "M_Brass", c=0.029, bevel=0.002)
-    fb.gauge(0.12, F + 1.2, 0.029, 0.06, frac=0.62)
-    fb.label(0.12, F + 1.11, 0.029, "GAS TEMP", size=0.008, plate="M_Brass")
+    # Elevator angle: what the elevators are actually doing (less than the wheel when they are damaged).
+    fb.gauge(0.12, F + 1.2, 0.029, 0.068, needle="Bridge_needle_elevator", labels=("DN", "0", "UP"),
+             sweep_deg=120.0, red=False)
+    fb.label(0.12, F + 1.11, 0.029, "ELEVATOR", size=0.008, plate="M_Brass")
     # Stay from the board to the head ring.
     p.cyl(fb.P(0.0, b1, 0.0), Vector((bx - 0.02, kit.HEAD_Y - 0.06, ez)), 0.012, "M_Alu", segs=10)
 
@@ -181,9 +226,14 @@ class Face:
             for sb in (-1, 1):
                 dk.dome_rivet(self.p, self.P(a + sa * (w * 0.5 - inset), b + sb * (h * 0.5 - inset), c), self.n, r, mat)
 
-    def gauge(self, a, b, c, r, frac=0.4, face="M_DialFace", case="M_Brass"):
+    def gauge(self, a, b, c, r, frac=0.4, face="M_DialFace", case="M_Brass", needle=None, labels=None,
+              sweep_deg=270.0, red=True):
+        """A dial; with needle="<part name>" its needle is a separate moving part."""
         ink = "M_DialFace" if face in ("M_BlackEnamel", "M_Ink") else "M_Ink"
-        dk.dial_gauge(self.p, self.P(a, b, c), self.n, r, frac, case_mat=case, face_mat=face, ink=ink)
+        f = dk.dial_gauge(self.p, self.P(a, b, c), self.n, r, frac, case_mat=case, face_mat=face, ink=ink,
+                          needle=needle is None, labels=labels, sweep_deg=sweep_deg, red=red)
+        if needle is not None:
+            needle_for(needle, f, self.n, r, ink=ink, hub=case)
 
     def label(self, a, b, c, body, size=0.012, plate="M_Alu", ink="M_Ink", w=None):
         w = w or (0.02 + 0.62 * size * len(body))
@@ -203,18 +253,72 @@ def build_repeaters(p):
         if name == "COMPASS":
             dk.lathe_axis(p, [(0.0, 0.0), (0.11, 0.0), (0.115, 0.01), (0.115, 0.03), (0.0, 0.03)], c, Z, "M_Brass", segs=40)
             f = c + Z * 0.03
-            dk.disc_ring(p, f, Z, 0.0, 0.1, 0.004, "M_BlackEnamel", segs=40)
-            dk.ticks(p, f, Z, 0.08, 0.095, 36, 0.0, math.tau * 35 / 36, 0.002, "M_DialFace", thick=0.0006,
+            # The card turns with the heading under a fixed lubber mark at the top.
+            cp = moving("Bridge_repeater_card", f, X, Y, Z)
+            o = Vector((0.0, 0.0, 0.0))
+            dk.disc_ring(cp, o, Z, 0.0, 0.1, 0.004, "M_BlackEnamel", segs=40)
+            dk.ticks(cp, o, Z, 0.08, 0.095, 36, 0.0, math.tau * 35 / 36, 0.002, "M_DialFace", thick=0.0006,
                      major_every=9, major_in=0.07)
             for nm, t in (("N", 0.0), ("E", math.pi / 2), ("S", math.pi), ("W", -math.pi / 2)):
                 d = dk.dial_dir(Z, t + 0.0)
-                dk.text(p, nm, f + Z * 0.0006 + d * 0.055, X, Y, 0.024, "M_DialFace", depth=0.0006)
+                dk.text(cp, nm, o + Z * 0.0006 + d * 0.055, d.cross(Z), d, 0.024, "M_DialFace", depth=0.0006)
             dk.torus(p, f + Z * 0.004, Z, 0.105, 0.007, "M_Brass", segs=40, rsegs=6)
-            dk.rbox(p, f + Vector((0.0, 0.088, 0.004)), (0.008, 0.024, 0.004), "M_RedEnamel", bevel=0.001)
+            dk.rbox(p, f + Vector((0.0, 0.088, 0.008)), (0.008, 0.024, 0.004), "M_RedEnamel", bevel=0.001)
         else:
-            dk.dial_gauge(p, c, Z, 0.115, 0.35, case_mat="M_Brass", numbers=True)
+            # Airspeed in mph, 0-80 (BridgeInstruments.AIRSPEED_MAX_MPH).
+            f = dk.dial_gauge(p, c, Z, 0.115, 0.0, case_mat="M_Brass", numbers=True, needle=False,
+                              labels=("0", "40", "80"))
+            needle_for("Bridge_needle_airspeed", f, Z, 0.115)
         dk.rbox(p, c + Vector((0.0, -0.15, -0.004)), (0.14, 0.03, 0.004), "M_Brass", bevel=0.001)
-        dk.text(p, name, c + Vector((0.0, -0.15, -0.002)), X, Y, 0.016, "M_Ink", depth=0.0006)
+        dk.text(p, name if name == "COMPASS" else "AIRSPEED MPH", c + Vector((0.0, -0.15, -0.002)), X, Y,
+                0.016 if name == "COMPASS" else 0.012, "M_Ink", depth=0.0006)
+    build_rudder_indicator(p, z)
+    build_engine_board(p, z)
+
+
+def beam_plate(p, c, w, h):
+    """A bolted aluminium mounting plate on the forward beam's aft face."""
+    dk.rbox(p, c - Z * 0.008, (w, h, 0.012), "M_Alu", bevel=0.01)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            dk.hex_bolt(p, c + Vector((sx * (w * 0.5 - 0.025), sy * (h * 0.5 - 0.025), -0.002)), Z, 0.007, 0.005,
+                        "M_Steel")
+
+
+def build_rudder_indicator(p, z):
+    # Rudder angle indicator between the compass and airspeed repeaters, in front of the helmsman:
+    # a needle that swings port or starboard with the rudders (less than the wheel when they are damaged).
+    c = Vector((0.0, kit.HEAD_Y, z))
+    beam_plate(p, c, 0.26, 0.26)
+    f = dk.dial_gauge(p, c, Z, 0.105, 0.0, case_mat="M_Brass", face_mat="M_BlackEnamel", ink="M_DialFace",
+                      sweep_deg=120.0, red=False, needle=False, labels=("P", "0", "S"))
+    # Red and green halves of the scale, port and starboard.
+    for t0, t1, mat in ((-math.radians(60.0), -0.04, "M_RedEnamel"), (0.04, math.radians(60.0), "M_GreenPaint")):
+        dk._sector(p, f, Z, 0.074, 0.082, t0, t1, mat, 0.0006)
+    needle_for("Bridge_needle_rudder", f, Z, 0.105, ink="M_DialFace")
+    dk.rbox(p, c + Vector((0.0, -0.15, -0.004)), (0.12, 0.03, 0.004), "M_Brass", bevel=0.001)
+    dk.text(p, "RUDDER", c + Vector((0.0, -0.15, -0.002)), X, Y, 0.016, "M_Ink", depth=0.0006)
+
+
+# Engine gondolas in ShipController order: port fwd, stbd fwd, port aft, stbd aft.
+ENGINE_BOARD = [(-0.92, "PORT FWD"), (0.92, "STBD FWD"), (-1.2, "PORT AFT"), (1.2, "STBD AFT")]
+
+
+def build_engine_board(p, z):
+    # Engine status: a tachometer per gondola outboard of the repeaters (hundreds of rpm), with a
+    # warning lamp over it that BridgeInstruments lights amber when the engine is damaged and red
+    # when it's on fire or out.
+    for i, (x, name) in enumerate(ENGINE_BOARD):
+        c = Vector((x, kit.HEAD_Y, z))
+        beam_plate(p, c + Y * 0.02, 0.2, 0.3)
+        f = dk.dial_gauge(p, c, Z, 0.078, 0.0, case_mat="M_Brass", needle=False, labels=("0", "8", "16"))
+        needle_for("Bridge_needle_engine_%d" % i, f, Z, 0.078)
+        lc = c + Vector((0.0, 0.115, 0.0))
+        dk.lathe_axis(p, [(0.0, 0.0), (0.019, 0.0), (0.019, 0.012), (0.016, 0.016), (0.0, 0.016)], lc, Z, "M_Brass",
+                      segs=16)
+        lamp_for("Bridge_lamp_engine_%d" % i, lc + Z * 0.012, Z)
+        dk.rbox(p, c + Vector((0.0, -0.105, -0.004)), (0.11, 0.024, 0.004), "M_Brass", bevel=0.001)
+        dk.text(p, name, c + Vector((0.0, -0.105, -0.002)), X, Y, 0.011, "M_Ink", depth=0.0006)
 
 
 def build_pull_chains(p):
@@ -364,6 +468,7 @@ def build_blinds(p):
 
 
 def build(parts):
+    MOVING.clear()
     p = parts["ControlCar_bridge"]
     build_helm_stand(p)
     build_elevator_stand(p)

@@ -17,6 +17,8 @@ class Puff:
 	var size0: float
 	var size1: float
 	var color: Color
+	## Steady upward pull, m/s² (hot smoke rising); 0 for most puffs.
+	var lift: float
 
 
 var _puffs: Array[Puff] = []
@@ -48,7 +50,7 @@ func setup(world: Node3D) -> void:
 	world.add_child(mmi)
 
 
-func emit(pos: Vector3, vel: Vector3, life: float, size0: float, size1: float, color: Color) -> void:
+func emit(pos: Vector3, vel: Vector3, life: float, size0: float, size1: float, color: Color, lift: float = 0.0) -> void:
 	if _puffs.size() >= MAX_PUFFS:
 		return
 	var p := Puff.new()
@@ -58,6 +60,7 @@ func emit(pos: Vector3, vel: Vector3, life: float, size0: float, size1: float, c
 	p.size0 = size0
 	p.size1 = size1
 	p.color = color
+	p.lift = lift
 	_puffs.append(p)
 
 
@@ -83,17 +86,35 @@ func explosion(pos: Vector3) -> void:
 		emit(pos, v, randf_range(2.5, 4.5), 4.0, 14.0, Color(0.1, 0.09, 0.08, 0.7))
 
 
-## A bomb going off: a big fireball and a tall column of smoke. In the fog floor it's a
-## muffled glow and grey spray.
+## A bomb going off, made to read from a ship 400 m up: a white flash, a fireball, a ring of
+## dust thrown out along the ground and a tall column of smoke that hangs for a quarter of a
+## minute. In the fog floor it's a muffled glow and grey spray.
 func bomb_burst(pos: Vector3, in_fog: bool = false) -> void:
+	if not in_fog:
+		emit(pos, Vector3.ZERO, 0.25, 30.0, 70.0, Color(8.0, 7.0, 5.0, 1.0))
 	var fire := Color(6.0, 2.5, 0.6, 1.0) if not in_fog else Color(2.0, 1.2, 0.6, 0.8)
-	for i: int in 20:
+	for i: int in 24:
 		var v := Vector3(randf_range(-1, 1), randf_range(-0.2, 1), randf_range(-1, 1)) * 30.0
-		emit(pos, v, randf_range(0.5, 1.1), 8.0, 25.0, fire)
-	var smoke_c := Color(0.1, 0.09, 0.08, 0.75) if not in_fog else Color(0.7, 0.7, 0.7, 0.5)
-	for i: int in 14:
-		var v := Vector3(randf_range(-1, 1), randf_range(0.5, 2.5), randf_range(-1, 1)) * 8.0
-		emit(pos, v, randf_range(4.0, 7.0), 10.0, 40.0, smoke_c)
+		emit(pos, v, randf_range(0.8, 1.8), 8.0, 28.0, fire)
+	var dust := Color(0.55, 0.48, 0.36, 0.7) if not in_fog else Color(0.75, 0.75, 0.75, 0.5)
+	for i: int in 18:
+		var a := TAU * float(i) / 18.0
+		var v := Vector3(cos(a), 0.08, sin(a)) * randf_range(28.0, 40.0)
+		emit(pos + Vector3(0.0, 2.0, 0.0), v, randf_range(3.0, 5.0), 6.0, 26.0, dust)
+	var smoke_c := Color(0.1, 0.09, 0.08, 0.8) if not in_fog else Color(0.7, 0.7, 0.7, 0.5)
+	for i: int in 22:
+		var v := Vector3(randf_range(-1, 1) * 4.0, randf_range(4.0, 18.0), randf_range(-1, 1) * 4.0)
+		emit(pos, v, randf_range(9.0, 15.0), 12.0, 55.0, smoke_c, randf_range(4.0, 8.0))
+
+
+## One puff of a falling bomb's smoke trail: pale, drifting a little.
+func bomb_trail(pos: Vector3, life: float) -> void:
+	emit(pos, Vector3(randf_range(-0.4, 0.4), 0.3, randf_range(-0.4, 0.4)), life, 1.2, 6.0, Color(0.9, 0.9, 0.86, 0.6))
+
+
+## A falling bomb's spotting flare: a bright point at its tail, renewed every physics tick.
+func bomb_flare(pos: Vector3) -> void:
+	emit(pos, Vector3.ZERO, 0.035, 1.6, 1.6, Color(6.0, 3.5, 1.2, 1.0))
 
 
 func _process(delta: float) -> void:
@@ -107,6 +128,7 @@ func _process(delta: float) -> void:
 		else:
 			p.pos += p.vel * delta
 			p.vel *= exp(-1.5 * delta)
+			p.vel.y += p.lift * delta
 		i -= 1
 	var n := 0
 	for p: Puff in _puffs:

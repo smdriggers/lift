@@ -155,7 +155,8 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
 
 ### 6.2 Buoyancy [Decided]
 - Losing gas makes the ship sink.
-- Ballast is finite. Dropping it is how you climb back to neutral.
+- Ballast is limited. Dropping it is how you climb back to neutral.
+- **Refilling ballast (the user, 2026-12-11):** condensers on the engine exhausts recover water while the engines run, and the bridge ballast panel sends it into one chosen bag. It's slow (about five minutes per bag with every engine at full power), scales with throttle and stops when the engines do, so dropping ballast is still a real choice. **[Decided]**; the rate is **[Proposed]**.
 - Dropping bombs sheds weight. Someone has to release gas at the right time to stay near neutral buoyancy. **The bomb bay and the bridge have to coordinate.**
 
 ### 6.3 Buoyancy model [Proposed]
@@ -163,7 +164,7 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
 - Net lift drives vertical acceleration, with strong vertical drag so changes feel heavy and slow.
 - **Dynamic lift** from the elevator and forward speed is added on top.
 - **Venting** (bridge control) opens the cell valves and reduces lift. It's quick to do and permanent for the sortie.
-- **Ballast release** (bridge toggles, one per ballast bag) drops water. It increases net lift and is limited.
+- **Ballast release** (bridge toggles, one per ballast bag) drops water. It increases net lift and is limited. The same panel picks the bag the condensers refill.
 - **Fuel burn** slowly lightens the ship over a sortie.
 - **Pressure height:** above a set altitude the cells vent automatically. This creates a soft ceiling and makes climbing cost gas.
 - The bridge shows an altimeter, a variometer (rate of climb) and a trim/lift gauge so the state can be read at a glance.

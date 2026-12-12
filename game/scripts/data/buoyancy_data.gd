@@ -33,6 +33,10 @@ extends Resource
 @export_group("Consumption")
 ## Fuel burned per second with every engine at full throttle, kg/s.
 @export var fuel_burn_at_full: float = 0.3
+## Water the exhaust condensers recover with every engine at full throttle, kg/s, piped into
+## whichever ballast bag the bridge has chosen to fill (DESIGN.md §6.2). Scales with throttle.
+## 3 kg/s refills a 900 kg bag in five minutes at full power.
+@export var water_recovery_at_full: float = 3.0
 
 @export_group("Gas loss")
 ## Bridge gas valves fully open, standard m³/s across the whole ship.

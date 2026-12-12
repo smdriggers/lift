@@ -4,7 +4,8 @@ extends Node
 ## In-game debug keys (IMPLEMENTATION.md §14):
 ## - F1: enemy fighters on/off (host only). Off also removes the fighters in the air.
 ## - F2: outside orbit camera. Mouse orbits the ship, the wheel zooms, F2 again returns.
-##   Your crew member stands still while you look.
+##   The keys still work: walk, or work the station you're at (helm, telegraphs, bomb release,
+##   a gun's trigger) and watch the ship answer from outside. The mouse stays with the camera.
 ## - F3: hide/show the HUD.
 
 const ORBIT_TARGET := Vector3(0.0, 6.0, 0.0)
@@ -59,8 +60,6 @@ func toggle_orbit() -> void:
 		_orbit.queue_free()
 		_orbit = null
 		if p != null:
-			p.set_physics_process(true)
-			p.set_process_unhandled_input(true)
 			var cam := p.station.get_view_camera() if p.station != null else null
 			if cam != null:
 				cam.current = true
@@ -72,9 +71,6 @@ func toggle_orbit() -> void:
 	_orbit.far = 20000.0
 	game.add_child(_orbit)
 	_orbit.current = true
-	if p != null:
-		p.set_physics_process(false)
-		p.set_process_unhandled_input(false)
 	_place_orbit()
 
 

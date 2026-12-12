@@ -1,7 +1,11 @@
 """The outer cover (envelope) of the hull, from the nose dome's rim to the tail dome's.
 
-A surface of revolution through the LZ 127 outline (build_control_car.hull_radius), denser
-towards the blunt nose and the tail cone, with no skin over the openings:
+The cover stretched over the frame (BulletHoleGeometry.cover_radius in Godot is the same
+surface, and holes are placed on it): through the LZ 127 outline (build_control_car.hull_radius)
+at the main rings' corners, flat between them round the hull, sagging inward between the rings
+in the middle of each panel between longitudinals (every second corner), and round again at the
+nose and tail domes. The corners are creased (sharp normals). Denser towards the blunt nose and
+the tail cone, with no skin over the openings:
   - the gondola catwalk doorways, the control car's and chin turret's hatches and the dorsal
     gun's hatch (layout "envelope" "doors": z0, z1, angle0, angle1, angles round the hull from
     +x towards +y);
@@ -24,9 +28,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_control_car as kit  # noqa: E402
 
 COLLECTION = "Envelope"
-N_LONG = 140
-N_AROUND = 48
+N_LONG = 200
+# Points round the hull per ring side (the corners, quarter, mid-side and three-quarter points).
+PER_SIDE = 4
 CUT_CLEAR = 0.3     # no ring of the regular spacing within this of a cut (m)
+# Rows between two main rings, at least, so the sag between them is round.
+PER_BAY = 10
+# Normals crease where the facets meet at a corner (18° for 20 sides); the sag bends far less.
+CREASE_DEG = 10.0
 
 
 def load_layout():
@@ -34,9 +43,38 @@ def load_layout():
         return json.load(f)
 
 
-def hull_point(z, a):
+def cover_radius(z, a, lay):
+    """Distance from the hull axis to the cover at (z, a): BulletHoleGeometry.cover_radius."""
+    fr, env = lay["frame"], lay["envelope"]
+    n = fr["sides"]
+    rings = [r[0] for r in fr["rings"]]
     r = kit.hull_radius(z)
-    return kit.g2b((r * math.cos(a), kit.AXIS_Y + r * math.sin(a), z))
+    step = 2.0 * math.pi / n
+    fade = env["facet_fade"]
+    if z < rings[0]:
+        w = min(max(1.0 - (rings[0] - z) / fade, 0.0), 1.0)
+    elif z > rings[-1]:
+        w = min(max(1.0 - (z - rings[-1]) / fade, 0.0), 1.0)
+    else:
+        w = 1.0
+    facet = r * math.cos(step * 0.5) / math.cos(a - round(a / step) * step)
+    sag = 0.0
+    if rings[0] <= z < rings[-1]:
+        i = max(k for k in range(len(rings) - 1) if rings[k] <= z)
+        u = (z - rings[i]) / (rings[i + 1] - rings[i])
+        v = ((a / step - 0.5) % 2.0) * 0.5
+        sag = env["sag"] * r / env["max_radius"] * math.sin(math.pi * u) * math.sin(math.pi * v)
+    return r + (facet - r) * w - sag
+
+
+def cover_point(z, a, lay, inset=0.0):
+    """A point on the cover (Godot ship space), `inset` in from it towards the axis."""
+    r = cover_radius(z, a, lay) - inset
+    return (r * math.cos(a), kit.AXIS_Y + r * math.sin(a), z)
+
+
+def hull_point(z, a, lay):
+    return kit.g2b(cover_point(z, a, lay))
 
 
 def build():
@@ -49,15 +87,25 @@ def build():
     bay_hx = fr["bay_half_x"]
 
     cuts = [bay0, bay1]
-    angles = [2.0 * math.pi * j / N_AROUND for j in range(N_AROUND + 1)]
+    n_around = fr["sides"] * PER_SIDE
+    angles = [2.0 * math.pi * j / n_around for j in range(n_around + 1)]
     for d in doors:
         cuts += [d[0], d[1]]
         angles += [d[2], d[3]]
     angles.sort()
-    zl = list(cuts)
+    # Rows: the cuts, every main ring (where the cover rests on the frame), PER_BAY between
+    # rings, and a denser spacing towards the ends.
+    rings = [r[0] for r in fr["rings"]]
+    fixed = list(cuts) + [z for z in rings if z_nose < z < z_tail]
+    zl = list(fixed)
+    extra = []
     for i in range(N_LONG + 1):
-        z = z_nose + (z_tail - z_nose) * (0.5 - 0.5 * math.cos(math.pi * i / N_LONG))
-        if all(abs(z - c) > CUT_CLEAR for c in cuts):
+        extra.append(z_nose + (z_tail - z_nose) * (0.5 - 0.5 * math.cos(math.pi * i / N_LONG)))
+    for za, zb in zip(rings, rings[1:]):
+        extra += [za + (zb - za) * k / PER_BAY for k in range(1, PER_BAY)]
+    for z in sorted(extra):
+        if z_nose - 1e-4 <= z <= z_tail + 1e-4 and all(abs(z - c) > CUT_CLEAR for c in fixed) \
+                and all(abs(z - c) > 0.2 for c in zl):
             zl.append(z)
     zl.sort()
 
@@ -70,7 +118,7 @@ def build():
         key = (i, j)
         v = verts.get(key)
         if v is None:
-            v = bm.verts.new(hull_point(zl[i], angles[j]))
+            v = bm.verts.new(hull_point(zl[i], angles[j], lay))
             verts[key] = v
         return v
 
@@ -101,6 +149,7 @@ def build():
     me.materials.append(mats["M_Envelope"])
     for p in me.polygons:
         p.use_smooth = True
+    me.set_sharp_from_angle(angle=math.radians(CREASE_DEG))
     ob = bpy.data.objects.new("Envelope", me)
     coll.objects.link(ob)
     print("envelope: %d faces, %d rings" % (len(me.polygons), len(zl)))

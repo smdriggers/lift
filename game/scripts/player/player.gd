@@ -117,17 +117,25 @@ func attach_station(s: Station) -> void:
 	rotation.y = stand.basis.get_euler().y
 	head.rotation.x = 0.0
 	var cam := s.get_view_camera()
-	if cam != null:
-		cam.current = true
+	_take_view(cam if cam != null else camera)
 	s.local_entered()
 
 
 func detach_station() -> void:
 	var s := station
 	station = null
-	camera.current = true
+	_take_view(camera)
 	if s != null:
 		s.local_exited()
+
+
+## Make `cam` the view, unless the F2 orbit camera is up: then it stays, and F2 comes back to
+## whatever view the player has by then (DebugTools.toggle_orbit).
+func _take_view(cam: Camera3D) -> void:
+	var g := get_tree().get_first_node_in_group("game") as Game if is_inside_tree() else null
+	if g != null and g.debug_tools != null and g.debug_tools.orbiting():
+		return
+	cam.current = true
 
 
 # --- Input ----------------------------------------------------------------------
