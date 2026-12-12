@@ -78,6 +78,7 @@ Godot is the `_console.exe` in the install folder above. Run these from the repo
 - See a riddled envelope with `-- --solo --no-enemies --debug-bullet-holes=700` (bullet holes in the cover; cosmetic only).
 - Watch a whole day's lighting in about four minutes with `-- --solo --no-enemies --level=day_cycle_test` (`--level=<name>` loads `game/scenes/levels/<name>.tscn`).
 - In-game debug keys: F1 turns enemy fighters on/off (host), F2 is an outside orbit camera (mouse orbits, wheel zooms), F3 hides the HUD. Keys still work a station from the orbit view. `--debug-orbit` starts in the orbit view. Check them with `--solo --autotest-debug`.
+- Export a Windows build with `<godot> --headless --path game --export-release "Windows Desktop" ../build/windows/Lift.exe` (preset in `game/export_presets.cfg`; `build/` is git-ignored). Ship `Lift.exe` and `Lift.pck` together; host and joiners must run the same build.
 - Check networking with a headless `--host --bind=127.0.0.1 --autotest-host=10` plus `--join=127.0.0.1 --autotest-net=7 --autowalk`. Add the same `--port=N` to both if a game is already running.
 
 ## Workflow

@@ -5,3 +5,6 @@
 
 # Python bytecode (Blender scripts import each other)
 __pycache__/
+
+# Exported game builds
+/build/
