@@ -502,8 +502,12 @@ def valve(p, centre, pipe_axis, stem_axis, pipe_r, mat="M_Brass", wheel_mat="M_R
 
 
 def dial_gauge(p, centre, normal, r, frac=0.5, case_mat="M_Brass", face_mat="M_DialFace", sweep_deg=270.0,
-               numbers=True, depth=None, red=True, ink="M_Ink"):
-    """A complete round gauge (case, bezel, face, scale, needle) on a wall, face along normal."""
+               numbers=True, depth=None, red=True, ink="M_Ink", needle=True, labels=None):
+    """A complete round gauge (case, bezel, face, scale, needle) on a wall, face along normal.
+
+    needle=False leaves the needle and hub off, for a dial whose needle Godot turns (a separate
+    part from dial_needle). labels: the three numbers at the scale's start, middle and end
+    (default 0, 5, 10). Returns the face centre, where a separate needle's pivot goes."""
     n = Vector(normal).normalized()
     c = Vector(centre)
     d = depth if depth is not None else r * 0.35
@@ -519,10 +523,13 @@ def dial_gauge(p, centre, normal, r, frac=0.5, case_mat="M_Brass", face_mat="M_D
           major_every=5 if big else 5, major_in=r * 0.62)
     if red:
         _sector(p, f, n, r * 0.71, r * 0.79, sw * 0.5 - 0.4, sw * 0.5, "M_RedEnamel", r * 0.005)
-    if numbers and big:
+    if numbers and (big or labels):
+        names = labels or ("0", "5", "10")
         for k, t in enumerate((-sw * 0.5, 0.0, sw * 0.5)):
-            text(p, str(k * 5), f + n * r * 0.006 + dial_dir(n, t) * r * 0.5, _right_of(n), Vector((0, 1, 0)), r * 0.13,
+            text(p, names[k], f + n * r * 0.006 + dial_dir(n, t) * r * 0.5, _right_of(n), Vector((0, 1, 0)), r * 0.13,
                  ink, depth=r * 0.006)
+    if not needle:
+        return f
     t = -sw * 0.5 + sw * frac
     dd = dial_dir(n, t)
     side = dd.cross(n).normalized()
@@ -538,6 +545,27 @@ def dial_gauge(p, centre, normal, r, frac=0.5, case_mat="M_Brass", face_mat="M_D
         faces.append(p.face([bot[k], bot[m], top[m], top[k]], ink))
     p._solid(faces)
     lathe_axis(p, [(0.0, 0.0), (r * 0.07, 0.0), (r * 0.07, r * 0.05), (0.0, r * 0.06)], f + n * r * 0.02, n, case_mat, segs=10)
+    return f
+
+
+def dial_needle(p, r, ink="M_Ink", hub_mat="M_Brass"):
+    """dial_gauge's needle and hub on their own, about the origin: the face is the xy plane
+    (Godot axes), the needle points along +y and the pivot is the z axis. For a part Godot turns."""
+    n = Vector((0.0, 0.0, 1.0))
+    dd = Vector((0.0, 1.0, 0.0))
+    side = Vector((1.0, 0.0, 0.0))
+    tip = n * r * 0.03 + dd * r * 0.74
+    tail = n * r * 0.03 - dd * r * 0.18
+    w = r * 0.035
+    pts = [tail - side * w, tail + side * w, tip]
+    bot = [p.bm.verts.new(g2b(q)) for q in pts]
+    top = [p.bm.verts.new(g2b(q + n * r * 0.01)) for q in pts]
+    faces = [p.face(list(reversed(bot)), ink), p.face(top, ink)]
+    for k in range(3):
+        m = (k + 1) % 3
+        faces.append(p.face([bot[k], bot[m], top[m], top[k]], ink))
+    p._solid(faces)
+    lathe_axis(p, [(0.0, 0.0), (r * 0.07, 0.0), (r * 0.07, r * 0.05), (0.0, r * 0.06)], n * r * 0.02, n, hub_mat, segs=10)
 
 
 def _right_of(n):

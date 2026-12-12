@@ -40,6 +40,14 @@ extends Resource
 ## Bombs in a stick.
 @export var stick_size: int = 6
 
+@export_group("Look")
+## A falling bomb trails smoke so its fall reads from the ship: seconds between puffs (0: none).
+@export var trail_interval: float = 0.1
+## How long each trail puff hangs in the air, s.
+@export var trail_life: float = 3.5
+## A bright spotting flare at a falling bomb's tail.
+@export var tail_flare: bool = true
+
 
 func capacity() -> int:
 	return racks * bombs_per_rack

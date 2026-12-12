@@ -30,6 +30,7 @@
 [ext_resource type="Script" path="res://scripts/ship/ladder.gd" id="29_cs6ms"]
 [ext_resource type="PackedScene" path="res://scenes/ship/lamp.tscn" id="lamp_scene"]
 [ext_resource type="Script" path="res://scripts/ship/bullet_holes.gd" id="bh_script"]
+[ext_resource type="Script" path="res://scripts/ship/bridge_instruments.gd" id="bridge_instr"]
 [ext_resource type="Resource" path="res://assets/data/bullet_holes.tres" id="bh_data"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_0431d"]
@@ -5387,6 +5388,10 @@ script = ExtResource("1_sttky")
 [node name="KeelArt" parent="." unique_id=1889641515 instance=ExtResource("3_8ks32")]
 
 [node name="ControlCarArt" parent="." unique_id=23513506 instance=ExtResource("4_itjdq")]
+
+[node name="BridgeInstruments" type="Node" parent="." node_paths=PackedStringArray("art")]
+script = ExtResource("bridge_instr")
+art = NodePath("../ControlCarArt")
 
 [node name="HullInternalsArt" parent="." unique_id=1051552362 instance=ExtResource("5_roibb")]
 

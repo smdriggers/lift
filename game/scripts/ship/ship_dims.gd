@@ -80,6 +80,8 @@ static func keel_extent() -> Vector2:
 const RING_STATIONS := [-14.5, -2.0, 10.0, 20.0, 35.0, 50.0, 65.0, 80.0, 95.0, 110.0, 125.0, 140.0,
 	155.0, 170.0, 185.0, 195.0, 207.5, 215.0]
 const FRAME_RINGS := 18
+## Sides of each main ring's polygon. The longitudinals run along every second corner.
+const RING_SIDES := 20
 const GAS_CELL_COUNT := FRAME_RINGS - 1
 ## Gas cells: the gap between neighbouring cells at a frame ring (room for a ring ladder),
 ## and the headroom kept over them for the dorsal catwalk. Cell bottoms sit CELL_ABOVE_KEEL

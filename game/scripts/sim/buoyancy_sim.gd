@@ -21,6 +21,10 @@ var gas: PackedFloat64Array
 var ballast: PackedFloat32Array
 ## 1 while a bag is draining.
 var ballast_released: PackedByteArray
+## The bag the exhaust condensers' water goes to, or -1 (none).
+var fill_bag: int = -1
+## Water recovered over the sortie, kg (debrief and tests).
+var water_recovered: float = 0.0
 var fuel_mass: float
 ## Ship-space z of each gas cell's centre, for trim. Zeros = no trim from the gas.
 var cell_z: PackedFloat32Array = PackedFloat32Array()
@@ -170,6 +174,18 @@ func drop_ordnance(kg: float) -> void:
 func release_ballast(bag: int) -> void:
 	if bag >= 0 and bag < ballast.size():
 		ballast_released[bag] = 1
+		if fill_bag == bag:
+			fill_bag = -1
+
+
+## Send the condensers' water to `bag`, shutting its release valve; the same bag again (or -1)
+## stops filling.
+func fill_ballast(bag: int) -> void:
+	if bag < 0 or bag >= ballast.size() or bag == fill_bag:
+		fill_bag = -1
+		return
+	fill_bag = bag
+	ballast_released[bag] = 0
 
 
 ## Record a hit on cell `cell` at ship-space `pos`. A hit near an existing open hole in the
@@ -220,6 +236,12 @@ func _hole_leak(id: int, h: float) -> float:
 ## Advance by dt at altitude h. `throttle` is the mean engine throttle magnitude, 0..1.
 func step(dt: float, h: float, throttle: float = 0.0) -> void:
 	fuel_mass = maxf(fuel_mass - data.fuel_burn_at_full * clampf(throttle, 0.0, 1.0) * dt, 0.0)
+
+	if fill_bag >= 0 and fill_bag < ballast.size():
+		var room := maxf(data.ballast_bag_mass - ballast[fill_bag], 0.0)
+		var water := minf(data.water_recovery_at_full * clampf(throttle, 0.0, 1.0) * dt, room)
+		ballast[fill_bag] += water
+		water_recovered += water
 
 	for b: int in ballast.size():
 		if ballast_released[b] != 0:

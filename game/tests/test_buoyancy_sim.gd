@@ -97,6 +97,38 @@ func test_fuel_burn_lightens_the_ship() -> void:
 	check_near(b.net_lift_kg(), b.data.fuel_burn_at_full * 60.0, 0.1, "a minute at full burns fuel")
 
 
+func test_condensers_refill_a_bag_only_with_the_engines_running() -> void:
+	var b := _sim()
+	b.release_ballast(0)
+	_run(b, 10.0)
+	check_near(b.ballast[0], 0.0, 0.001, "bag drained")
+	b.fill_ballast(0)
+	check(b.ballast_released[0] == 0, "filling shuts the bag's release valve")
+	_run(b, 10.0)
+	check_near(b.ballast[0], 0.0, 0.001, "no water with the engines stopped")
+	_run(b, 60.0, H, 1.0)
+	check_near(b.ballast[0], b.data.water_recovery_at_full * 60.0, 0.5, "a minute at full recovers water")
+	_run(b, 60.0, H, 0.5)
+	check_near(b.ballast[0], b.data.water_recovery_at_full * 90.0, 0.5, "half throttle recovers half as fast")
+	_run(b, 900.0, H, 1.0)
+	check_near(b.ballast[0], b.data.ballast_bag_mass, 0.001, "stops when the bag is full")
+	check_near(b.water_recovered, b.data.ballast_bag_mass, 0.5, "recovered total")
+	check_near(b.ballast[1], b.data.ballast_bag_mass, 0.001, "other bags untouched")
+
+
+func test_fill_toggles_and_release_cancels_it() -> void:
+	var b := _sim()
+	b.fill_ballast(2)
+	check(b.fill_bag == 2, "filling bag 2")
+	b.fill_ballast(2)
+	check(b.fill_bag == -1, "the same bag again stops filling")
+	b.fill_ballast(3)
+	b.release_ballast(3)
+	check(b.fill_bag == -1, "releasing the bag being filled stops the fill")
+	b.fill_ballast(9)
+	check(b.fill_bag == -1, "no such bag")
+
+
 func _trim_sim() -> BuoyancySim:
 	var vols := PackedFloat32Array([3000.0, 3000.0, 3000.0, 3000.0])
 	var zs := PackedFloat32Array([-60.0, -20.0, 20.0, 60.0])
