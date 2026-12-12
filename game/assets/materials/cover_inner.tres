@@ -5,3 +5,4 @@
 [resource]
 resource_name = "M_CoverInner"
 shader = ExtResource("1")
+shader_parameter/transmission = Color(0.11, 0.09, 0.06, 1)

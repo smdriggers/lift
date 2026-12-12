@@ -29,6 +29,8 @@
 [ext_resource type="Script" path="res://scripts/ship/engine_damage.gd" id="28_bfl6p"]
 [ext_resource type="Script" path="res://scripts/ship/ladder.gd" id="29_cs6ms"]
 [ext_resource type="PackedScene" path="res://scenes/ship/lamp.tscn" id="lamp_scene"]
+[ext_resource type="Script" path="res://scripts/ship/bullet_holes.gd" id="bh_script"]
+[ext_resource type="Resource" path="res://assets/data/bullet_holes.tres" id="bh_data"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_0431d"]
 size = Vector3(0.78, 2.05, 1.06)
@@ -13366,3 +13368,8 @@ top = 21.338736
 shape = SubResource("BoxShape3D_rq8hl")
 
 [editable path="HullInternalsArt"]
+
+[node name="BulletHoles" type="Node3D" parent="."]
+editor_description = "Bullet holes in the envelope's cover (scripts/ship/bullet_holes.gd). Tune the look in data (assets/data/bullet_holes.tres); set Preview Holes to scatter some here in the editor."
+script = ExtResource("bh_script")
+data = ExtResource("bh_data")

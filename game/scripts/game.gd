@@ -34,6 +34,7 @@ var projectiles: ProjectileManager
 var fx: WorldFx
 var debug_tools: DebugTools
 var gas_damage: GasDamage
+var bullet_holes: BulletHoles
 var engine_damage: EngineDamage
 var control_surfaces: ControlSurfaces
 var keel_bays: KeelBays
@@ -164,6 +165,10 @@ func _ready() -> void:
 	gas_damage.name = "GasDamage"
 	gas_damage.game = self
 	add_child(gas_damage)
+	# The holes in the envelope's cover, part of ship.tscn.
+	bullet_holes = ship.get_node_or_null("BulletHoles") as BulletHoles
+	if bullet_holes != null:
+		bullet_holes.setup(self)
 	engine_damage = ship.get_node("EngineDamage") as EngineDamage
 	engine_damage.setup(self)
 	# The fins and the keel bays' props are parts of ship.tscn.
@@ -469,7 +474,10 @@ func register_kill(_shooter: int) -> void:
 ## Host: an enemy round hit the hull at world position `hit_world`.
 func register_ship_hit(hit_world: Vector3) -> void:
 	net_ship_hits += 1
-	gas_damage.register_hit(ShipFrame.world_to_ship_point(ship_controller.display_pose, hit_world))
+	var p := ShipFrame.world_to_ship_point(ship_controller.display_pose, hit_world)
+	gas_damage.register_hit(p)
+	if bullet_holes != null:
+		bullet_holes.add_hit(p)
 
 
 ## Host: an enemy round hit engine gondola i at world position `hit_world`.

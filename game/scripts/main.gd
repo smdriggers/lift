@@ -23,6 +23,7 @@ extends Node
 ##   --autotest-damage                    hole the gas cells, then patch them from the keel
 ##                                        (as a client: patch the holes the host made)
 ##   --debug-holes                        host: hole the gas cells after 1 s
+##   --debug-bullet-holes=N               host: N bullet holes in the envelope's cover after 1 s
 ##   --debug-engine-fire                  host: set engine 1 on fire after 1 s
 ##   --start-altitude=M --fog-countdown=S override the start altitude and fog clock
 ##   --port=N                             host/join on port N (tests beside a running game)
@@ -247,12 +248,28 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		get_tree().create_timer(0.5).timeout.connect(func() -> void: (game.ship.stations["BombRelease"] as BombReleaseStation).set_doors(true))
 	if _args.has("debug-holes"):
 		_debug_holes_soon()
+	if _args.has("debug-bullet-holes") and multiplayer.is_server():
+		var count := int(_arg_float("debug-bullet-holes", 700.0))
+		get_tree().create_timer(1.0).timeout.connect(func() -> void: _debug_bullet_holes(count))
 	if _args.has("autotest-damage"):
 		_autotest_damage()
 	if _args.has("autotest-gunnery"):
 		_autotest_gunnery(_arg_float("autotest-gunnery", 60.0))
 	if _args.has("report-after"):
 		_report_after(_arg_float("report-after", 5.0))
+
+
+## Debug (--debug-bullet-holes=N): N holes scattered over the envelope's cover, as if a fight had
+## left them (cosmetic only: the gas cells aren't holed).
+func _debug_bullet_holes(count: int) -> void:
+	if game.bullet_holes == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for k: int in count:
+		var z := rng.randf_range(-ShipDims.LENGTH * 0.45, ShipDims.LENGTH * 0.45)
+		game.bullet_holes.add_hit(BulletHoleGeometry.surface_point(z, rng.randf_range(-PI, PI)))
+	print("[debug] %d bullet holes" % game.bullet_holes.count())
 
 
 func _on_connection_failed() -> void:
@@ -371,8 +388,9 @@ func _autotest_client(seconds: float) -> void:
 			if st.occupant == b.occupant_id() and b.position.distance_to(st.stand_transform().origin) < 0.3:
 				posted += 1
 	var ok := count >= 2 and moved > 5.0 and host_player != null and multiplayer.get_unique_id() != 1 and bots.size() >= 1 and posted >= 1
-	print("NET_TEST %s players=%d ship_moved=%.1fm host_player=%s peer_id=%d bots=%d at_posts=%d sky=%s" % [
-		"PASS" if ok else "FAIL", count, moved, host_player != null, multiplayer.get_unique_id(), bots.size(), posted, game.net_sky])
+	print("NET_TEST %s players=%d ship_moved=%.1fm host_player=%s peer_id=%d bots=%d at_posts=%d sky=%s bullet_holes=%d" % [
+		"PASS" if ok else "FAIL", count, moved, host_player != null, multiplayer.get_unique_id(), bots.size(), posted, game.net_sky,
+		game.bullet_holes.count() if game.bullet_holes != null else -1])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -396,8 +414,9 @@ func _autotest_host(seconds: float) -> void:
 func _autotest_gunnery(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 	var ok := game.net_kills >= 1
-	print("GUNNERY_TEST %s kills=%d waves=%d hull_hits=%d rounds_in_flight=%d" % [
-		"PASS" if ok else "FAIL", game.net_kills, game.waves.net_wave, game.net_ship_hits, game.projectiles.count()])
+	print("GUNNERY_TEST %s kills=%d waves=%d hull_hits=%d bullet_holes=%d rounds_in_flight=%d" % [
+		"PASS" if ok else "FAIL", game.net_kills, game.waves.net_wave, game.net_ship_hits,
+		game.bullet_holes.count() if game.bullet_holes != null else -1, game.projectiles.count()])
 	var guns := PackedStringArray()
 	for st: Station in game.ship.stations.values():
 		if st is TurretStation:

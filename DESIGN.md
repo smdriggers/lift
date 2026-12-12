@@ -178,6 +178,7 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
   - **Bottom of the cell:** patched from the keel walkway.
   - **Sides:** the hole is on the cell's interior end face, next to the nearest ring ladder, at about the height of the hit. Patched from the ladder.
   - **Top:** patched from the dorsal catwalk.
+- **[Decided]** Bullet holes in the outer cover (the user, 2026-12-11): every round that hits the envelope leaves a hole in the cover for the rest of the mission, so you can see how riddled the ship gets over a fight (a full mission leaves about 250 holes in two minutes and several hundred by the end). They're cosmetic: the leak is the gas cell's hole, and patching a cell doesn't mend the cover. From outside a hole is a small dark dot. From inside it glows with the light outside it, and a hole facing the sun lets in a thin beam of sunlight that lands as a small bright patch on the gas cell or walkway in its way. The beams follow the sun as the ship turns and the day goes on.
 
 ### 6.5 Fog floor [Decided in concept; details Proposed]
 - Below the islands is a fog layer you can't see through.

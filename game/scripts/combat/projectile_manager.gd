@@ -201,10 +201,23 @@ func _ship_hit(pose: Transform3D, a_world: Vector3, b_world: Vector3) -> Vector3
 	var steps := 6
 	for s: int in range(1, steps + 1):
 		var q := a.lerp(b, float(s) / float(steps))
-		if absf(q.z) < ShipDims.LENGTH * 0.5 and Vector2(q.x, q.y - ShipDims.AXIS_Y).length() < ShipDims.hull_radius(q.z):
-			_hull_t = float(s) / float(steps)
-			return ShipFrame.ship_to_world_point(pose, q)
+		if _in_hull(q):
+			# Close in on where it crossed the envelope (for the hole in the cover).
+			var lo := float(s - 1) / float(steps)
+			var hi := float(s) / float(steps)
+			for k: int in 6:
+				var mid := (lo + hi) * 0.5
+				if _in_hull(a.lerp(b, mid)):
+					hi = mid
+				else:
+					lo = mid
+			_hull_t = hi
+			return ShipFrame.ship_to_world_point(pose, a.lerp(b, hi))
 	return Vector3.INF
+
+
+static func _in_hull(q: Vector3) -> bool:
+	return absf(q.z) < ShipDims.LENGTH * 0.5 and Vector2(q.x, q.y - ShipDims.AXIS_Y).length() < ShipDims.hull_radius(q.z)
 
 
 ## The first living crew member (player or AI) the segment passes through, or null. Crew inside
