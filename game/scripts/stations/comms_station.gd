@@ -41,9 +41,9 @@ func posts() -> PackedStringArray:
 		return out
 	var names: Array = []
 	for n: String in g.ship.stations:
-		# No AI bomb aimer yet: the release panel isn't a post. A gondola's engine controls and
-		# gun aren't posts either: its crew work both (POST_GONDOLA).
-		if not (g.ship.stations[n] is CommsStation or g.ship.stations[n] is BombReleaseStation or n.begins_with("Engine_") or n.begins_with("GondolaGun_")):
+		# The release panel isn't a post, nor is the chart table (there's no AI navigator). A
+		# gondola's engine controls and gun aren't posts either: its crew work both (POST_GONDOLA).
+		if not (g.ship.stations[n] is CommsStation or g.ship.stations[n] is BombReleaseStation or g.ship.stations[n] is ChartTableStation or n.begins_with("Engine_") or n.begins_with("GondolaGun_")):
 			names.append(n)
 	names.sort_custom(func(a: String, b: String) -> bool: return _post_rank(a) < _post_rank(b) or (_post_rank(a) == _post_rank(b) and a < b))
 	for i: int in ShipGreybox.ENGINE_GONDOLAS.size():

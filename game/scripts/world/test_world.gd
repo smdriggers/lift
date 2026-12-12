@@ -16,6 +16,9 @@ const FOG_FLOOR_Y := 0.0
 const IN_FOG_DENSITY := 0.06
 const IN_FOG_DEPTH := 12.0
 
+## The title on the chart table's sheet (DESIGN.md §6.6).
+@export var chart_title: String = ""
+
 var ship: ShipController
 var environment: Environment
 var _base_fog_density: float = -1.0
@@ -23,7 +26,18 @@ var _base_fog_density: float = -1.0
 var island_tops: Array[Vector4] = []
 ## Target rings painted on island tops: (x, y, z, radius), world space.
 var targets: Array[Vector4] = []
+## 1 for each target (same order) that must be struck to win; 0 for an optional one.
+var required: PackedByteArray = PackedByteArray()
 var _target_nodes: Array[BombTarget] = []
+## The charted islands (DESIGN.md §6.6): [name, (x, top y, z, radius)], world space.
+var charted_islands: Array = []
+## The enemy airfields (FighterBase), and for each its world position and the index of its
+## airfield in `targets` (-1 if it has none).
+var bases: Array[FighterBase] = []
+var base_positions: PackedVector3Array = PackedVector3Array()
+var base_targets: PackedInt32Array = PackedInt32Array()
+## Where the ship starts (world x, z): the ShipStart marker.
+var start_xz: Vector2 = Vector2.ZERO
 var sun: DirectionalLight3D
 var clouds: CloudLayer
 var lightning: LightningFx
@@ -40,12 +54,24 @@ func _ready() -> void:
 	for n: Node in find_children("*", "Island", true, false):
 		var island := n as Island
 		var p := to_local(island.global_position)
-		island_tops.append(Vector4(p.x, p.y, p.z, island.radius * island.scale.x))
+		var top := Vector4(p.x, p.y, p.z, island.radius * island.scale.x)
+		island_tops.append(top)
+		if island.display_name != "":
+			charted_islands.append([island.display_name, top])
 	for n: Node in find_children("*", "BombTarget", true, false):
 		var t := n as BombTarget
 		var p := to_local(t.global_position)
 		targets.append(Vector4(p.x, p.y, p.z, t.radius()))
+		required.append(1 if t.required else 0)
 		_target_nodes.append(t)
+	for n: Node in find_children("*", "FighterBase", true, false):
+		var b := n as FighterBase
+		bases.append(b)
+		base_positions.append(to_local(b.global_position))
+		base_targets.append(_target_nodes.find(b.airfield()))
+	var start := get_node_or_null("ShipStart") as Node3D
+	if start != null:
+		start_xz = Vector2(start.position.x, start.position.z)
 	clouds = CloudLayer.new()
 	clouds.name = "Clouds"
 	clouds.ship = ship
@@ -61,6 +87,10 @@ func _process(_delta: float) -> void:
 		return
 	var pose := ship.display_pose
 	transform = ShipFrame.world_root_transform(pose)
+	# The fog floor goes on for ever: its plane stays under the ship wherever she flies.
+	var floor_node := get_node_or_null("FogFloor") as Node3D
+	if floor_node != null:
+		floor_node.position = Vector3(pose.origin.x, floor_node.position.y, pose.origin.z)
 	if environment != null:
 		environment.sky_rotation = pose.basis.inverse().get_euler()
 		var cam := get_viewport().get_camera_3d()
@@ -91,6 +121,31 @@ func _run_directly() -> bool:
 	Game.direct_level = scene_file_path
 	get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn")
 	return true
+
+
+## How many targets must be struck to win (DESIGN.md §7.5). A level with no required target
+## counts them all.
+func required_count() -> int:
+	var n := 0
+	for r: int in required:
+		n += r
+	return n if n > 0 else targets.size()
+
+
+## Is target i one that must be struck to win?
+func is_required(i: int) -> bool:
+	if i < 0 or i >= targets.size():
+		return false
+	var n := 0
+	for r: int in required:
+		n += r
+	return n == 0 or required[i] != 0
+
+
+## The level's wind (its Wind node), or still air.
+func wind() -> WindSim:
+	var w := get_node_or_null("Wind") as Wind
+	return w.sim() if w != null else WindSim.new()
 
 
 ## The level's fighter waves, in order (the children of its "Waves" node).

@@ -1,0 +1,63 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/bomb_target.gd" id="1_target"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_struck"]
+albedo_color = Color(0.12, 0.11, 0.1, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_white"]
+albedo_color = Color(0.92, 0.9, 0.85, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_red"]
+albedo_color = Color(0.75, 0.12, 0.1, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="Mesh_r0"]
+top_radius = 30.0
+bottom_radius = 30.0
+height = 0.1
+radial_segments = 32
+
+[sub_resource type="CylinderMesh" id="Mesh_r1"]
+top_radius = 22.5
+bottom_radius = 22.5
+height = 0.1
+radial_segments = 32
+
+[sub_resource type="CylinderMesh" id="Mesh_r2"]
+top_radius = 15.0
+bottom_radius = 15.0
+height = 0.1
+radial_segments = 32
+
+[sub_resource type="CylinderMesh" id="Mesh_r3"]
+top_radius = 7.5
+bottom_radius = 7.5
+height = 0.1
+radial_segments = 32
+
+[node name="Target" type="Node3D"]
+editor_description = "A bombing target: a bomb inside the outer ring strikes it. Its radius is the widest ring's. Untick `required` for a target that doesn't count towards winning (an airfield, a target of opportunity)."
+script = ExtResource("1_target")
+struck_material = SubResource("Mat_struck")
+
+[node name="Ring_0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+material_override = SubResource("Mat_white")
+mesh = SubResource("Mesh_r0")
+
+[node name="Ring_1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+material_override = SubResource("Mat_red")
+mesh = SubResource("Mesh_r1")
+
+[node name="Ring_2" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+material_override = SubResource("Mat_white")
+mesh = SubResource("Mesh_r2")
+
+[node name="Ring_3" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
+material_override = SubResource("Mat_red")
+mesh = SubResource("Mesh_r3")

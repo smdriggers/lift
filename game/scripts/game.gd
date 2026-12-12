@@ -10,7 +10,7 @@ extends Node3D
 ## Used only if the level has no ship under its ShipStart.
 const SHIP_SCENE := preload("res://scenes/ship/ship.tscn")
 ## The level (IMPLEMENTATION.md §15, levels): the world round the ship, its targets and waves.
-const DEFAULT_LEVEL := "res://scenes/levels/island_strike.tscn"
+const DEFAULT_LEVEL := "res://scenes/levels/halvard_raid.tscn"
 
 ## How the sortie ended (net_outcome).
 enum Outcome { FLYING, WON, LOST }
@@ -134,6 +134,8 @@ func _ready() -> void:
 		ship_controller.fog_data = FogFloorData.new()
 		ship_controller.fog_data.countdown = debug_fog_countdown
 	ship_controller.lowest_points = ship.lowest_points()
+	# The level's wind carries the ship (and everything else in the air: DESIGN.md §6.6).
+	ship_controller.wind = world.wind()
 	add_child(ship_controller)
 	ship_controller.bind_stations(
 		ship.stations["Helm"] as WheelStation,
@@ -210,6 +212,7 @@ func _ready() -> void:
 	waves.enabled = combat_enabled
 	waves.plan = world.waves()
 	add_child(waves)
+	waves.setup_bases(world)
 
 	var cfg := SceneReplicationConfig.new()
 	net_targets_struck.resize(world.targets.size())
@@ -261,13 +264,14 @@ func _process(delta: float) -> void:
 		_check_outcome()
 
 
-## Host: the sortie is won when every target in the level is struck, and lost when the ship is
+## Host: the sortie is won when every required target in the level is struck (optional ones,
+## such as airfields, don't count: DESIGN.md §7.5), and lost when the ship is
 ## lost in the fog (DESIGN.md §6.5, §7.5). Either way the fighters stop coming. What follows is
 ## DESIGN.md §6.5 [Open].
 func _check_outcome() -> void:
 	if ship_controller.net_ship_lost:
 		net_outcome = Outcome.LOST
-	elif not net_targets_struck.is_empty() and targets_struck() == net_targets_struck.size():
+	elif not net_targets_struck.is_empty() and required_struck() == world.required_count():
 		net_outcome = Outcome.WON
 	if net_outcome != Outcome.FLYING:
 		waves.enabled = false
@@ -508,13 +512,15 @@ func status_text() -> String:
 	var mode := str(net.get("mode")) if net != null else "offline"
 	lines.append("LIFT  M4 prototype   [%s]   players aboard: %d   AI crew: %d   lost: %s" % [mode.to_upper(), players.get_child_count(),
 		bots().size(), ", ".join(net_crew_lost) if not net_crew_lost.is_empty() else "none"])
-	lines.append("Ship  %.1f m/s   hdg %03d   engines %d%%   rudder %+d%%   elevator %+d%%   autopilot %s" % [
-		sc.speed(), int(sc.heading_deg()), int(sc.net_throttle * 100.0),
+	var wind := sc.net_wind
+	lines.append("Ship  air %.1f m/s   ground %.1f m/s   hdg %03d   track %03d   wind %03d %.1f m/s   engines %d%%   rudder %+d%%   elevator %+d%%   autopilot %s" % [
+		sc.speed(), sc.ground_speed(), int(sc.heading_deg()), int(sc.ground_track_deg()), int(WindSim.from_of(wind)), Vector2(wind.x, wind.z).length(), int(sc.net_throttle * 100.0),
 		int(sc.net_rudder * 100.0), int(sc.net_elevator * 100.0), "ON (P)" if sc.net_autopilot else "OFF (P)"])
 	lines.append("Lift  " + sc.buoyancy_text())
 	lines.append("Engines  " + engine_damage.status_text() + "     Controls  " + control_surfaces.status_text())
-	lines.append("Wave %d/%d   fighters %d   kills %d   hull hits taken %d   targets struck %d/%d" % [waves.net_wave, waves.plan.size(), waves.net_alive, net_kills, net_ship_hits,
-		targets_struck(), net_targets_struck.size()])
+	lines.append("Wave %d/%d   airfields active %d/%d   fighters %d   kills %d   hull hits taken %d   objectives struck %d/%d   targets struck %d/%d" % [
+		waves.net_wave, waves.plan.size(), waves.net_bases_active, world.bases.size(), waves.net_alive, net_kills, net_ship_hits,
+		required_struck(), world.required_count(), targets_struck(), net_targets_struck.size()])
 	if debug_tools != null:
 		lines.append(debug_tools.status_text())
 	return "\n".join(lines)
@@ -537,4 +543,13 @@ func targets_struck() -> int:
 	var n := 0
 	for b: int in net_targets_struck:
 		n += b
+	return n
+
+
+## Struck targets that count towards winning.
+func required_struck() -> int:
+	var n := 0
+	for i: int in net_targets_struck.size():
+		if net_targets_struck[i] != 0 and world.is_required(i):
+			n += 1
 	return n

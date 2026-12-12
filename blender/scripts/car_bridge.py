@@ -274,6 +274,7 @@ def build_repeaters(p):
                 0.016 if name == "COMPASS" else 0.012, "M_Ink", depth=0.0006)
     build_rudder_indicator(p, z)
     build_engine_board(p, z)
+    build_wind_indicators(p, z)
 
 
 def beam_plate(p, c, w, h):
@@ -298,6 +299,50 @@ def build_rudder_indicator(p, z):
     needle_for("Bridge_needle_rudder", f, Z, 0.105, ink="M_DialFace")
     dk.rbox(p, c + Vector((0.0, -0.15, -0.004)), (0.12, 0.03, 0.004), "M_Brass", bevel=0.001)
     dk.text(p, "RUDDER", c + Vector((0.0, -0.15, -0.002)), X, Y, 0.016, "M_Ink", depth=0.0006)
+
+
+def build_wind_indicators(p, z):
+    # The wind indicators (DESIGN.md 6.6), in the gaps either side of the rudder indicator: the
+    # direction beside the steering compass, the speed beside the airspeed. The direction dial is a
+    # card that turns with the ship's head, like the compass repeater, with a red arrow on it that
+    # points where the wind comes from: read against the card it's the true direction, against the
+    # lubber mark it's which bow or quarter the wind is on. BridgeInstruments turns both.
+    c = Vector((-0.25, kit.HEAD_Y, z))
+    beam_plate(p, c, 0.2, 0.2)
+    dk.lathe_axis(p, [(0.0, 0.0), (0.083, 0.0), (0.087, 0.008), (0.087, 0.024), (0.0, 0.024)], c, Z, "M_Brass", segs=36)
+    f = c + Z * 0.024
+    cp = moving("Bridge_wind_card", f, X, Y, Z)
+    o = Vector((0.0, 0.0, 0.0))
+    dk.disc_ring(cp, o, Z, 0.0, 0.075, 0.003, "M_DialFace", segs=36)
+    dk.ticks(cp, o, Z, 0.062, 0.073, 36, 0.0, math.tau * 35 / 36, 0.0016, "M_Ink", thick=0.0006,
+             major_every=9, major_in=0.054)
+    for nm, t in (("N", 0.0), ("E", math.pi / 2), ("S", math.pi), ("W", -math.pi / 2)):
+        d = dk.dial_dir(Z, t)
+        dk.text(cp, nm, o + Z * 0.0006 + d * 0.042, d.cross(Z), d, 0.017, "M_Ink", depth=0.0006)
+    # The arrow, pivoted just above the card: tip towards where the wind comes from.
+    ap = moving("Bridge_needle_wind_dir", f + Z * 0.004, X, Y, Z)
+    dk.rbox(ap, (0.0, 0.0, 0.0015), (0.0035, 0.1, 0.0015), "M_RedEnamel", bevel=0.0)
+    # A broad head at the tip; fletching at the tail, its chevrons pointing the same way as the head.
+    for sx in (-1, 1):
+        dk.rbox(ap, (sx * 0.0075, 0.043, 0.0015), (0.0042, 0.024, 0.0015), "M_RedEnamel", bevel=0.0,
+                rot=Matrix.Rotation(sx * 0.55, 3, "Z"))
+        for k in range(2):
+            dk.rbox(ap, (sx * 0.004, -0.045 + 0.009 * k, 0.0015), (0.0025, 0.011, 0.0015), "M_RedEnamel", bevel=0.0,
+                    rot=Matrix.Rotation(sx * 0.7, 3, "Z"))
+    dk.lathe_axis(ap, [(0.0, 0.0), (0.007, 0.0), (0.006, 0.004), (0.0, 0.005)], (0, 0, 0), Z, "M_Brass", segs=14)
+    dk.torus(p, f + Z * 0.004, Z, 0.08, 0.005, "M_Brass", segs=36, rsegs=6)
+    dk.rbox(p, f + Vector((0.0, 0.066, 0.007)), (0.006, 0.018, 0.003), "M_Ink", bevel=0.001)
+    dk.rbox(p, c + Vector((0.0, -0.12, -0.004)), (0.11, 0.024, 0.004), "M_Brass", bevel=0.001)
+    dk.text(p, "WIND FROM", c + Vector((0.0, -0.12, -0.002)), X, Y, 0.011, "M_Ink", depth=0.0006)
+
+    # Wind speed in mph, 0-40 (BridgeInstruments.WIND_MAX_MPH).
+    c = Vector((0.25, kit.HEAD_Y, z))
+    beam_plate(p, c, 0.2, 0.2)
+    f = dk.dial_gauge(p, c, Z, 0.085, 0.0, case_mat="M_Brass", numbers=True, needle=False, red=False,
+                      labels=("0", "20", "40"))
+    needle_for("Bridge_needle_wind_speed", f, Z, 0.085)
+    dk.rbox(p, c + Vector((0.0, -0.12, -0.004)), (0.11, 0.024, 0.004), "M_Brass", bevel=0.001)
+    dk.text(p, "WIND MPH", c + Vector((0.0, -0.12, -0.002)), X, Y, 0.011, "M_Ink", depth=0.0006)
 
 
 # Engine gondolas in ShipController order: port fwd, stbd fwd, port aft, stbd aft.

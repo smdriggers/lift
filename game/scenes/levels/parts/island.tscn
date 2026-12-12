@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/island.gd" id="1_island"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_rock"]
+albedo_color = Color(0.42, 0.36, 0.3, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_rock"]
+top_radius = 150.0
+bottom_radius = 12.0
+height = 270.0
+radial_segments = 10
+rings = 2
+
+[sub_resource type="StandardMaterial3D" id="Mat_grass"]
+albedo_color = Color(0.32, 0.45, 0.22, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_grass"]
+top_radius = 150.0
+bottom_radius = 145.5
+height = 4.0
+radial_segments = 10
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="Mat_building"]
+albedo_color = Color(0.66, 0.6, 0.54, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Mesh_b0"]
+size = Vector3(22, 14, 30)
+
+[sub_resource type="BoxMesh" id="Mesh_b1"]
+size = Vector3(16, 26, 16)
+
+[sub_resource type="BoxMesh" id="Mesh_b2"]
+size = Vector3(30, 10, 18)
+
+[sub_resource type="BoxMesh" id="Mesh_b3"]
+size = Vector3(14, 38, 14)
+
+[node name="Island" type="Node3D"]
+editor_description = "A floating island with a few buildings. The node is the middle of its flat top; bombs land on a disc of `radius` (times its scale) there. Give it a display_name to put it on the chart table. Scale and turn each one in the level; add a Target (target_rings.tscn) or an airfield (airfield.tscn) on top."
+script = ExtResource("1_island")
+
+[node name="Rock" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.921061, 0, 0.38941833, 0, 1, 0, -0.38941833, 0, 0.921061, 0, -138, 0)
+material_override = SubResource("Mat_rock")
+mesh = SubResource("Mesh_rock")
+
+[node name="Grass" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.921061, 0, 0.38941833, 0, 1, 0, -0.38941833, 0, 0.921061, 0, -2, 0)
+material_override = SubResource("Mat_grass")
+mesh = SubResource("Mesh_grass")
+
+[node name="Building_0" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.9553365, 0, 0.29552022, 0, 1, 0, -0.29552022, 0, 0.9553365, 70, 7, 25)
+material_override = SubResource("Mat_building")
+mesh = SubResource("Mesh_b0")
+
+[node name="Building_1" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.4535961, 0, 0.8912074, 0, 1, 0, -0.8912074, 0, 0.4535961, -55, 13, 60)
+material_override = SubResource("Mat_building")
+mesh = SubResource("Mesh_b1")
+
+[node name="Building_2" type="MeshInstance3D" parent="."]
+transform = Transform3D(-0.41614684, 0, 0.9092974, 0, 1, 0, -0.9092974, 0, -0.41614684, -80, 5, -40)
+material_override = SubResource("Mat_building")
+mesh = SubResource("Mesh_b2")
+
+[node name="Building_3" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.7648422, 0, 0.64421767, 0, 1, 0, -0.64421767, 0, 0.7648422, 35, 19, -95)
+material_override = SubResource("Mat_building")
+mesh = SubResource("Mesh_b3")

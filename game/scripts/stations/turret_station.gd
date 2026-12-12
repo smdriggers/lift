@@ -232,7 +232,7 @@ func _autogun() -> void:
 			best_d = d
 			best = f
 	if best != null:
-		_autogun_on_target = aim_at_world(best.position, best.velocity) < 1.0
+		_autogun_on_target = aim_at_world(best.position, best.net_velocity) < 1.0
 
 
 # --- AI gunner (host) ----------------------------------------------------------------
@@ -297,7 +297,7 @@ func _bot_aim(delta: float, crew: CrewData) -> void:
 		return
 	var d := _bot_target.position.distance_to(me)
 	var miss := _bot_offset * d
-	_autogun_on_target = aim_at_world(_bot_target.position + miss, _bot_target.velocity) < crew.gunner_fire_cone_deg
+	_autogun_on_target = aim_at_world(_bot_target.position + miss, _bot_target.net_velocity) < crew.gunner_fire_cone_deg
 
 
 ## Is a world-space point inside the arc this mount can traverse and elevate through?

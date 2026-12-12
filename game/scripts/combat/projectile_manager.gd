@@ -92,11 +92,12 @@ func _physics_process(delta: float) -> void:
 	var server := multiplayer.is_server()
 	var pose := game.ship_controller.display_pose
 	var fighters := game.alive_fighters()
+	var wind := game.ship_controller.net_wind
 	var i := _rounds.size() - 1
 	while i >= 0:
 		var r := _rounds[i]
 		var p0 := r.pos
-		r.vel = Ballistics.step_velocity(r.vel, r.drag, delta)
+		r.vel = Ballistics.step_velocity(r.vel, r.drag, delta, wind)
 		r.pos += r.vel * delta
 		r.age += delta
 		var dead := r.age > r.life or r.pos.y < FOG_FLOOR_Y

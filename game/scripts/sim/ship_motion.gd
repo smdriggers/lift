@@ -32,6 +32,9 @@ var mass: float = 52000.0
 var vertical_speed: float = 0.0
 ## Static trim from BuoyancySim, radians, nose up positive. Added to what the elevator asks for.
 var trim_pitch: float = 0.0
+## The air's velocity over the ground, m/s (WindSim). The ship flies through the air, so the
+## wind carries her: her ground velocity is her air velocity plus this (DESIGN.md §6.6).
+var wind: Vector3 = Vector3.ZERO
 
 
 func _init(p_data: ShipData = null) -> void:
@@ -70,7 +73,13 @@ func get_forward() -> Vector3:
 	return get_basis() * Vector3.FORWARD
 
 
+## Velocity over the ground (world space): through the air, plus the wind.
 func get_velocity() -> Vector3:
+	return get_air_velocity() + wind
+
+
+## Velocity through the air.
+func get_air_velocity() -> Vector3:
 	return get_forward() * speed + Vector3.UP * vertical_speed
 
 

@@ -72,10 +72,10 @@ func predicted_landing(out_time: PackedFloat32Array = PackedFloat32Array()) -> V
 			tops.append(top)
 	tops.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.y > b.y)
 	for top: Vector4 in tops:
-		var p := BombsightSim.predict_impact(from, sc.net_velocity, drag, top.y, out_time)
+		var p := BombsightSim.predict_impact(from, sc.net_velocity, drag, top.y, out_time, sc.net_wind)
 		if p.x != INF and Vector2(p.x - top.x, p.z - top.z).length() <= top.w:
 			return p
-	return BombsightSim.predict_impact(from, sc.net_velocity, drag, TestWorld.FOG_FLOOR_Y, out_time)
+	return BombsightSim.predict_impact(from, sc.net_velocity, drag, TestWorld.FOG_FLOOR_Y, out_time, sc.net_wind)
 
 
 static func _next_loaded(panel: BombReleaseStation) -> int:
