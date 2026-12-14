@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/fighter_base.gd" id="1_base"]
+[ext_resource type="PackedScene" path="res://scenes/levels/parts/target_rings.tscn" id="2_target"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_runway"]
+albedo_color = Color(0.24, 0.23, 0.22, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="Mesh_runway"]
+size = Vector3(270, 0.4, 24)
+
+[sub_resource type="StandardMaterial3D" id="Mat_hangar"]
+albedo_color = Color(0.36, 0.38, 0.33, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="Mesh_hangar"]
+size = Vector3(36, 13, 26)
+
+[node name="Airfield" type="Node3D"]
+editor_description = "An enemy airfield (FighterBase): it scrambles a squadron when the ship comes within scramble_range, and another rearm_time after each is shot down, up to `sorties`. Bombing its Target stops it. Put it on an island's top (scale 1.2 or more to fit the runway)."
+script = ExtResource("1_base")
+
+[node name="Runway" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 45)
+material_override = SubResource("Mat_runway")
+mesh = SubResource("Mesh_runway")
+
+[node name="Hangar_0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -70, 6.5, -30)
+material_override = SubResource("Mat_hangar")
+mesh = SubResource("Mesh_hangar")
+
+[node name="Hangar_1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25, 6.5, -34)
+material_override = SubResource("Mat_hangar")
+mesh = SubResource("Mesh_hangar")
+
+[node name="Target" parent="." instance=ExtResource("2_target")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 0, -30)
+required = false

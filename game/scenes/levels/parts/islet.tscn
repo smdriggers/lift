@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/island.gd" id="1_island"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_rock"]
+albedo_color = Color(0.45, 0.39, 0.33, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_rock"]
+top_radius = 150.0
+bottom_radius = 20.0
+height = 320.0
+radial_segments = 8
+rings = 2
+
+[sub_resource type="StandardMaterial3D" id="Mat_grass"]
+albedo_color = Color(0.36, 0.47, 0.25, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_grass"]
+top_radius = 150.0
+bottom_radius = 145.5
+height = 4.0
+radial_segments = 8
+rings = 1
+
+[node name="Islet" type="Node3D"]
+editor_description = "A bare floating rock: no buildings, a steeper underside. A skymark, scaled and turned in the level; give it a display_name to chart it, and a landmark (a spire, a light) to know it by."
+script = ExtResource("1_island")
+
+[node name="Rock" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.809017, 0, 0.58778524, 0, 1, 0, -0.58778524, 0, 0.809017, 0, -162, 0)
+material_override = SubResource("Mat_rock")
+mesh = SubResource("Mesh_rock")
+
+[node name="Grass" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.809017, 0, 0.58778524, 0, 1, 0, -0.58778524, 0, 0.809017, 0, -2, 0)
+material_override = SubResource("Mat_grass")
+mesh = SubResource("Mesh_grass")

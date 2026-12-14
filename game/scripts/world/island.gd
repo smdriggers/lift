@@ -7,3 +7,5 @@ extends Node3D
 
 ## Radius of the flat top that bombs land on (m). Keep it matching the grass cap's.
 @export var radius: float = 150.0
+## Its name on the chart (DESIGN.md §6.6). Islands with no name aren't charted.
+@export var display_name: String = ""

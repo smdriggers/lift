@@ -32,6 +32,7 @@
 [ext_resource type="Script" path="res://scripts/ship/bullet_holes.gd" id="bh_script"]
 [ext_resource type="Script" path="res://scripts/ship/bridge_instruments.gd" id="bridge_instr"]
 [ext_resource type="Resource" path="res://assets/data/bullet_holes.tres" id="bh_data"]
+[ext_resource type="PackedScene" path="res://scenes/stations/chart_table.tscn" id="chart_table_scene"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_0431d"]
 size = Vector3(0.78, 2.05, 1.06)
@@ -5662,6 +5663,9 @@ transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -0.9
 
 [node name="Comms" parent="." unique_id=212255757 instance=ExtResource("17_5ik1e")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -0.95, -4.3546686, -70)
+
+[node name="ChartTable" parent="." instance=ExtResource("chart_table_scene")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 1.28, -4.3546686, -70.19)
 
 [node name="ChinTurret" parent="." unique_id=761509793 instance=ExtResource("18_gfhw0")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.040333, -81)

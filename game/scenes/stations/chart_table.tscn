@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/stations/chart_table_station.gd" id="1_chart"]
+[ext_resource type="Script" path="res://scripts/ui/chart_view.gd" id="2_view"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_sheet"]
+size = Vector2(0.86, 0.55)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_table"]
+size = Vector3(0.86, 0.15, 0.55)
+
+[node name="ChartTable" type="Node3D"]
+editor_description = "The chart table (DESIGN.md §6.6): the operator stands at stand_offset facing -Z, which is north up the sheet. The Sheet shows ChartViewport's drawing (ChartView); ChartCamera looks straight down on it while someone works the table."
+script = ExtResource("1_chart")
+display_name = "the chart table"
+stand_offset = Vector3(0, 0, 0.73)
+
+[node name="Sheet" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0.917, 0)
+cast_shadow = 0
+mesh = SubResource("QuadMesh_sheet")
+
+[node name="ChartViewport" type="SubViewport" parent="."]
+disable_3d = true
+size = Vector2i(2048, 1310)
+render_target_update_mode = 1
+
+[node name="ChartView" type="Control" parent="ChartViewport"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 2048.0
+offset_bottom = 1310.0
+script = ExtResource("2_view")
+
+[node name="Interact" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.96, 0)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Interact"]
+shape = SubResource("BoxShape3D_table")
+
+[node name="ChartCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 1.56, 0.02)
+fov = 50.0
+near = 0.05
+far = 20.0

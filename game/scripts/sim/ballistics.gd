@@ -7,9 +7,11 @@ extends RefCounted
 const GRAVITY := Vector3(0.0, -9.81, 0.0)
 
 
-## New velocity after dt: gravity plus drag opposing motion (a = -k |v| v).
-static func step_velocity(vel: Vector3, drag: float, dt: float) -> Vector3:
-	return vel + (GRAVITY - vel * vel.length() * drag) * dt
+## New velocity after dt: gravity plus drag opposing motion through the air (a = -k |u| u, where
+## u = vel - wind is the velocity through the air). The wind (m/s, world) defaults to still air.
+static func step_velocity(vel: Vector3, drag: float, dt: float, wind: Vector3 = Vector3.ZERO) -> Vector3:
+	var u := vel - wind
+	return vel + (GRAVITY - u * u.length() * drag) * dt
 
 
 ## Time for a round to travel `distance` under quadratic drag (ignoring gravity):

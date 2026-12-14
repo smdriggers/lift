@@ -132,11 +132,12 @@ func _physics_process(dt: float) -> void:
 	var g := _game()
 	if g == null:
 		return
+	var wind := g.ship_controller.net_wind
 	var i := _falling.size() - 1
 	while i >= 0:
 		var f := _falling[i]
 		var a := f.pos
-		f.vel = Ballistics.step_velocity(f.vel, data.drag, dt)
+		f.vel = Ballistics.step_velocity(f.vel, data.drag, dt, wind)
 		f.pos += f.vel * dt
 		f.age += dt
 		var hit := _hit(g, a, f.pos)

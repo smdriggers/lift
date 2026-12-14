@@ -172,10 +172,16 @@ func drop_ordnance(kg: float) -> void:
 
 
 func release_ballast(bag: int) -> void:
-	if bag >= 0 and bag < ballast.size():
+	if bag >= 0 and bag < ballast.size() and ballast[bag] > 0.0:
 		ballast_released[bag] = 1
 		if fill_bag == bag:
 			fill_bag = -1
+
+
+## Shut bag `bag`'s release valve, keeping whatever water is left in it.
+func stop_ballast(bag: int) -> void:
+	if bag >= 0 and bag < ballast.size():
+		ballast_released[bag] = 0
 
 
 ## Send the condensers' water to `bag`, shutting its release valve; the same bag again (or -1)
@@ -246,6 +252,8 @@ func step(dt: float, h: float, throttle: float = 0.0) -> void:
 	for b: int in ballast.size():
 		if ballast_released[b] != 0:
 			ballast[b] = maxf(ballast[b] - data.ballast_drain_rate * dt, 0.0)
+			if ballast[b] <= 0.0:
+				ballast_released[b] = 0
 
 	for id: int in hole_cell.size():
 		if hole_patched[id] == 0:

@@ -383,43 +383,22 @@ def build_chart_table(p):
         p.cyl(knee - Z * 0.02, knee + Z * 0.02, 0.016, "M_Steel", segs=12)
         p.cyl((x0 + 0.08, CHART_Y - 0.025, z - 0.025), (x0 + 0.08, CHART_Y - 0.025, z + 0.025), 0.012, "M_Steel", segs=10)
 
-    # The chart: a sheet with printed coastline and grid, a pencil, parallel rule, dividers and weights.
-    rot = Matrix.Rotation(0.09, 3, "Y")
-    ccen = Vector(((x0 + x1) * 0.5 - 0.01, CHART_Y + 0.0155, cz - 0.05))
-    dk.rbox(p, ccen, (0.48, 0.001, 0.75), "M_Paper", bevel=0.0, rot=rot)
-    for i in range(7):
-        dk.rbox(p, ccen + rot @ Vector((-0.21 + 0.07 * i, 0.0007, 0.0)), (0.0012, 0.0003, 0.72), "M_Alu", bevel=0.0, rot=rot)
-    for i in range(10):
-        dk.rbox(p, ccen + rot @ Vector((0.0, 0.0007, -0.33 + 0.0733 * i)), (0.45, 0.0003, 0.0012), "M_Alu", bevel=0.0, rot=rot)
-    coast = []
-    for i in range(30):
-        t = i / 29
-        coast.append(ccen + rot @ Vector((-0.2 + 0.4 * t + 0.03 * math.sin(t * 17.0), 0.0009,
-                                          -0.05 + 0.18 * math.sin(t * 5.1) + 0.05 * math.sin(t * 13.0))))
-    dk.pipe_path(p, coast, 0.0011, "M_Ink", segs=4)
-    track = [ccen + rot @ Vector((-0.15, 0.0009, 0.3)), ccen + rot @ Vector((0.05, 0.0009, -0.05)),
-             ccen + rot @ Vector((0.12, 0.0009, -0.3))]
-    dk.pipe_path(p, track, 0.0009, "M_RedEnamel", segs=4)
-    for q in track:
-        dk.torus(p, q, Y, 0.008, 0.0008, "M_RedEnamel", segs=12, rsegs=4)
-    # Parallel rule: two ebony bars on brass links.
-    prc = ccen + Vector((0.05, 0.006, 0.18))
-    prot = Matrix.Rotation(0.5, 3, "Y")
+    # The chart itself is live in Godot (ChartTableStation draws the mission chart on a sheet over
+    # x 1.0..1.56, z CZ0 + 0.08..CZ0 + 0.94), so the table top stays bare there. The parallel rule
+    # lies across the aft end, between the sheet and the chronometer.
+    ccen = Vector((1.2625, CHART_Y + 0.0155, cz - 0.05))
+    prc = Vector((1.19, CHART_Y + 0.021, CZ1 - 0.12))
+    prot = Matrix.Rotation(math.pi * 0.5 + 0.05, 3, "Y")
     for off in (-0.03, 0.03):
-        dk.rbox(p, prc + prot @ Vector((off, 0.0, 0.0)), (0.035, 0.008, 0.38), "M_Ink", bevel=0.002, rot=prot)
-        dk.rbox(p, prc + prot @ Vector((off - 0.012, 0.0045, 0.0)), (0.003, 0.001, 0.36), "M_Brass", bevel=0.0, rot=prot)
+        dk.rbox(p, prc + prot @ Vector((off, 0.0, 0.0)), (0.035, 0.008, 0.36), "M_Ink", bevel=0.002, rot=prot)
+        dk.rbox(p, prc + prot @ Vector((off - 0.012, 0.0045, 0.0)), (0.003, 0.001, 0.34), "M_Brass", bevel=0.0, rot=prot)
     for lz in (-0.12, 0.12):
         dk.rbox(p, prc + prot @ Vector((0.0, 0.006, lz)), (0.07, 0.003, 0.012), "M_Brass", bevel=0.001,
                 rot=prot @ Matrix.Rotation(0.3, 3, "Y"))
-    # Dividers: two tapered legs from a hinge, standing open on the chart.
-    hinge = ccen + Vector((-0.12, 0.08, -0.15))
-    for dz in (-0.05, 0.05):
-        p.cyl(hinge, ccen + Vector((-0.12 + dz * 0.3, 0.001, -0.15 + dz)), 0.003, "M_Steel", segs=6, r2=0.0008)
-    dk.lathe_axis(p, [(0.0, -0.006), (0.008, -0.006), (0.008, 0.006), (0.0, 0.006)], hinge, X, "M_Brass", segs=10)
-    p.cyl(hinge, hinge + Y * 0.02, 0.002, "M_Brass", segs=6)
-    # Pencil and chart weights (lead, leather-covered) on the corners.
-    p.cyl(ccen + Vector((0.15, 0.004, -0.3)), ccen + Vector((0.2, 0.004, -0.15)), 0.0035, "M_RedEnamel", segs=6)
-    for q in ((0.2, -0.36), (-0.2, 0.34)):
+    # A pencil in the aft strip beside the rule, and chart weights (lead, leather-covered) holding two
+    # corners of the sheet, clear of its title, rose and scale.
+    p.cyl(ccen + Vector((-0.2, 0.0035, 0.415)), ccen + Vector((-0.03, 0.0035, 0.421)), 0.0035, "M_RedEnamel", segs=6)
+    for q in ((0.2825, 0.365), (-0.2425, -0.455)):
         dk.lathe_axis(p, [(0.0, 0.0), (0.03, 0.0), (0.032, 0.01), (0.025, 0.022), (0.0, 0.024)],
                       ccen + Vector((q[0], 0.0, q[1])), Y, "M_Leather", segs=16)
     # Chronometer in its box at the aft end of the table.

@@ -52,6 +52,8 @@ extends Node
 ##   --autotest-dc                        the riggers patch keel, ladder and dorsal holes, put out a fire, mend engine and rudder
 ##   --autotest-botdeath                  shoot the chin-turret bot: it dies for good, frees its post, is listed lost
 ##   --autotest-helm                      from a keel speaking tube: send riggers to the helm and elevator, order a turn and a climb
+##   --autotest-chart [--chart-shot=PNG]  fly with the wind from the chart table: the track goes down, lay a course to the objective, pass it to the AI helm; she drifts off her heading
+##   --autotest-bases                     airfields: quiet out of range, scramble from the island in range, stop once bombed; optional targets don't win, the objective does
 ##   --autotest-nav                       crew nav graph: every station reachable, floor under every walked edge
 ##   --autotest-gondola                   walk out to gondola 1, crew its engine, answer an order
 ##   --autotest-gondola-crew              gondola 2's AI crew: on the gun, answers the telegraph, repairs a hurt engine, holds the gun under threat
@@ -203,6 +205,10 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_botdeath()
 	if _args.has("autotest-helm"):
 		_autotest_helm()
+	if _args.has("autotest-chart"):
+		_autotest_chart()
+	if _args.has("autotest-bases"):
+		_autotest_bases()
 	if _args.has("autotest-nav"):
 		_autotest_nav()
 	if _args.has("autotest-gondola"):
@@ -495,11 +501,23 @@ func _autotest_buoyancy() -> void:
 	await get_tree().create_timer(5.0).timeout
 	var water1 := sc.net_ballast[0]
 	var refilled := sc.net_fill_bag == 0 and water1 > water0 + 2.0 * sc.buoyancy.data.water_recovery_at_full
+	# A part-bag drop from the panel's keys: W on bag 3 opens it, W 2 s later shuts it again.
+	var w := InputEventAction.new()
+	w.action = "move_forward"
+	w.pressed = true
+	ballast._selected = 2
+	ballast.local_input(w)
+	await get_tree().create_timer(2.0).timeout
+	var draining := sc.ballast_draining(2)
+	ballast.local_input(w)
+	await get_tree().create_timer(3.0).timeout
+	var kept := sc.net_ballast[2]
+	var partial := draining and not sc.ballast_draining(2) and kept > 0.6 * sc.buoyancy.data.ballast_bag_mass and kept < 0.85 * sc.buoyancy.data.ballast_bag_mass
 	ballast.request_leave()
 	await get_tree().create_timer(0.3).timeout
-	var ok := absf(lift0) < 5.0 and absf(lift_dropped - lift0 - 2.0 * sc.buoyancy.data.ballast_bag_mass) < 20.0 		and climb > 0.5 and absf(lift_dropped - lift_vented - expected_vent) < expected_vent * 0.15 		and valves.occupant == 0 and ballast.occupant == 0 and refilled
-	print("BUOYANCY_TEST %s lift %+.0f -> ballast %+.0f (climb %.2f m/s) -> vented %+.0f (expected -%.0f) -> refilling bag 1 %.0f -> %.0f kg in 5 s, ballast=%s" % [
-		"PASS" if ok else "FAIL", lift0, lift_dropped, climb, lift_vented, expected_vent, water0, water1, sc.net_ballast])
+	var ok := absf(lift0) < 5.0 and absf(lift_dropped - lift0 - 2.0 * sc.buoyancy.data.ballast_bag_mass) < 20.0 		and climb > 0.5 and absf(lift_dropped - lift_vented - expected_vent) < expected_vent * 0.15 		and valves.occupant == 0 and ballast.occupant == 0 and refilled and partial
+	print("BUOYANCY_TEST %s lift %+.0f -> ballast %+.0f (climb %.2f m/s) -> vented %+.0f (expected -%.0f) -> refilling bag 1 %.0f -> %.0f kg in 5 s -> bag 3 dropped 2 s and stopped=%s, %.0f kg kept, ballast=%s" % [
+		"PASS" if ok else "FAIL", lift0, lift_dropped, climb, lift_vented, expected_vent, water0, water1, partial, kept, sc.net_ballast])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -650,7 +668,8 @@ func _autotest_target() -> void:
 	await get_tree().create_timer(0.2).timeout
 	var struck := game.targets_struck() == 1 and game.net_targets_struck[0] == 1
 	var won := game.net_outcome == Game.Outcome.WON
-	var ok := targets >= 1 and game.world.island_tops.size() >= 1 and aim_off < 5.0 and struck and won == (targets == 1)
+	# Striking ring 0 wins only if it is the one required target.
+	var ok := targets >= 1 and game.world.island_tops.size() >= 1 and aim_off < 5.0 and struck and won == (game.world.required_count() == 1 and game.world.is_required(0))
 	print("TARGET_TEST %s rings=%d crosshairs %.1f m off ring 0, bomb landed %.1f m from its centre, struck=%s (%d/%d) won=%s" % [
 		"PASS" if ok else "FAIL", targets, aim_off, Vector2(bay.last_impact.x - target.x, bay.last_impact.z - target.z).length(), struck,
 		game.targets_struck(), targets, won])
@@ -667,9 +686,19 @@ func _autotest_aimer() -> void:
 		waited += 0.25
 	var manned := sight.occupant < 0
 	var crew := game.bots().size()
-	# Park the ship 400 m over ring 0 with the crosshairs on it; the aimer does the rest.
+	# Park the ship 400 m over ring 0. In range, the aimer opens the doors; once they're open, put the
+	# crosshairs on the ring (the ship flies on while they open) and let the aimer do the rest.
 	var target := game.world.targets[0]
 	sc.motion.position = Vector3(target.x, target.y + 400.0, target.z)
+	sc.display_pose = sc.motion.get_transform()
+	var opened := false
+	var t := 0.0
+	while not opened and t < 15.0:
+		await get_tree().create_timer(0.25).timeout
+		t += 0.25
+		opened = panel.door_position() >= 0.999
+		sc.motion.position = Vector3(target.x, target.y + 400.0, target.z)
+		sc.display_pose = sc.motion.get_transform()
 	for k: int in 3:
 		# predicted_landing reads display_pose, which follows the motion only on a rendered frame,
 		# and this can run before the first one: move it with the ship.
@@ -678,8 +707,7 @@ func _autotest_aimer() -> void:
 		if p.x != INF:
 			sc.motion.position += Vector3(target.x - p.x, 0.0, target.z - p.z)
 	sc.display_pose = sc.motion.get_transform()
-	var t := 0.0
-	var opened := false
+	t = 0.0
 	while game.targets_struck() < 1 and t < 40.0:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
@@ -1144,6 +1172,100 @@ func _autotest_botdeath() -> void:
 	var ok := died and freed and listed and gone and crew1 == crew0 - 1
 	print("BOTDEATH_TEST %s %s died_after=%d rounds post_freed=%s listed_lost=%s body_removed=%s crew %d->%d" % [
 		"PASS" if ok else "FAIL", bot_name, shots, freed, listed, gone, crew0, crew1])
+	get_tree().quit(0 if ok else 1)
+
+
+func _autotest_chart() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var w := game.world
+	var table := game.ship.stations["ChartTable"] as ChartTableStation
+	var helm := game.ship.stations["Helm"] as WheelStation
+	table.request_enter()
+	await get_tree().create_timer(0.3).timeout
+	var entered := table.occupant == multiplayer.get_unique_id()
+	sc.autopilot = false
+	for side: int in [-1, 1]:
+		(sc.telegraphs[side] as TelegraphStation).order = 4  # FULL
+	var objective := Vector2.INF
+	for i: int in w.targets.size():
+		if w.is_required(i):
+			objective = Vector2(w.targets[i].x, w.targets[i].z)
+	# Five minutes out on the start heading, eight times as fast.
+	Engine.time_scale = 8.0
+	await get_tree().create_timer(300.0).timeout
+	var track := table.net_track
+	var o := sc.display_pose.origin
+	var last := track[track.size() - 1] if not track.is_empty() else Vector3(INF, INF, 0.0)
+	var on_track := Vector2(last.x - o.x, last.y - o.z).length() < 400.0
+	# Lay the course to the objective and pass it to the helm.
+	table.cursor = ChartTrack.to_sheet(table.area, objective)
+	table.lay_course(objective)
+	await get_tree().create_timer(0.5).timeout
+	table.pass_to_helm()
+	await get_tree().create_timer(0.5).timeout
+	var want := ChartTrack.bearing(table.ship_xz(), objective)
+	var laid := table.net_course_laid and table.net_course.distance_to(objective) < 1.0
+	var ordered := absf(wrapf(helm.order - want, -180.0, 180.0)) < 1.0
+	# Four minutes on the new course: the AI helmsman holds the heading, the wind sets her off it.
+	await get_tree().create_timer(240.0).timeout
+	Engine.time_scale = 1.0
+	track = table.net_track
+	var ticks := ChartTrack.time_ticks(track, ChartView.TICK_EVERY).size()
+	var pencilled := ChartTrack.new()
+	pencilled.points = track
+	var heading_err := absf(HelmsmanSim.heading_error(helm.order, sc.heading_deg()))
+	var drift := HelmsmanSim.heading_error(sc.heading_deg(), sc.ground_track_deg())
+	var wind_mph := Vector2(sc.net_wind.x, sc.net_wind.z).length() * 2.23694
+	var ok := entered and track.size() >= 20 and on_track and ticks >= 1 and laid and ordered and heading_err < 4.0 and absf(drift) > 3.0
+	print("CHART_TEST %s at table=%s track %d points (%.1f km, last %s), %d time ticks; laid=%s helm order %.0f (wanted %.0f); heading %.0f err %.1f, track made good %.0f (drift %+.1f deg, wind %03d at %.0f mph), ground %.1f m/s air %.1f m/s" % [
+		"PASS" if ok else "FAIL", entered, track.size(), pencilled.length() / 1000.0, "on the ship" if on_track else "off",
+		ticks, laid, helm.order, want, sc.heading_deg(), heading_err, sc.ground_track_deg(), drift, int(WindSim.from_of(sc.net_wind)), wind_mph, sc.ground_speed(), sc.speed()])
+	print(table.readings_text())
+	if _args.has("chart-shot"):
+		await get_tree().create_timer(1.0).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(str(_args["chart-shot"]))
+		print("SHOT_SAVED %s" % str(_args["chart-shot"]))
+	get_tree().quit(0 if ok else 1)
+
+
+
+func _autotest_bases() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var sc := game.ship_controller
+	var w := game.world
+	var dir := game.waves
+	var base := w.base_positions[0]
+	var quiet := dir.bases[0].launched == 0
+	# Fly her (instantly) to 6 km from the first airfield.
+	sc.motion.position = Vector3(base.x - 6000.0, sc.motion.position.y, base.z)
+	await get_tree().create_timer(1.0).timeout
+	var launched := dir.bases[0].launched
+	var near_base := 0
+	for f: Fighter in game.alive_fighters():
+		if Vector2(f.position.x - base.x, f.position.z - base.z).length() < 1500.0:
+			near_base += 1
+	# Bomb its airfield, then shoot its squadron down: no more come, even after the rearm time.
+	var t := w.targets[w.base_targets[0]]
+	game.register_bomb_impact(Vector3(t.x, t.y, t.z))
+	await get_tree().create_timer(0.5).timeout
+	for f: Fighter in game.alive_fighters():
+		f.queue_free()
+	Engine.time_scale = 10.0
+	await get_tree().create_timer(dir.bases[0].rearm_time + 20.0).timeout
+	Engine.time_scale = 1.0
+	var stopped := dir.bases[0].knocked_out and dir.bases[0].launched == launched and dir.net_bases_active == w.bases.size() - 1
+	var flying_after_optional := game.net_outcome == Game.Outcome.FLYING
+	# Strike the objective: that wins.
+	for i: int in w.targets.size():
+		if w.is_required(i):
+			game.register_bomb_impact(Vector3(w.targets[i].x, w.targets[i].y, w.targets[i].z))
+	await get_tree().create_timer(0.5).timeout
+	var won := game.net_outcome == Game.Outcome.WON
+	var ok := quiet and launched == 1 and near_base == dir.bases[0].squadron and stopped and flying_after_optional and won
+	print("BASES_TEST %s quiet out of range=%s, squadrons sent in range=%d (%d fighters near the airfield), bombed: knocked out=%s, squadrons %d, active %d/%d; optional strike left it flying=%s, objective won=%s" % [
+		"PASS" if ok else "FAIL", quiet, launched, near_base, dir.bases[0].knocked_out, dir.bases[0].launched, dir.net_bases_active, w.bases.size(), flying_after_optional, won])
 	get_tree().quit(0 if ok else 1)
 
 

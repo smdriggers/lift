@@ -33,11 +33,30 @@ func test_ballast_release_adds_lift_and_runs_out() -> void:
 	var b := _sim()
 	b.release_ballast(0)
 	_run(b, 1.0)
-	check(b.net_lift_kg() > 200.0, "draining bag lightens the ship")
+	check_near(b.net_lift_kg(), b.data.ballast_drain_rate, 1.0, "draining bag lightens the ship at the drain rate")
 	_run(b, 10.0)
 	check_near(b.net_lift_kg(), b.data.ballast_bag_mass, 1.0, "the whole bag is gone")
 	check_near(b.ballast[0], 0.0, 0.001, "bag empty")
 	check_near(b.ballast[1], b.data.ballast_bag_mass, 0.001, "other bags untouched")
+
+
+func test_ballast_can_be_stopped_part_way() -> void:
+	var b := _sim()
+	b.release_ballast(0)
+	_run(b, 3.0)
+	b.stop_ballast(0)
+	var left := b.ballast[0]
+	check_near(left, b.data.ballast_bag_mass - 3.0 * b.data.ballast_drain_rate, 1.0, "three seconds' worth let out")
+	check(left > 0.0, "some water kept")
+	_run(b, 10.0)
+	check_near(b.ballast[0], left, 0.001, "shut valve holds the rest")
+	check_near(b.net_lift_kg(), b.data.ballast_bag_mass - left, 1.0, "lift gained is just what was dropped")
+	b.release_ballast(0)
+	_run(b, 20.0)
+	check_near(b.ballast[0], 0.0, 0.001, "reopened, it drains the rest")
+	check(b.ballast_released[0] == 0, "an empty bag's valve shuts itself")
+	b.release_ballast(0)
+	check(b.ballast_released[0] == 0, "an empty bag can't be opened")
 
 
 func test_venting_loses_lift_permanently() -> void:

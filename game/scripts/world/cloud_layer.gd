@@ -2,10 +2,8 @@ class_name CloudLayer
 extends MeshInstance3D
 
 ## The volumetric cloud layer (IMPLEMENTATION.md §15, clouds): a full-screen quad running
-## clouds.gdshader, which raymarches the cloud slab in world space. Visual only. The wind drift
-## is local to each peer.
-
-const WIND := Vector2(6.0, 2.5)  # m/s the clouds drift
+## clouds.gdshader, which raymarches the cloud slab in world space. Visual only. The clouds drift
+## with the level's wind (ShipController.net_wind); the drift is local to each peer.
 
 var ship: ShipController
 var _mat: ShaderMaterial
@@ -94,7 +92,10 @@ func set_flash(v: float) -> void:
 
 
 func _process(delta: float) -> void:
-	_wind += WIND * delta
+	# The shader samples at p + wind_offset, so a pattern carried along the wind needs the offset
+	# to run against it.
+	if ship != null:
+		_wind -= Vector2(ship.net_wind.x, ship.net_wind.z) * delta
 	_mat.set_shader_parameter("wind_offset", _wind)
 	if ship != null:
 		_mat.set_shader_parameter("scene_to_world", ship.display_pose)

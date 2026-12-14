@@ -151,7 +151,8 @@ func _physics_process(delta: float) -> void:
 		_fly(delta)
 	net_position = position
 	net_rotation = basis.get_rotation_quaternion()
-	net_velocity = velocity
+	# Over the ground: flying, the wind carries it as well; falling, velocity already is.
+	net_velocity = velocity if net_down else velocity + game.ship_controller.net_wind
 
 
 func _enter(s: State) -> void:
@@ -178,6 +179,8 @@ func _fly(delta: float) -> void:
 	var sc := game.ship_controller
 	var pose := sc.display_pose
 	var ship_vel := sc.net_velocity
+	# The fighter flies through the air (velocity); the wind carries it, like the ship.
+	var wind := sc.net_wind
 	var fwd := -basis.z
 	var desired := fwd
 	var speed := CRUISE_SPEED
@@ -185,13 +188,14 @@ func _fly(delta: float) -> void:
 		State.APPROACH:
 			var to := (pose.origin + _approach_offset) - position
 			desired = to.normalized()
-			if to.length() < 250.0 or _state_time > 25.0:
+			# A fighter scrambled from a base far off keeps closing until it's near.
+			if to.length() < 250.0 or (_state_time > 25.0 and to.length() < 2500.0):
 				_enter(State.ATTACK)
 		State.ATTACK:
 			speed = ATTACK_SPEED
 			var aim := pose * _aim_point_ship
 			var dist := position.distance_to(aim)
-			desired = Ballistics.lead_direction(position, velocity, aim, ship_vel, gun.muzzle_velocity, gun.drag)
+			desired = Ballistics.lead_direction(position, velocity + wind, aim, ship_vel, gun.muzzle_velocity, gun.drag)
 			if dist < FIRE_RANGE and rad_to_deg(fwd.angle_to(desired)) < FIRE_CONE_DEG:
 				_fire(delta)
 			if dist < BREAK_RANGE or _state_time > 22.0:
@@ -223,7 +227,7 @@ func _fly(delta: float) -> void:
 	var target_bank := clampf(fwd.cross(desired).y * 4.0, -1.3, 1.3)
 	_bank = lerpf(_bank, target_bank, 1.0 - exp(-3.0 * delta))
 	velocity = new_fwd * speed
-	position += velocity * delta
+	position += (velocity + wind) * delta
 	_orient(new_fwd, _bank)
 
 
@@ -240,13 +244,15 @@ func _fire(delta: float) -> void:
 		var muzzle := position + basis * Vector3(_gun_side * 1.6, -0.1, -1.5)
 		var dir := Ballistics.disperse(-basis.z, gun.dispersion_deg, _rng)
 		var tracer := _rng.randi_range(0, gun.tracer_interval - 1) == 0
-		game.projectiles.fire(muzzle, dir * gun.muzzle_velocity + velocity, ProjectileManager.TEAM_ENEMY, tracer, gun.damage, gun.drag, gun.lifetime)
+		game.projectiles.fire(muzzle, dir * gun.muzzle_velocity + velocity + game.ship_controller.net_wind, ProjectileManager.TEAM_ENEMY, tracer, gun.damage, gun.drag, gun.lifetime)
 
 
 func _fall(delta: float) -> void:
 	_down_time += delta
+	# Falling, velocity is over the ground; the air drags it towards the wind's.
+	var wind := game.ship_controller.net_wind
 	velocity += Ballistics.GRAVITY * delta
-	velocity *= exp(-0.15 * delta)
+	velocity = wind + (velocity - wind) * exp(-0.15 * delta)
 	position += velocity * delta
 	_spin += delta * 2.5
 	var fwd := velocity.normalized()

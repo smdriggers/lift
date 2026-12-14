@@ -8,12 +8,15 @@ extends Node
 ##  - the binnacle compass card and the repeater compass card (heading);
 ##  - airspeed (mph), altimeter and variometer, and the inclinometer bubble (pitch);
 ##  - the rudder and elevator angle indicators;
+##  - the wind indicators (DESIGN.md §6.6): a card that turns with the heading, with an arrow on
+##    it pointing where the wind comes from, and the wind speed in mph;
 ##  - the engine board: a tachometer per gondola and a lamp, amber when the engine is damaged,
 ##    red (flashing) when it's burning, steady red when it's out.
 ## Needles ease towards their readings, like a damped movement.
 
 ## Dial ranges.
 const AIRSPEED_MAX_MPH := 80.0
+const WIND_MAX_MPH := 40.0
 const MPH_PER_MS := 2.23694
 const ALT_MAX := 2000.0
 const CLIMB_MAX := 6.0
@@ -46,7 +49,8 @@ func _ready() -> void:
 		return
 	var names := ["Bridge_compass_card", "Bridge_repeater_card", "Bridge_incline_bubble",
 		"Bridge_needle_airspeed", "Bridge_needle_altitude", "Bridge_needle_climb",
-		"Bridge_needle_rudder", "Bridge_needle_elevator"]
+		"Bridge_needle_rudder", "Bridge_needle_elevator",
+		"Bridge_wind_card", "Bridge_needle_wind_dir", "Bridge_needle_wind_speed"]
 	for i: int in ENGINE_COUNT:
 		names.append("Bridge_needle_engine_%d" % i)
 		names.append("Bridge_lamp_engine_%d" % i)
@@ -83,6 +87,13 @@ static func card_angle(heading_deg: float) -> float:
 	return deg_to_rad(heading_deg)
 
 
+## The wind arrow's angle on its dial for a wind from `from_deg` with the ship heading
+## `heading_deg`: it points at from_deg on the card, which has turned with the heading, so it
+## stands (from - heading) clockwise of the lubber mark.
+static func wind_arrow_angle(from_deg: float, heading_deg: float) -> float:
+	return -deg_to_rad(wrapf(from_deg - heading_deg, -180.0, 180.0))
+
+
 ## Bubble angle round its arc for a pitch (degrees, nose up positive): it runs to the high end.
 static func bubble_angle(pitch_deg: float) -> float:
 	return clampf(pitch_deg / BUBBLE_PITCH_DEG, -1.0, 1.0) * BUBBLE_TRAVEL
@@ -102,6 +113,11 @@ func _process(delta: float) -> void:
 	_turn("Bridge_needle_climb", needle_angle(0.5 + 0.5 * sc.climb_rate() / CLIMB_MAX, SWEEP_FULL), delta)
 	_turn("Bridge_needle_rudder", needle_angle(0.5 + 0.5 * sc.net_rudder, SWEEP_ANGLE), delta)
 	_turn("Bridge_needle_elevator", needle_angle(0.5 + 0.5 * sc.net_elevator, SWEEP_ANGLE), delta)
+	var wind := Vector2(sc.net_wind.x, sc.net_wind.z)
+	_turn_card("Bridge_wind_card", card_angle(heading), delta)
+	if wind.length() > 0.05:
+		_turn_card("Bridge_needle_wind_dir", wind_arrow_angle(WindSim.from_of(sc.net_wind), heading), delta)
+	_turn("Bridge_needle_wind_speed", needle_angle(wind.length() * MPH_PER_MS / WIND_MAX_MPH, SWEEP_FULL), delta)
 	var fwd := -sc.display_pose.basis.z
 	var pitch := rad_to_deg(asin(clampf(fwd.y, -1.0, 1.0)))
 	_turn("Bridge_incline_bubble", bubble_angle(pitch), delta)

@@ -19,7 +19,9 @@ extends Resource
 @export var ballast_bag_count: int = 8
 @export var ballast_bag_mass: float = 900.0
 ## How fast a released bag drains, kg/s.
-@export var ballast_drain_rate: float = 300.0
+## Slow enough to stop part-way (the user, 2026-12-13: drop ballast with more control): a full bag
+## takes 9 s, so a tap of W on the panel lets out a fraction of one. Was 300.
+@export var ballast_drain_rate: float = 100.0
 ## Where each ballast bag hangs along the keel, ship-space z (forward = negative). Four forward,
 ## four aft, so choosing which bag to drop also trims the ship.
 @export var ballast_bag_z: PackedFloat32Array = PackedFloat32Array([-91.0, -81.0, -59.0, -48.0, 48.0, 59.0, 82.0, 93.0])

@@ -128,7 +128,7 @@ func _draw_fog_warning(size: Vector2) -> void:
 	var text := ""
 	var col := Color(1.0, 0.35, 0.25)
 	if game.net_outcome == Game.Outcome.WON:
-		text = "TARGET DESTROYED  -  MISSION COMPLETE"
+		text = "OBJECTIVE DESTROYED  -  MISSION COMPLETE"
 		col = Color(0.55, 1.0, 0.5)
 	elif sc.net_ship_lost:
 		text = "SHIP LOST IN THE FOG  -  MISSION FAILED"
@@ -155,7 +155,7 @@ func _draw_lead_markers(turret: TurretStation) -> void:
 	for f: Fighter in game.alive_fighters():
 		if f.position.distance_to(muzzle) > 1500.0:
 			continue
-		var dir := Ballistics.lead_direction(muzzle, sc.net_velocity, f.position, f.velocity, turret.gun.muzzle_velocity, turret.gun.drag)
+		var dir := Ballistics.lead_direction(muzzle, sc.net_velocity, f.position, f.net_velocity, turret.gun.muzzle_velocity, turret.gun.drag)
 		var aim_scene := root * (muzzle + dir * 300.0)
 		if cam.is_position_behind(aim_scene):
 			continue

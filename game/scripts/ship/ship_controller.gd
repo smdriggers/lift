@@ -38,6 +38,8 @@ var surfaces: ControlSurfaceSim
 var buoyancy: BuoyancySim
 ## Host only: the fog-floor countdown.
 var fog: FogFloorSim
+## Host only: the level's wind (its Wind node), or none. Set by Game before _ready.
+var wind: WindSim
 var autopilot: bool = true
 ## The ship's world pose for this frame, on every peer.
 var display_pose: Transform3D = Transform3D.IDENTITY
@@ -53,6 +55,8 @@ var engine_stations: Array[EngineStation] = []
 var net_position: Vector3 = Vector3(0.0, DEFAULT_START_ALTITUDE, 0.0)
 var net_rotation: Quaternion = Quaternion.IDENTITY
 var net_velocity: Vector3 = Vector3.ZERO
+## The wind (the air's velocity over the ground, m/s). net_velocity includes it.
+var net_wind: Vector3 = Vector3.ZERO
 var net_throttle: float = 0.0
 var net_rudder: float = 0.0
 var net_elevator: float = 0.0
@@ -67,6 +71,8 @@ var net_gas_fraction: float = 1.0
 var net_leak_kg_s: float = 0.0
 var net_auto_venting: bool = false
 var net_ballast: PackedFloat32Array = PackedFloat32Array()
+## 1 for each ballast bag whose release valve is open (draining).
+var net_ballast_open: PackedByteArray = PackedByteArray()
 ## The ballast bag being refilled from the exhaust condensers, or -1.
 var net_fill_bag: int = -1
 var net_open_holes: int = 0
@@ -108,10 +114,11 @@ func _ready() -> void:
 	net_fog_time_left = fog.time_left
 	_initial_gas = buoyancy.total_gas()
 	net_ballast = buoyancy.ballast.duplicate()
+	net_ballast_open = buoyancy.ballast_released.duplicate()
 	display_pose = motion.get_transform()
 	var cfg := SceneReplicationConfig.new()
-	for prop: String in ["net_position", "net_rotation", "net_velocity", "net_throttle", "net_rudder", "net_elevator", "net_autopilot", "net_engine_acks", "net_engine_throttles",
-			"net_lift_kg", "net_mass_kg", "net_pressure_height", "net_gas_fraction", "net_leak_kg_s", "net_auto_venting", "net_ballast", "net_fill_bag", "net_open_holes", "net_trim_deg",
+	for prop: String in ["net_position", "net_rotation", "net_velocity", "net_wind", "net_throttle", "net_rudder", "net_elevator", "net_autopilot", "net_engine_acks", "net_engine_throttles",
+			"net_lift_kg", "net_mass_kg", "net_pressure_height", "net_gas_fraction", "net_leak_kg_s", "net_auto_venting", "net_ballast", "net_ballast_open", "net_fill_bag", "net_open_holes", "net_trim_deg",
 			"net_fog_time_left", "net_in_fog", "net_ship_lost", "net_fog_clearance"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
@@ -176,12 +183,15 @@ func _physics_process(delta: float) -> void:
 	motion.trim_pitch = deg_to_rad(buoyancy.trim_deg())
 	motion.mass = buoyancy.total_mass()
 
+	if wind != null:
+		motion.wind = wind.velocity_at(_time)
 	motion.step(delta)
 	_step_fog(delta)
 	_publish_buoyancy()
 	net_position = motion.position
 	net_rotation = motion.get_basis().get_rotation_quaternion()
 	net_velocity = motion.get_velocity()
+	net_wind = motion.wind
 	net_throttle = motion.throttle
 	net_rudder = motion.rudder
 	net_elevator = motion.elevator
@@ -266,6 +276,8 @@ func _publish_buoyancy() -> void:
 	net_auto_venting = buoyancy.auto_venting
 	if net_ballast != buoyancy.ballast:
 		net_ballast = buoyancy.ballast.duplicate()
+	if net_ballast_open != buoyancy.ballast_released:
+		net_ballast_open = buoyancy.ballast_released.duplicate()
 	net_fill_bag = buoyancy.fill_bag
 	net_open_holes = buoyancy.open_hole_count()
 	net_trim_deg = buoyancy.trim_deg()
@@ -281,6 +293,19 @@ func drop_ordnance(kg: float) -> void:
 func release_ballast(bag: int) -> void:
 	if is_multiplayer_authority():
 		buoyancy.release_ballast(bag)
+		net_ballast_open = buoyancy.ballast_released.duplicate()
+
+
+## Host: shut ballast bag `bag`'s valve, keeping what's left in it.
+func stop_ballast(bag: int) -> void:
+	if is_multiplayer_authority():
+		buoyancy.stop_ballast(bag)
+		net_ballast_open = buoyancy.ballast_released.duplicate()
+
+
+## Whether ballast bag `bag` is draining (any peer).
+func ballast_draining(bag: int) -> bool:
+	return bag >= 0 and bag < net_ballast_open.size() and net_ballast_open[bag] != 0
 
 
 ## Host: send the exhaust condensers' water to ballast bag `bag` (the same bag again stops it).
@@ -325,8 +350,19 @@ func acknowledged_order(side: int) -> int:
 	return EngineSim.DEFAULT_ORDER
 
 
+## Airspeed, m/s: through the air, as the bridge's airspeed dial reads it.
 func speed() -> float:
-	return net_velocity.length()
+	return (net_velocity - net_wind).length()
+
+
+## Speed over the ground, m/s (horizontal): what the track on the chart shows.
+func ground_speed() -> float:
+	return Vector2(net_velocity.x, net_velocity.z).length()
+
+
+## Course made good over the ground, degrees (0 north, clockwise).
+func ground_track_deg() -> float:
+	return WindSim.bearing_of(net_velocity)
 
 
 ## Compass heading in degrees, 0 = world -Z ("north"), increasing to starboard.
