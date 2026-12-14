@@ -501,11 +501,23 @@ func _autotest_buoyancy() -> void:
 	await get_tree().create_timer(5.0).timeout
 	var water1 := sc.net_ballast[0]
 	var refilled := sc.net_fill_bag == 0 and water1 > water0 + 2.0 * sc.buoyancy.data.water_recovery_at_full
+	# A part-bag drop from the panel's keys: W on bag 3 opens it, W 2 s later shuts it again.
+	var w := InputEventAction.new()
+	w.action = "move_forward"
+	w.pressed = true
+	ballast._selected = 2
+	ballast.local_input(w)
+	await get_tree().create_timer(2.0).timeout
+	var draining := sc.ballast_draining(2)
+	ballast.local_input(w)
+	await get_tree().create_timer(3.0).timeout
+	var kept := sc.net_ballast[2]
+	var partial := draining and not sc.ballast_draining(2) and kept > 0.6 * sc.buoyancy.data.ballast_bag_mass and kept < 0.85 * sc.buoyancy.data.ballast_bag_mass
 	ballast.request_leave()
 	await get_tree().create_timer(0.3).timeout
-	var ok := absf(lift0) < 5.0 and absf(lift_dropped - lift0 - 2.0 * sc.buoyancy.data.ballast_bag_mass) < 20.0 		and climb > 0.5 and absf(lift_dropped - lift_vented - expected_vent) < expected_vent * 0.15 		and valves.occupant == 0 and ballast.occupant == 0 and refilled
-	print("BUOYANCY_TEST %s lift %+.0f -> ballast %+.0f (climb %.2f m/s) -> vented %+.0f (expected -%.0f) -> refilling bag 1 %.0f -> %.0f kg in 5 s, ballast=%s" % [
-		"PASS" if ok else "FAIL", lift0, lift_dropped, climb, lift_vented, expected_vent, water0, water1, sc.net_ballast])
+	var ok := absf(lift0) < 5.0 and absf(lift_dropped - lift0 - 2.0 * sc.buoyancy.data.ballast_bag_mass) < 20.0 		and climb > 0.5 and absf(lift_dropped - lift_vented - expected_vent) < expected_vent * 0.15 		and valves.occupant == 0 and ballast.occupant == 0 and refilled and partial
+	print("BUOYANCY_TEST %s lift %+.0f -> ballast %+.0f (climb %.2f m/s) -> vented %+.0f (expected -%.0f) -> refilling bag 1 %.0f -> %.0f kg in 5 s -> bag 3 dropped 2 s and stopped=%s, %.0f kg kept, ballast=%s" % [
+		"PASS" if ok else "FAIL", lift0, lift_dropped, climb, lift_vented, expected_vent, water0, water1, partial, kept, sc.net_ballast])
 	get_tree().quit(0 if ok else 1)
 
 

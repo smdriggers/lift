@@ -165,6 +165,7 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
 - **Dynamic lift** from the elevator and forward speed is added on top.
 - **Venting** (bridge control) opens the cell valves and reduces lift. It's quick to do and permanent for the sortie.
 - **Ballast release** (bridge toggles, one per ballast bag) drops water. It increases net lift and is limited. The same panel picks the bag the condensers refill.
+- **Part-bag drops (the user, 2026-12-13):** opening a bag's valve starts it draining, and the same key shuts it again, keeping what's left, so ballast can go a fraction of a bag at a time. **[Decided]**. A full bag drains in about 9 s (100 kg/s) so there's time to stop it. **[Proposed]**
 - **Fuel burn** slowly lightens the ship over a sortie.
 - **Pressure height:** above a set altitude the cells vent automatically. This creates a soft ceiling and makes climbing cost gas.
 - The bridge shows an altimeter, a variometer (rate of climb) and a trim/lift gauge so the state can be read at a glance.

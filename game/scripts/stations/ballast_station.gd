@@ -2,9 +2,11 @@ class_name BallastStation
 extends Station
 
 ## Bridge ballast panel (DESIGN.md §6.2-6.3): one toggle per water-ballast bag along the keel.
-## A/D choose a bag, W releases it (it drains in seconds), S sends the engines' recovered water
-## into it (it refills over minutes, only while the engines run); S on the same bag stops that.
-## Submitted values: bag >= 0 releases it, -(bag + 1) fills it.
+## A/D choose a bag. W opens its release valve and the water drains (a full bag in 9 s); W again
+## shuts it, keeping the rest, so ballast can go a fraction of a bag at a time (the user,
+## 2026-12-13). S sends the engines' recovered water into it (it refills over minutes, only while
+## the engines run); S on the same bag stops that.
+## Submitted values: bag >= 0 releases it, -(bag + 1) fills it, {"stop": bag} shuts its valve.
 
 var _selected: int = 0
 var _toggles: Array[Node3D] = []
@@ -41,8 +43,10 @@ func _process(_delta: float) -> void:
 		_levels[i].position.y = 1.23 + 0.09 * f
 		if i == g.ship_controller.net_fill_bag and f < 0.999:
 			_toggles[i].rotation.x = -PI * 0.25 # pushed up: filling
+		elif g.ship_controller.ballast_draining(i) or f <= 0.0:
+			_toggles[i].rotation.x = PI * 0.6 # thrown down towards the user: valve open, or spent
 		else:
-			_toggles[i].rotation.x = 0.0 if f >= 0.999 else PI * 0.6 # thrown down towards the user
+			_toggles[i].rotation.x = 0.0 # shut, holding what's left
 	var mine := g.local_player() != null and g.local_player().station == self
 	_select_mark.visible = mine
 	if mine and _selected < _toggles.size():
@@ -58,7 +62,11 @@ func local_input(event: InputEvent) -> bool:
 		_selected = (_selected + 1) % n
 		return true
 	if event.is_action_pressed("move_forward"):
-		submit(_selected)
+		var g := game()
+		if g != null and g.ship_controller.ballast_draining(_selected):
+			submit({"stop": _selected})
+		else:
+			submit(_selected)
 		return true
 	if event.is_action_pressed("move_back"):
 		submit(-(_selected + 1))
@@ -69,6 +77,9 @@ func local_input(event: InputEvent) -> bool:
 func _apply(v: Variant) -> void:
 	var g := game()
 	if g == null:
+		return
+	if v is Dictionary:
+		g.ship_controller.stop_ballast(int((v as Dictionary).get("stop", -1)))
 		return
 	var n := int(v)
 	if n >= 0:
@@ -89,5 +100,7 @@ func hud_text() -> String:
 		var t := "%d %s:%3d%%" % [i + 1, where, int(bags[i] / data.ballast_bag_mass * 100.0)]
 		if i == g.ship_controller.net_fill_bag:
 			t += " FILLING"
+		elif g.ship_controller.ballast_draining(i):
+			t += " DROPPING"
 		parts.append("[%s]" % t if i == _selected else " %s " % t)
-	return "Ballast  %s   [A/D choose, W release, S refill from the engines]\n%s" % ["".join(parts), g.ship_controller.buoyancy_text()]
+	return "Ballast  %s   [A/D choose, W drop / W again stop, S refill from the engines]\n%s" % ["".join(parts), g.ship_controller.buoyancy_text()]
