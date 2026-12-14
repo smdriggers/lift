@@ -38,6 +38,24 @@ func test_time_ticks_fall_on_whole_intervals() -> void:
 	check(ticks[2].distance_to(Vector3(600.0, 300.0, 900.0)) < 1e-3, "the third on the second leg")
 
 
+func test_zoomed_view_stays_inside_the_chart() -> void:
+	var area := Rect2(-10000.0, -8000.0, 30000.0, 20000.0)
+	check(ChartTrack.view_rect(area, 1.0, Vector2(123.0, 456.0)) == area, "no zoom shows it all")
+	var v := ChartTrack.view_rect(area, 4.0, Vector2(5000.0, 0.0))
+	check_near(v.size.x, 7500.0, 1e-3, "a quarter of the width at 4x")
+	check_near(v.get_center().x, 5000.0, 1e-3, "centred where asked")
+	var edge := ChartTrack.view_rect(area, 4.0, Vector2(99999.0, -99999.0))
+	check(area.encloses(edge), "pushed past the edge it stops at the edge")
+	check_near(edge.end.x, area.end.x, 1e-3, "flush with the east edge")
+	check_near(edge.position.y, area.position.y, 1e-3, "flush with the north edge")
+
+
+func test_grid_gets_finer_as_the_view_narrows() -> void:
+	check_near(ChartTrack.grid_step(40000.0), 5000.0, 1e-3, "5 km over a wide view")
+	check_near(ChartTrack.grid_step(10000.0), 2000.0, 1e-3, "2 km at 10 km across")
+	check(ChartTrack.grid_step(3000.0) < ChartTrack.grid_step(10000.0), "finer still when close")
+
+
 func test_frame_fits_the_marks_at_the_sheet_shape() -> void:
 	var marks := PackedVector2Array([Vector2(0.0, 0.0), Vector2(40000.0, -10000.0), Vector2(15000.0, 2000.0)])
 	var area := ChartTrack.frame(marks, 5000.0, 1.5)

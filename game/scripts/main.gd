@@ -67,6 +67,8 @@ extends Node
 ##   --debug-bay-doors                    host: open the bomb-bay doors after 0.5 s
 ##   --debug-drop                         host: open the bomb-bay doors, then drop a stick of 6 at 4 s (to look at falling bombs and bursts)
 ##   --autotest-bombs                     at the bomb release: no drop with doors shut, open them, a single and a stick, impacts, lighter ship
+##   --autotest-pause                     solo: the pause menu freezes the ship, Resume frees it, Return to menu leaves
+##   --debug-pause                        open the pause menu after 1 s (for screenshots)
 ##   --quit-after=S
 
 const INPUT_KEYS := {
@@ -93,6 +95,12 @@ var _args: Dictionary = {}
 var _menu: Control
 var _address: LineEdit
 var _status: Label
+var _level_pick: OptionButton
+var _level_blurb: Label
+## The host's address, while this peer is a joiner (to rejoin if the host plays another level).
+var _join_address: String = ""
+## The level a joiner rebuilt its game for, from the host.
+var _rejoin_level: String = ""
 
 
 func _ready() -> void:
@@ -122,6 +130,13 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	if _args.has("level"):
 		var level := str(_args["level"])
 		game.level_path = level if level.begins_with("res://") else "res://scenes/levels/%s.tscn" % level
+	elif mode == "client" and _rejoin_level != "":
+		game.level_path = _rejoin_level
+	elif mode != "client":
+		# Solo and host play the level picked in the menu; a joiner starts with the default and
+		# rebuilds for the host's level once it hears which (Game.level_mismatch).
+		game.level_path = LevelList.path(_level_pick.selected)
+	_join_address = address if mode == "client" else ""
 	game.debug_view = str(_args.get("view", ""))
 	game.debug_pitch_deg = _arg_float("pitch", 0.0)
 	game.debug_autowalk = _args.has("autowalk")
@@ -136,6 +151,7 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	game.debug_autogun = _args.has("autogun")
 	game.combat_enabled = not _args.has("no-enemies")
 	add_child(game)
+	game.pause_menu.exit_requested.connect(func() -> void: _back_to_menu(""))
 
 	var err: Error = OK
 	match mode:
@@ -158,6 +174,7 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		multiplayer.connection_failed.connect(_on_connection_failed)
 		multiplayer.server_disconnected.connect(_on_server_disconnected)
 		multiplayer.connected_to_server.connect(func() -> void: print("[net] connected, peer id %d" % multiplayer.get_unique_id()))
+		game.level_mismatch.connect(_on_level_mismatch)
 	else:
 		game.begin_host()
 
@@ -229,6 +246,10 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_aimer()
 	if _args.has("autotest-debug"):
 		_autotest_debug()
+	if _args.has("autotest-pause"):
+		_autotest_pause()
+	if _args.has("debug-pause"):
+		get_tree().create_timer(1.0).timeout.connect(func() -> void: game.pause_menu.open())
 	if _args.has("autotest-pivot"):
 		_autotest_pivot()
 	if _args.has("autotest-controls"):
@@ -291,12 +312,33 @@ func _on_server_disconnected() -> void:
 	_back_to_menu("Host closed the session.")
 
 
-func _back_to_menu(message: String) -> void:
-	print("[net] ", message)
+## The host is playing another level than this joiner's game was built for: leave, rebuild the
+## game for the host's level, and join again.
+func _on_level_mismatch(level: String) -> void:
+	if _join_address == "" or game == null or not LevelList.is_level_path(level):
+		return
+	print("[net] the host is playing %s: rejoining with it" % level)
+	var address := _join_address
+	_rejoin_level = level
+	_disconnect_client_signals()
+	Net.leave()
+	game.queue_free()
+	game = null
+	await get_tree().process_frame
+	start("client", address)
+
+
+func _disconnect_client_signals() -> void:
 	if multiplayer.connection_failed.is_connected(_on_connection_failed):
 		multiplayer.connection_failed.disconnect(_on_connection_failed)
 	if multiplayer.server_disconnected.is_connected(_on_server_disconnected):
 		multiplayer.server_disconnected.disconnect(_on_server_disconnected)
+
+
+func _back_to_menu(message: String) -> void:
+	print("[net] ", message)
+	_rejoin_level = ""
+	_disconnect_client_signals()
 	Net.leave()
 	if game != null:
 		game.queue_free()
@@ -736,6 +778,31 @@ func _autotest_pivot() -> void:
 	var ok := swung > 30.0 and rate > 2.0 and sc.motion.differential > 0.8
 	print("PIVOT_TEST %s heading %.0f -> %.0f: swung %.0f deg to port in 20 s, now %.1f deg/s, split %.2f, speed %.1f m/s" % [
 		"PASS" if ok else "FAIL", h0, h1, swung, rate, sc.motion.differential, sc.motion.speed])
+	get_tree().quit(0 if ok else 1)
+
+
+## Solo: the menu pauses the ship and Resume lets it fly again; Return to menu leaves the game.
+func _autotest_pause() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var menu := game.pause_menu
+	var sc := game.ship_controller
+	var flying := not get_tree().paused
+	var a := sc.display_pose.origin
+	menu.open()
+	var paused := get_tree().paused and menu.is_open()
+	await get_tree().create_timer(1.5).timeout
+	var held := sc.display_pose.origin.distance_to(a) < 0.01
+	menu.close()
+	var resumed := not get_tree().paused and not menu.is_open()
+	await get_tree().create_timer(1.5).timeout
+	var moved := sc.display_pose.origin.distance_to(a) > 1.0
+	menu.open()
+	menu.call("_leave", false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var left := game == null and _menu.visible and not get_tree().paused
+	var ok := flying and paused and held and resumed and moved and left
+	print("PAUSE_TEST %s flying=%s paused=%s ship held=%s resumed=%s ship moved=%s back at menu=%s" % ["PASS" if ok else "FAIL", flying, paused, held, resumed, moved, left])
 	get_tree().quit(0 if ok else 1)
 
 
@@ -1199,7 +1266,7 @@ func _autotest_chart() -> void:
 	var last := track[track.size() - 1] if not track.is_empty() else Vector3(INF, INF, 0.0)
 	var on_track := Vector2(last.x - o.x, last.y - o.z).length() < 400.0
 	# Lay the course to the objective and pass it to the helm.
-	table.cursor = ChartTrack.to_sheet(table.area, objective)
+	table.cursor = ChartTrack.to_sheet(table.view_area(), objective)
 	table.lay_course(objective)
 	await get_tree().create_timer(0.5).timeout
 	table.pass_to_helm()
@@ -1649,6 +1716,22 @@ func _build_menu() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 
+	var pick_label := Label.new()
+	pick_label.text = "Level (solo and host; joiners play the host's)"
+	box.add_child(pick_label)
+	_level_pick = OptionButton.new()
+	for entry: Dictionary in LevelList.ENTRIES:
+		_level_pick.add_item(str(entry["title"]))
+	var from_arg := LevelList.index_of(str(_args.get("level", "")))
+	_level_pick.selected = maxi(from_arg, 0)
+	_level_pick.item_selected.connect(func(_i: int) -> void: _show_level_blurb())
+	box.add_child(_level_pick)
+	_level_blurb = Label.new()
+	_level_blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_level_blurb.custom_minimum_size = Vector2(340.0, 64.0)
+	box.add_child(_level_blurb)
+	_show_level_blurb()
+
 	var solo := Button.new()
 	solo.text = "Solo"
 	solo.pressed.connect(func() -> void: start("solo"))
@@ -1674,6 +1757,10 @@ func _build_menu() -> void:
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_status)
+
+
+func _show_level_blurb() -> void:
+	_level_blurb.text = str((LevelList.ENTRIES[_level_pick.selected] as Dictionary)["blurb"])
 
 
 ## The grey-box layout as JSON, for blender/scripts/build_keel.py and friends.

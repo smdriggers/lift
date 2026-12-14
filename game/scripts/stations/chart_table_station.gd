@@ -8,6 +8,7 @@ extends Station
 ## At the table (the operator's peer):
 ## - the mouse moves a parallel rule from the ship's position; its course, distance and time at
 ##   the present ground speed are pencilled beside it;
+## - the wheel zooms about the rule (up to 8x); at the sheet's edge the rule pushes it along;
 ## - left click lays that course on the chart; right click rubs it out;
 ## - Space passes the laid course (or the rule's, with none laid) to the helm as its standing
 ##   order, which an AI helmsman steers for (WheelStation, HelmsmanSim).
@@ -21,6 +22,9 @@ const TEXTURE_SIZE := Vector2i(2048, 1310)
 const SAMPLE_INTERVAL := 1.0
 ## Mouse travel (pixels) to cross the whole sheet.
 const MOUSE_SPAN := 1400.0
+## How far in the wheel zooms, and each click's factor.
+const MAX_ZOOM := 8.0
+const ZOOM_STEP := 1.3
 
 ## The ship's track over the ground: world (x, z, sortie time s). Host-kept, replicated.
 var net_track: PackedVector3Array = PackedVector3Array()
@@ -33,6 +37,11 @@ var cursor: Vector2 = Vector2(0.6, 0.4)
 ## The area of the world the sheet shows (world x, z), set from the level at the start.
 var area: Rect2 = Rect2(-10000.0, -10000.0, 20000.0, 20000.0)
 
+## Zoom (1 = the whole chart) and the world point the sheet is centred on. Set by whoever works
+## the table, replicated so everyone in the room reads the same sheet.
+var net_zoom: float = 1.0
+var net_view_center: Vector2 = Vector2.ZERO
+
 var _track: ChartTrack = ChartTrack.new()
 var _sample_time: float = 0.0
 var _time: float = 0.0
@@ -41,7 +50,7 @@ var _view: ChartView
 
 
 func _synced_properties() -> PackedStringArray:
-	return PackedStringArray(["net_track", "net_course", "net_course_laid"])
+	return PackedStringArray(["net_track", "net_course", "net_course_laid", "net_zoom", "net_view_center"])
 
 
 func _ready() -> void:
@@ -77,6 +86,7 @@ func _setup_area() -> void:
 	for b: Vector3 in g.world.base_positions:
 		marks.append(Vector2(b.x, b.z))
 	area = ChartTrack.frame(marks, 5000.0, SHEET_SIZE.x / SHEET_SIZE.y)
+	net_view_center = area.get_center()
 
 
 # --- Host --------------------------------------------------------------------------------
@@ -104,6 +114,10 @@ func _apply(v: Variant) -> void:
 		net_course_laid = true
 	elif d.has("clear"):
 		net_course_laid = false
+	elif d.has("view"):
+		var want: Array = d["view"]
+		net_zoom = clampf(float(want[0]), 1.0, MAX_ZOOM)
+		net_view_center = ChartTrack.view_rect(area, net_zoom, want[1]).get_center()
 	elif d.has("helm"):
 		var helm := game().ship.stations.get("Helm") as WheelStation
 		if helm != null:
@@ -120,7 +134,20 @@ func ship_xz() -> Vector2:
 
 ## Where the parallel rule points, world (x, z).
 func cursor_world() -> Vector2:
-	return ChartTrack.from_sheet(area, cursor)
+	return ChartTrack.from_sheet(view_area(), cursor)
+
+
+## The part of the chart the sheet shows now (world x, z): all of `area` unless zoomed.
+func view_area() -> Rect2:
+	return ChartTrack.view_rect(area, net_zoom, net_view_center)
+
+
+## Zooms by `factor` about the rule's end, so the point under it stays put.
+func zoom_by(factor: float) -> void:
+	var z := clampf(net_zoom * factor, 1.0, MAX_ZOOM)
+	var size := area.size / z
+	var centre := cursor_world() - cursor * size + size * 0.5
+	submit({"view": [z, centre]})
 
 
 ## A course reading from the ship to world point `to`: "072°  18.4 km  12 min".
@@ -146,10 +173,22 @@ func get_view_camera() -> Camera3D:
 func local_input(event: InputEvent) -> bool:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var rel := (event as InputEventMouseMotion).relative
-		cursor = (cursor + Vector2(rel.x, rel.y * SHEET_SIZE.x / SHEET_SIZE.y) / MOUSE_SPAN).clamp(Vector2.ZERO, Vector2.ONE)
+		var moved := cursor + Vector2(rel.x, rel.y * SHEET_SIZE.x / SHEET_SIZE.y) / MOUSE_SPAN
+		cursor = moved.clamp(Vector2.ZERO, Vector2.ONE)
+		# Zoomed in, pushing the rule past the sheet's edge slides the sheet along.
+		var over := moved - cursor
+		if net_zoom > 1.0 and over != Vector2.ZERO:
+			var v := view_area()
+			submit({"view": [net_zoom, v.get_center() + over * v.size]})
 		return true
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom_by(ZOOM_STEP)
+			return true
+		if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom_by(1.0 / ZOOM_STEP)
+			return true
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			lay_course(cursor_world())
 			return true
@@ -190,7 +229,7 @@ func hud_text() -> String:
 	var told := "   helm: %s" % helm.order_text() if helm != null else ""
 	if _last_sent != "" and not _last_sent.begins_with("helm"):
 		told += "   (%s)" % _last_sent
-	return "%s%s   [mouse rule   LMB lay course   RMB rub out   Space course to helm]" % [display_name.capitalize(), told]
+	return "%s%s   [mouse rule   wheel zoom   LMB lay course   RMB rub out   Space course to helm]" % [display_name.capitalize(), told]
 
 
 ## For autotests: the readings the chart shows.
