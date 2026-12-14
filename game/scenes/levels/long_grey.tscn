@@ -1,0 +1,290 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://osnsbgfh3ghe" path="res://scripts/world/test_world.gd" id="1_5nfp4"]
+[ext_resource type="Environment" uid="uid://dx7wkpt8s860l" path="res://assets/data/sky_environment.tres" id="2_aal0q"]
+[ext_resource type="Script" uid="uid://bxjhomj0mjw5e" path="res://scripts/world/island.gd" id="3_5gafj"]
+[ext_resource type="Script" uid="uid://rwbm16w1yh7a" path="res://scripts/world/bomb_target.gd" id="4_w1xuk"]
+[ext_resource type="Script" uid="uid://y22b5b415gin" path="res://scripts/enemies/fighter_wave.gd" id="5_7ejp8"]
+[ext_resource type="PackedScene" path="res://scenes/ship/ship.tscn" id="6_ship"]
+[ext_resource type="Script" uid="uid://ddgssq3gjf6ru" path="res://scripts/world/time_of_day.gd" id="7_tod"]
+[ext_resource type="Script" path="res://scripts/world/sky_fill.gd" id="8_fill"]
+[ext_resource type="CameraAttributesPractical" path="res://assets/data/camera_exposure.tres" id="9_exposure"]
+[ext_resource type="PackedScene" path="res://scenes/levels/parts/island.tscn" id="10_island"]
+[ext_resource type="PackedScene" path="res://scenes/levels/parts/islet.tscn" id="11_islet"]
+[ext_resource type="PackedScene" path="res://scenes/levels/parts/target_rings.tscn" id="12_target"]
+[ext_resource type="PackedScene" path="res://scenes/levels/parts/airfield.tscn" id="13_airfield"]
+[ext_resource type="Script" path="res://scripts/world/wind.gd" id="14_wind"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_esxyi"]
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.8, 0.83, 0.87, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_bspqk"]
+size = Vector2(40000, 40000)
+
+[sub_resource type="StandardMaterial3D" id="Mat_spire"]
+albedo_color = Color(0.36, 0.31, 0.27, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="Mesh_spire"]
+top_radius = 5.0
+bottom_radius = 42.0
+height = 330.0
+radial_segments = 7
+rings = 3
+
+[sub_resource type="StandardMaterial3D" id="Mat_light_white"]
+albedo_color = Color(0.9, 0.89, 0.84, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Mat_light_red"]
+albedo_color = Color(0.7, 0.14, 0.1, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="Mesh_tower"]
+top_radius = 5.0
+bottom_radius = 7.5
+height = 60.0
+radial_segments = 12
+
+[sub_resource type="CylinderMesh" id="Mesh_band"]
+top_radius = 5.6
+bottom_radius = 6.2
+height = 10.0
+radial_segments = 12
+
+[node name="LongGrey" type="Node3D"]
+editor_description = "Level 4. A long slog: one target 72 km out to the north-east, in rain the whole way. Seven waves of fighters come in one after another on the way, and two airfields add to them. Only skymarks to steer by, in murk. Wind is mild."
+script = ExtResource("1_5nfp4")
+chart_title = "THE LONG GREY  -  SHEET 14"
+
+[node name="ShipStart" type="Marker3D" parent="."]
+editor_description = "Where the ship starts: its centre, at this height, heading along this marker's -Z. The Ship under it is the ship the game uses: in play it is taken out and the world moves round it."
+transform = Transform3D(0.669131, 0, -0.743145, 0, 1, 0, 0.743145, 0, 0.669131, 0, 600, 0)
+gizmo_extents = 40.0
+
+[node name="Ship" parent="ShipStart" instance=ExtResource("6_ship")]
+
+[node name="TimeOfDay" type="Node" parent="."]
+editor_description = "The hour and weather the level starts at."
+script = ExtResource("7_tod")
+hour = 15
+clouds = 0.9
+storm = 0.55
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1896872901]
+editor_description = "The sun by day and the moon by night. In play, its direction, colour and energy follow the time of day and the weather (assets/data/sky.tres); its shadow settings are used as set here. It lights the whole ship: the hull's cover shades the inside."
+transform = Transform3D(0.8660253, 0.40293095, -0.29605177, 0, 0.5921035, 0.8058619, 0.5, -0.69789684, 0.5127767, 0, 0, 0)
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 2.28
+light_indirect_energy = 2.0
+light_angular_distance = 0.5
+shadow_enabled = true
+shadow_caster_mask = 1048511
+shadow_blur = 2.2394254
+directional_shadow_split_1 = 0.02
+directional_shadow_split_2 = 0.08
+directional_shadow_split_3 = 0.3
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 300.0
+directional_shadow_pancake_size = 40.0
+
+[node name="SkyFill" type="Node3D" parent="."]
+editor_description = "The sky's light: four soft, shadowed lights low in the sky (elevation_degrees) to the north, east, south and west, each the colour of the sky in its direction (scripts/world/sky_fill.gd). They stand in for ambient light, which is off (assets/data/sky_environment.tres): the sky lights only what it can reach through windows, doorways, hatches and holes. Set energy and elevation_degrees here, and the shadows on each light; specular is off so only the sun and lamps make highlights."
+script = ExtResource("8_fill")
+
+[node name="North" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+shadow_enabled = true
+shadow_caster_mask = 1048511
+shadow_blur = 4.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 150.0
+sky_mode = 1
+
+[node name="East" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+shadow_enabled = true
+shadow_caster_mask = 1048511
+shadow_blur = 4.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 150.0
+sky_mode = 1
+
+[node name="South" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+shadow_enabled = true
+shadow_caster_mask = 1048511
+shadow_blur = 4.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 150.0
+sky_mode = 1
+
+[node name="West" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+shadow_enabled = true
+shadow_caster_mask = 1048511
+shadow_blur = 4.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 150.0
+sky_mode = 1
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1366267952]
+editor_description = "The sky, ambient light, fog, SSAO, SSIL, glow and tonemapping (assets/data/sky_environment.tres, shared with the ship preview). In play the sky colours, fog colour and density and the exposure follow the time of day."
+environment = ExtResource("2_aal0q")
+camera_attributes = ExtResource("9_exposure")
+
+[node name="FogFloor" type="MeshInstance3D" parent="." unique_id=2140978575]
+editor_description = "The top of the fog floor. A ship that sinks into it has a short time to climb out, or the mission fails. This plane only shows it: the height the game uses is TestWorld.FOG_FLOOR_Y (0)."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.065239, 14.38913, -7.333473)
+material_override = SubResource("StandardMaterial3D_esxyi")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_bspqk")
+
+[node name="MarkerOne" parent="." instance=ExtResource("11_islet")]
+editor_description = "A skymark with a lighthouse, 10 km out on 50."
+transform = Transform3D(0.422862, 0, -0.153909, 0, 0.450000, 0, 0.153909, 0, 0.422862, 7660.4, 380.0, -6427.9)
+display_name = "Marker One"
+
+[node name="Lighthouse" parent="MarkerOne" type="MeshInstance3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 30, 0)
+material_override = SubResource("Mat_light_white")
+mesh = SubResource("Mesh_tower")
+
+[node name="Band" parent="MarkerOne/Lighthouse" type="MeshInstance3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 18, 0)
+material_override = SubResource("Mat_light_red")
+mesh = SubResource("Mesh_band")
+
+[node name="TheTooth" parent="." instance=ExtResource("11_islet")]
+editor_description = "A rock spire 21 km out on 40."
+transform = Transform3D(-0.400000, 0, -0.692820, 0, 0.800000, 0, 0.692820, 0, -0.400000, 13498.5, 420.0, -16086.9)
+display_name = "The Tooth"
+
+[node name="Spire" parent="TheTooth" type="MeshInstance3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 160, -10)
+material_override = SubResource("Mat_spire")
+mesh = SubResource("Mesh_spire")
+
+[node name="Harlan" parent="." instance=ExtResource("10_island")]
+editor_description = "An airfield, 28 km out on 55: it scrambles three squadrons of three."
+transform = Transform3D(0.444626, 0, -1.221600, 0, 1.300000, 0, 1.221600, 0, 0.444626, 22936.3, 330.0, -16060.1)
+display_name = "Harlan Field"
+
+[node name="Airfield" parent="Harlan" instance=ExtResource("13_airfield")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+squadron = 3
+sorties = 3
+scramble_range = 8000
+rearm_time = 90
+
+[node name="Twins" parent="." instance=ExtResource("11_islet")]
+editor_description = "A skymark 36 km out on 44."
+transform = Transform3D(0.689365, 0, -0.121554, 0, 0.700000, 0, 0.121554, 0, 0.689365, 25007.7, 400.0, -25896.2)
+display_name = "The Twins"
+
+[node name="MarkerTwo" parent="." instance=ExtResource("11_islet")]
+editor_description = "A skymark with a lighthouse, 46 km out on 52."
+transform = Transform3D(-0.422862, 0, -0.153909, 0, 0.450000, 0, 0.153909, 0, -0.422862, 36248.5, 380.0, -28320.4)
+display_name = "Marker Two"
+
+[node name="Lighthouse" parent="MarkerTwo" type="MeshInstance3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 30, 0)
+material_override = SubResource("Mat_light_white")
+mesh = SubResource("Mesh_tower")
+
+[node name="Band" parent="MarkerTwo/Lighthouse" type="MeshInstance3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 18, 0)
+material_override = SubResource("Mat_light_red")
+mesh = SubResource("Mesh_band")
+
+[node name="Pellam" parent="." instance=ExtResource("10_island")]
+editor_description = "An airfield, 55 km out on 42: three squadrons of four."
+transform = Transform3D(-0.995858, 0, 0.835624, 0, 1.300000, 0, -0.835624, 0, -0.995858, 36802.2, 340.0, -40873.0)
+display_name = "Pellam Field"
+
+[node name="Airfield" parent="Pellam" instance=ExtResource("13_airfield")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+squadron = 4
+sorties = 3
+scramble_range = 8000
+rearm_time = 90
+
+[node name="TheCrown" parent="." instance=ExtResource("11_islet")]
+editor_description = "A rock spire 63 km out on 50."
+transform = Transform3D(0.689440, 0, -0.578509, 0, 0.900000, 0, 0.578509, 0, 0.689440, 48260.8, 430.0, -40495.6)
+display_name = "The Crown"
+
+[node name="Spire" parent="TheCrown" type="MeshInstance3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 160, -10)
+material_override = SubResource("Mat_spire")
+mesh = SubResource("Mesh_spire")
+
+[node name="Greywater" parent="." instance=ExtResource("10_island")]
+editor_description = "The objective, 72 km out on 48: strike its target to win."
+transform = Transform3D(-0.277837, 0, -1.575692, 0, 1.600000, 0, 1.575692, 0, -0.277837, 53506.4, 360.0, -48177.4)
+display_name = "Greywater"
+
+[node name="Target" parent="Greywater" instance=ExtResource("12_target")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+required = true
+
+[node name="Wind" type="Node" parent="."]
+editor_description = "A mild wind from 020, 6 m/s, veering slowly and gusting a little: a slight headwind for the long outbound leg."
+script = ExtResource("14_wind")
+from_deg = 20
+speed = 6
+veer_deg = 15
+gust = 2
+period = 1200
+
+[node name="Waves" type="Node" parent="."]
+editor_description = "Timed fighter waves, sent in this order, each its delay after the one before is shot down."
+
+[node name="Wave1" type="Node" parent="Waves"]
+script = ExtResource("5_7ejp8")
+fighters = 2
+delay = 40
+distance = 2400
+
+[node name="Wave2" type="Node" parent="Waves"]
+script = ExtResource("5_7ejp8")
+fighters = 2
+delay = 100
+distance = 2400
+
+[node name="Wave3" type="Node" parent="Waves"]
+script = ExtResource("5_7ejp8")
+fighters = 3
+delay = 90
+distance = 2400
+
+[node name="Wave4" type="Node" parent="Waves"]
+script = ExtResource("5_7ejp8")
+fighters = 3
+delay = 120
+distance = 2400
+
+[node name="Wave5" type="Node" parent="Waves"]
+script = ExtResource("5_7ejp8")
+fighters = 4
+delay = 100
+distance = 2400
+
+[node name="Wave6" type="Node" parent="Waves"]
+script = ExtResource("5_7ejp8")
+fighters = 4
+delay = 120
+distance = 2400
+
+[node name="Wave7" type="Node" parent="Waves"]
+script = ExtResource("5_7ejp8")
+fighters = 5
+delay = 90
+distance = 2400
+

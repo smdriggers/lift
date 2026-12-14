@@ -1199,7 +1199,7 @@ func _autotest_chart() -> void:
 	var last := track[track.size() - 1] if not track.is_empty() else Vector3(INF, INF, 0.0)
 	var on_track := Vector2(last.x - o.x, last.y - o.z).length() < 400.0
 	# Lay the course to the objective and pass it to the helm.
-	table.cursor = ChartTrack.to_sheet(table.area, objective)
+	table.cursor = ChartTrack.to_sheet(table.view_area(), objective)
 	table.lay_course(objective)
 	await get_tree().create_timer(0.5).timeout
 	table.pass_to_helm()

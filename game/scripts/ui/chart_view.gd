@@ -26,6 +26,9 @@ const TRACK := Color(0.55, 0.08, 0.06)
 const PENCIL := Color(0.22, 0.22, 0.24, 0.85)
 
 var station: ChartTableStation
+## The part of the world the sheet shows, as of this redraw (the station's zoom).
+var _area: Rect2 = Rect2(-10000.0, -10000.0, 20000.0, 20000.0)
+var _grid: float = GRID
 var _wait: float = 0.0
 var _font: Font
 
@@ -51,16 +54,17 @@ func _process(delta: float) -> void:
 
 ## World (x, z) to a point on the sheet, in pixels.
 func _px(world_xz: Vector2) -> Vector2:
-	return ChartTrack.to_sheet(station.area, world_xz) * size
+	return ChartTrack.to_sheet(_area, world_xz) * size
 
 
 func _m_to_px(m: float) -> float:
-	return m / station.area.size.x * size.x
+	return m / _area.size.x * size.x
 
 
 func _draw() -> void:
 	if station == null or station.game() == null:
 		return
+	_area = station.view_area()
 	var g := station.game()
 	var w := g.world
 	draw_rect(Rect2(Vector2.ZERO, size), PAPER)
@@ -81,24 +85,27 @@ func _draw() -> void:
 	_draw_scale(Vector2(size.x - 470, size.y - 70))
 	var title := w.chart_title if w.chart_title != "" else "OPERATIONS CHART"
 	_text(Vector2(40, 64), title, 40, INK)
-	_text(Vector2(40, 100), "True bearings. Grid 5 km. Heights of island tops in metres.", 22, SOFT_INK)
+	var grid_text := String.num(_grid / 1000.0) + " km"
+	var zoom_text := "" if station.net_zoom <= 1.01 else "   Zoom x%.1f" % station.net_zoom
+	_text(Vector2(40, 100), "True bearings. Grid %s. Heights of island tops in metres.%s" % [grid_text, zoom_text], 22, SOFT_INK)
 	draw_rect(Rect2(Vector2(14, 14), size - Vector2(28, 28)), PAPER_EDGE, false, 4.0)
 
 
 func _draw_grid() -> void:
-	var a := station.area
-	var x := ceilf(a.position.x / GRID) * GRID
+	var a := _area
+	_grid = ChartTrack.grid_step(a.size.x)
+	var x := ceilf(a.position.x / _grid) * _grid
 	while x < a.end.x:
 		var p := _px(Vector2(x, a.position.y)).x
 		draw_line(Vector2(p, 0), Vector2(p, size.y), GRID_INK, 2.0)
-		_text(Vector2(p + 6, size.y - 22), "%d" % int(round(x / 1000.0)), 18, GRID_INK.darkened(0.3))
-		x += GRID
-	var z := ceilf(a.position.y / GRID) * GRID
+		_text(Vector2(p + 6, size.y - 22), String.num(snappedf(x / 1000.0, 0.1)), 18, GRID_INK.darkened(0.3))
+		x += _grid
+	var z := ceilf(a.position.y / _grid) * _grid
 	while z < a.end.y:
 		var p := _px(Vector2(a.position.x, z)).y
 		draw_line(Vector2(0, p), Vector2(size.x, p), GRID_INK, 2.0)
-		_text(Vector2(size.x - 60, p - 6), "%d" % int(round(-z / 1000.0)), 18, GRID_INK.darkened(0.3))
-		z += GRID
+		_text(Vector2(size.x - 60, p - 6), String.num(snappedf(-z / 1000.0, 0.1)), 18, GRID_INK.darkened(0.3))
+		z += _grid
 
 
 ## An island's outline: a lumpy ring, the same every time for the same name.
@@ -232,13 +239,19 @@ func _draw_rose(c: Vector2, r: float) -> void:
 
 
 func _draw_scale(at: Vector2) -> void:
-	var len := _m_to_px(10000.0)
+	# The longest round length that takes under a third of the sheet.
+	var metres := 100.0
+	for m: float in [10000.0, 5000.0, 2000.0, 1000.0, 500.0, 200.0]:
+		if m <= _area.size.x / 3.0:
+			metres = m
+			break
+	var len := _m_to_px(metres)
 	for k: int in 5:
 		var x0 := at.x + len * k / 5.0
 		draw_rect(Rect2(Vector2(x0, at.y), Vector2(len / 5.0, 12)), INK if k % 2 == 0 else PAPER)
 	draw_rect(Rect2(at, Vector2(len, 12)), INK, false, 2.0)
 	_text(at + Vector2(-6, -12), "0", 20, INK)
-	_text(at + Vector2(len - 30, -12), "10 km", 20, INK)
+	_text(at + Vector2(len - 30, -12), String.num(metres / 1000.0) + " km" if metres >= 1000.0 else "%d m" % int(metres), 20, INK)
 
 
 func _text(at: Vector2, s: String, px: int, col: Color) -> void:

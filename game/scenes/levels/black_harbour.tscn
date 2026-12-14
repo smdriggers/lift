@@ -1,0 +1,328 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://osnsbgfh3ghe" path="res://scripts/world/test_world.gd" id="1_5nfp4"]
+[ext_resource type="Environment" uid="uid://dx7wkpt8s860l" path="res://assets/data/sky_environment.tres" id="2_aal0q"]
+[ext_resource type="Script" uid="uid://bxjhomj0mjw5e" path="res://scripts/world/island.gd" id="3_5gafj"]
+[ext_resource type="Script" uid="uid://rwbm16w1yh7a" path="res://scripts/world/bomb_target.gd" id="4_w1xuk"]
+[ext_resource type="Script" uid="uid://y22b5b415gin" path="res://scripts/enemies/fighter_wave.gd" id="5_7ejp8"]
+[ext_resource type="PackedScene" path="res://scenes/ship/ship.tscn" id="6_ship"]
+[ext_resource type="Script" uid="uid://ddgssq3gjf6ru" path="res://scripts/world/time_of_day.gd" id="7_tod"]
+[ext_resource type="Script" path="res://scripts/world/sky_fill.gd" id="8_fill"]
+[ext_resource type="CameraAttributesPractical" path="res://assets/data/camera_exposure.tres" id="9_exposure"]
+[ext_resource type="PackedScene" path="res://scenes/levels/parts/island.tscn" id="10_island"]
+[ext_resource type="PackedScene" path="res://scenes/levels/parts/islet.tscn" id="11_islet"]
+[ext_resource type="PackedScene" path="res://scenes/levels/parts/target_rings.tscn" id="12_target"]
+[ext_resource type="PackedScene" path="res://scenes/levels/parts/airfield.tscn" id="13_airfield"]
+[ext_resource type="Script" path="res://scripts/world/wind.gd" id="14_wind"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_esxyi"]
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.8, 0.83, 0.87, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_bspqk"]
+size = Vector2(40000, 40000)
+
+[sub_resource type="StandardMaterial3D" id="Mat_spire"]
+albedo_color = Color(0.36, 0.31, 0.27, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="Mesh_spire"]
+top_radius = 5.0
+bottom_radius = 42.0
+height = 330.0
+radial_segments = 7
+rings = 3
+
+[sub_resource type="StandardMaterial3D" id="Mat_light_white"]
+albedo_color = Color(0.9, 0.89, 0.84, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Mat_light_red"]
+albedo_color = Color(0.7, 0.14, 0.1, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="Mesh_tower"]
+top_radius = 5.0
+bottom_radius = 7.5
+height = 60.0
+radial_segments = 12
+
+[sub_resource type="CylinderMesh" id="Mesh_band"]
+top_radius = 5.6
+bottom_radius = 6.2
+height = 10.0
+radial_segments = 12
+
+[node name="BlackHarbour" type="Node3D"]
+editor_description = "Level 3. A night raid on a single target 30 km out to the south-east, over a scatter of well-stocked airfields that scramble from far off and send squadron after squadron: hard to slip past, so bomb them or fight. Light winds that keep changing. No timed waves."
+script = ExtResource("1_5nfp4")
+chart_title = "BLACK HARBOUR  -  SHEET 11"
+
+[node name="ShipStart" type="Marker3D" parent="."]
+editor_description = "Where the ship starts: its centre, at this height, heading along this marker's -Z. The Ship under it is the ship the game uses: in play it is taken out and the world moves round it."
+transform = Transform3D(-0.500000, 0, -0.866025, 0, 1, 0, 0.866025, 0, -0.500000, 0, 600, 0)
+gizmo_extents = 40.0
+
+[node name="Ship" parent="ShipStart" instance=ExtResource("6_ship")]
+
+[node name="TimeOfDay" type="Node" parent="."]
+editor_description = "The hour and weather the level starts at."
+script = ExtResource("7_tod")
+hour = 1
+clouds = 0.4
+storm = 0
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1896872901]
+editor_description = "The sun by day and the moon by night. In play, its direction, colour and energy follow the time of day and the weather (assets/data/sky.tres); its shadow settings are used as set here. It lights the whole ship: the hull's cover shades the inside."
+transform = Transform3D(0.8660253, 0.40293095, -0.29605177, 0, 0.5921035, 0.8058619, 0.5, -0.69789684, 0.5127767, 0, 0, 0)
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 2.28
+light_indirect_energy = 2.0
+light_angular_distance = 0.5
+shadow_enabled = true
+shadow_caster_mask = 1048511
+shadow_blur = 2.2394254
+directional_shadow_split_1 = 0.02
+directional_shadow_split_2 = 0.08
+directional_shadow_split_3 = 0.3
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 300.0
+directional_shadow_pancake_size = 40.0
+
+[node name="SkyFill" type="Node3D" parent="."]
+editor_description = "The sky's light: four soft, shadowed lights low in the sky (elevation_degrees) to the north, east, south and west, each the colour of the sky in its direction (scripts/world/sky_fill.gd). They stand in for ambient light, which is off (assets/data/sky_environment.tres): the sky lights only what it can reach through windows, doorways, hatches and holes. Set energy and elevation_degrees here, and the shadows on each light; specular is off so only the sun and lamps make highlights."
+script = ExtResource("8_fill")
+
+[node name="North" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+shadow_enabled = true
+shadow_caster_mask = 1048511
+shadow_blur = 4.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 150.0
+sky_mode = 1
+
+[node name="East" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+shadow_enabled = true
+shadow_caster_mask = 1048511
+shadow_blur = 4.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 150.0
+sky_mode = 1
+
+[node name="South" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+shadow_enabled = true
+shadow_caster_mask = 1048511
+shadow_blur = 4.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 150.0
+sky_mode = 1
+
+[node name="West" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+shadow_enabled = true
+shadow_caster_mask = 1048511
+shadow_blur = 4.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 150.0
+sky_mode = 1
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1366267952]
+editor_description = "The sky, ambient light, fog, SSAO, SSIL, glow and tonemapping (assets/data/sky_environment.tres, shared with the ship preview). In play the sky colours, fog colour and density and the exposure follow the time of day."
+environment = ExtResource("2_aal0q")
+camera_attributes = ExtResource("9_exposure")
+
+[node name="FogFloor" type="MeshInstance3D" parent="." unique_id=2140978575]
+editor_description = "The top of the fog floor. A ship that sinks into it has a short time to climb out, or the mission fails. This plane only shows it: the height the game uses is TestWorld.FOG_FLOOR_Y (0)."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.065239, 14.38913, -7.333473)
+material_override = SubResource("StandardMaterial3D_esxyi")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_bspqk")
+
+[node name="HarbourLight" parent="." instance=ExtResource("11_islet")]
+editor_description = "A lit skymark 9 km out on 128."
+transform = Transform3D(0.344720, 0, -0.289254, 0, 0.450000, 0, 0.289254, 0, 0.344720, 7092.1, 380.0, 5541.0)
+display_name = "Harbour Light"
+
+[node name="Lighthouse" parent="HarbourLight" type="MeshInstance3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 30, 0)
+material_override = SubResource("Mat_light_white")
+mesh = SubResource("Mesh_tower")
+
+[node name="Band" parent="HarbourLight/Lighthouse" type="MeshInstance3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 18, 0)
+material_override = SubResource("Mat_light_red")
+mesh = SubResource("Mesh_band")
+
+[node name="Beacon" type="OmniLight3D" parent="HarbourLight"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 78, 0)
+light_color = Color(1, 0.95, 0.8, 1)
+light_energy = 10
+omni_range = 900
+shadow_enabled = false
+
+[node name="Sorrel" parent="." instance=ExtResource("10_island")]
+editor_description = "An airfield, 7 km out on 105: 4 fighters a squadron, 6 squadrons, scrambling from 10 km, rearming in 60 s. Bomb its optional target to stop it."
+transform = Transform3D(1.178200, 0, -0.549404, 0, 1.300000, 0, 0.549404, 0, 1.178200, 6761.5, 320.0, 1811.7)
+display_name = "Sorrel Field"
+
+[node name="Airfield" parent="Sorrel" instance=ExtResource("13_airfield")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+squadron = 4
+sorties = 6
+scramble_range = 10000.0
+rearm_time = 60.0
+
+[node name="Beacon" type="OmniLight3D" parent="Sorrel/Airfield"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 25, 45)
+light_color = Color(1, 0.7, 0.35, 1)
+light_energy = 5
+omni_range = 600
+shadow_enabled = false
+
+[node name="Beacon" type="OmniLight3D" parent="Sorrel/Airfield"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 14, -30)
+light_color = Color(0.9, 0.2, 0.15, 1)
+light_energy = 3
+omni_range = 220
+shadow_enabled = false
+
+[node name="Dunmere" parent="." instance=ExtResource("10_island")]
+editor_description = "An airfield, 12 km out on 142: 3 fighters a squadron, 6 squadrons, scrambling from 10 km, rearming in 60 s. Bomb its optional target to stop it."
+transform = Transform3D(0.528273, 0, -1.132885, 0, 1.250000, 0, 1.132885, 0, 0.528273, 7387.9, 330.0, 9456.1)
+display_name = "Dunmere Field"
+
+[node name="Airfield" parent="Dunmere" instance=ExtResource("13_airfield")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+squadron = 3
+sorties = 6
+scramble_range = 10000.0
+rearm_time = 60.0
+
+[node name="Beacon" type="OmniLight3D" parent="Dunmere/Airfield"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 25, 45)
+light_color = Color(1, 0.7, 0.35, 1)
+light_energy = 5
+omni_range = 600
+shadow_enabled = false
+
+[node name="Beacon" type="OmniLight3D" parent="Dunmere/Airfield"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 14, -30)
+light_color = Color(0.9, 0.2, 0.15, 1)
+light_energy = 3
+omni_range = 220
+shadow_enabled = false
+
+[node name="Pike" parent="." instance=ExtResource("10_island")]
+editor_description = "An airfield, 18 km out on 98: 4 fighters a squadron, 6 squadrons, scrambling from 10 km, rearming in 60 s. Bomb its optional target to stop it."
+transform = Transform3D(-0.336465, 0, -1.255704, 0, 1.300000, 0, 1.255704, 0, -0.336465, 17824.8, 340.0, 2505.1)
+display_name = "Pike Field"
+
+[node name="Airfield" parent="Pike" instance=ExtResource("13_airfield")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+squadron = 4
+sorties = 6
+scramble_range = 10000.0
+rearm_time = 60.0
+
+[node name="Beacon" type="OmniLight3D" parent="Pike/Airfield"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 25, 45)
+light_color = Color(1, 0.7, 0.35, 1)
+light_energy = 5
+omni_range = 600
+shadow_enabled = false
+
+[node name="Beacon" type="OmniLight3D" parent="Pike/Airfield"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 14, -30)
+light_color = Color(0.9, 0.2, 0.15, 1)
+light_energy = 3
+omni_range = 220
+shadow_enabled = false
+
+[node name="Wrenfold" parent="." instance=ExtResource("10_island")]
+editor_description = "An airfield, 22 km out on 136: 3 fighters a squadron, 6 squadrons, scrambling from 10 km, rearming in 60 s. Bomb its optional target to stop it."
+transform = Transform3D(-0.982982, 0, -0.688292, 0, 1.200000, 0, 0.688292, 0, -0.982982, 15282.5, 350.0, 15825.5)
+display_name = "Wrenfold Field"
+
+[node name="Airfield" parent="Wrenfold" instance=ExtResource("13_airfield")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+squadron = 3
+sorties = 6
+scramble_range = 10000.0
+rearm_time = 60.0
+
+[node name="Beacon" type="OmniLight3D" parent="Wrenfold/Airfield"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 25, 45)
+light_color = Color(1, 0.7, 0.35, 1)
+light_energy = 5
+omni_range = 600
+shadow_enabled = false
+
+[node name="Beacon" type="OmniLight3D" parent="Wrenfold/Airfield"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 14, -30)
+light_color = Color(0.9, 0.2, 0.15, 1)
+light_energy = 3
+omni_range = 220
+shadow_enabled = false
+
+[node name="Hask" parent="." instance=ExtResource("10_island")]
+editor_description = "An airfield, 26.5 km out on 112: 4 fighters a squadron, 6 squadrons, scrambling from 10 km, rearming in 60 s. Bomb its optional target to stop it."
+transform = Transform3D(-1.394673, 0, 0.122018, 0, 1.400000, 0, -0.122018, 0, -1.394673, 24570.4, 360.0, 9927.1)
+display_name = "Hask Field"
+
+[node name="Airfield" parent="Hask" instance=ExtResource("13_airfield")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+squadron = 4
+sorties = 6
+scramble_range = 10000.0
+rearm_time = 60.0
+
+[node name="Beacon" type="OmniLight3D" parent="Hask/Airfield"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 25, 45)
+light_color = Color(1, 0.7, 0.35, 1)
+light_energy = 5
+omni_range = 600
+shadow_enabled = false
+
+[node name="Beacon" type="OmniLight3D" parent="Hask/Airfield"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 14, -30)
+light_color = Color(0.9, 0.2, 0.15, 1)
+light_energy = 3
+omni_range = 220
+shadow_enabled = false
+
+[node name="Ashgrove" parent="." instance=ExtResource("10_island")]
+editor_description = "The objective, 30 km out on 118: strike its target to win."
+transform = Transform3D(-1.409539, 0, 0.513030, 0, 1.500000, 0, -0.513030, 0, -1.409539, 26488.4, 360.0, 14084.1)
+display_name = "Ashgrove"
+
+[node name="Target" parent="Ashgrove" instance=ExtResource("12_target")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+required = true
+
+[node name="Beacon" type="OmniLight3D" parent="Ashgrove"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 40, 0)
+light_color = Color(0.95, 0.15, 0.1, 1)
+light_energy = 8
+omni_range = 800
+shadow_enabled = false
+
+[node name="Wind" type="Node" parent="."]
+editor_description = "Light, changeful winds: about 3.5 m/s from the south-south-west, swinging 75 degrees either side and gusting, over a short period of 4 minutes."
+script = ExtResource("14_wind")
+from_deg = 200
+speed = 3.5
+veer_deg = 75
+gust = 2.5
+period = 240
+
+[node name="Waves" type="Node" parent="."]
+editor_description = "Timed fighter waves, sent in this order, each its delay after the one before is shot down."
+
