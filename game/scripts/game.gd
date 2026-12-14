@@ -16,6 +16,8 @@ const DEFAULT_LEVEL := "res://scenes/levels/halvard_raid.tscn"
 enum Outcome { FLYING, WON, LOST }
 
 signal hit_confirmed(killed: bool)
+## A joiner's game was built for another level than the host's: main.gd rebuilds it for that one.
+signal level_mismatch(level: String)
 
 var ship: ShipGreybox
 var ship_controller: ShipController
@@ -42,6 +44,8 @@ var keel_bays: KeelBays
 var nav: ShipNavBuilder
 var waves: WaveDirector
 var hud: Hud
+var pause_menu: PauseMenu
+var _outcome_shown: bool = false
 var environment: Environment
 
 ## Debug: start the local player at a named viewpoint (see ShipGreybox.debug_view).
@@ -68,6 +72,12 @@ var debug_autogun: bool = false
 var combat_enabled: bool = true
 
 # Replicated host -> clients.
+## The level the host is playing (its level_path). A joiner built for another one rejoins with it.
+var net_level: String = "":
+	set(v):
+		net_level = v
+		if v != "" and v != level_path and not multiplayer.is_server():
+			level_mismatch.emit.call_deferred(v)
 var net_kills: int = 0
 var net_ship_hits: int = 0
 ## 1 for each target ring a bomb has struck (TestWorld.targets order).
@@ -216,7 +226,9 @@ func _ready() -> void:
 
 	var cfg := SceneReplicationConfig.new()
 	net_targets_struck.resize(world.targets.size())
-	for prop: String in ["net_kills", "net_ship_hits", "net_crew_lost", "net_targets_struck", "net_sky", "net_outcome"]:
+	if multiplayer.is_server():
+		net_level = level_path
+	for prop: String in ["net_level", "net_kills", "net_ship_hits", "net_crew_lost", "net_targets_struck", "net_sky", "net_outcome"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -234,6 +246,11 @@ func _ready() -> void:
 	hud.name = "Hud"
 	hud.game = self
 	add_child(hud)
+
+	pause_menu = PauseMenu.new()
+	pause_menu.name = "PauseMenu"
+	pause_menu.game = self
+	add_child(pause_menu)
 
 
 # --- Players --------------------------------------------------------------------
@@ -260,6 +277,12 @@ func _process(delta: float) -> void:
 	if _targets_shown != net_targets_struck:
 		_targets_shown = net_targets_struck.duplicate()
 		world.show_struck(_targets_shown)
+	if net_outcome != Outcome.FLYING and not _outcome_shown:
+		_outcome_shown = true
+		# The sortie is over: after the banner has been read, offer the way back to the menu.
+		get_tree().create_timer(5.0).timeout.connect(func() -> void:
+			if pause_menu != null and is_instance_valid(pause_menu):
+				pause_menu.open("MISSION COMPLETE" if net_outcome == Outcome.WON else "MISSION FAILED"))
 	if multiplayer.is_server() and net_outcome == Outcome.FLYING:
 		_check_outcome()
 

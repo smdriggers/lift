@@ -156,7 +156,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		rotate_y(-motion.relative.x * mouse_sensitivity)
 		head.rotation.x = clampf(head.rotation.x - motion.relative.y * mouse_sensitivity, -1.5, 1.5)
 	elif event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		var g := get_tree().get_first_node_in_group("game") as Game
+		if g != null and g.pause_menu != null:
+			g.pause_menu.open()
+		else:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
