@@ -1,0 +1,84 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/searchlight.gd" id="1_light"]
+[ext_resource type="Shader" path="res://assets/shaders/searchlight_beam.gdshader" id="2_beam"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_steel"]
+albedo_color = Color(0.3, 0.32, 0.3, 1)
+roughness = 0.6
+metallic = 0.5
+
+[sub_resource type="BoxMesh" id="Mesh_base"]
+size = Vector3(2.2, 1.6, 2.2)
+
+[sub_resource type="CylinderMesh" id="Mesh_drum"]
+top_radius = 1.1
+bottom_radius = 1.1
+height = 2.4
+radial_segments = 16
+
+[sub_resource type="StandardMaterial3D" id="Mat_lens"]
+shading_mode = 0
+albedo_color = Color(1, 0.97, 0.9, 1)
+emission_enabled = true
+emission = Color(0.9, 0.95, 1, 1)
+emission_energy_multiplier = 8.0
+
+[sub_resource type="CylinderMesh" id="Mesh_lens"]
+top_radius = 0.95
+bottom_radius = 0.95
+height = 0.05
+radial_segments = 16
+
+[sub_resource type="ShaderMaterial" id="Mat_beam"]
+shader = ExtResource("2_beam")
+shader_parameter/color = Color(0.85, 0.92, 1, 1)
+shader_parameter/intensity = 1.0
+shader_parameter/far_fade = 0.75
+
+[sub_resource type="CylinderMesh" id="Mesh_beam"]
+top_radius = 0.012
+bottom_radius = 0.0003
+height = 1.0
+radial_segments = 24
+cap_top = false
+cap_bottom = false
+
+[node name="Searchlight" type="Node3D"]
+editor_description = "A searchlight on an island: it sweeps the sky and follows the ship when she comes near. Islands with a BombTarget add them (Island.searchlights). The Beam is a cone 3 km long (scale 3000: its top radius x 3000, 36 m, is the beam's width at the far end)."
+script = ExtResource("1_light")
+
+[node name="Base" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+material_override = SubResource("Mat_steel")
+mesh = SubResource("Mesh_base")
+
+[node name="Pivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+
+[node name="Drum" type="MeshInstance3D" parent="Pivot"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, -0.6)
+material_override = SubResource("Mat_steel")
+mesh = SubResource("Mesh_drum")
+
+[node name="Lens" type="MeshInstance3D" parent="Pivot"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, -1.82)
+material_override = SubResource("Mat_lens")
+mesh = SubResource("Mesh_lens")
+
+[node name="Light" type="SpotLight3D" parent="Pivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.9)
+light_energy = 12.0
+light_indirect_energy = 0.0
+light_specular = 0.2
+spot_range = 3000.0
+spot_attenuation = 0.6
+spot_angle = 1.4
+spot_angle_attenuation = 0.8
+
+[node name="Beam" type="MeshInstance3D" parent="Pivot"]
+transform = Transform3D(3000, 0, 0, 0, 0, 3000, 0, -3000, 0, 0, 0, -1500)
+material_override = SubResource("Mat_beam")
+mesh = SubResource("Mesh_beam")
+cast_shadow = 0
+extra_cull_margin = 4000.0

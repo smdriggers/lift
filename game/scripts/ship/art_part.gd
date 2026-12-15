@@ -15,6 +15,7 @@ const SOURCES: Array[String] = [
 	"res://assets/models/turret_gun.glb",
 	"res://assets/models/bomb_bay.glb",
 	"res://assets/models/fins.glb",
+	"res://assets/models/cable_quadrants.glb",
 ]
 
 ## The model the part comes from.

@@ -16,7 +16,7 @@ extends EditorScenePostImport
 
 const GLASS := preload("res://assets/materials/glass.tres")
 ## Assets wholly inside the cover.
-const INTERIOR_ASSETS: Array[String] = ["keel", "keel_props", "gas_cells"]
+const INTERIOR_ASSETS: Array[String] = ["keel", "keel_props", "gas_cells", "cable_quadrants"]
 const COVER := preload("res://assets/materials/cover_inner.tres")
 
 
