@@ -1,9 +1,10 @@
 class_name LevelList
 extends RefCounted
 
-## The levels the start menu offers, in the order a campaign would play them (IMPLEMENTATION.md
-## §15, levels). `--level=NAME` can still load any scene in scenes/levels/. Add a level here to put
-## it in the menu. Solo and host pick one; joiners play the host's.
+## The campaign's missions, in the order they're played (DESIGN.md §9.1, IMPLEMENTATION.md §16):
+## the inter-mission screen lists them and winning one opens the next (CampaignProgress, saved by
+## GameState by scene name, so keep a mission's "file" once players have saves). `--level=NAME`
+## can still load any scene in scenes/levels/. Solo and host pick one; joiners play the host's.
 
 const DIR := "res://scenes/levels/"
 

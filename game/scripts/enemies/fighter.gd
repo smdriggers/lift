@@ -99,35 +99,48 @@ func setup(p_game: Game, id: int, pos: Vector3, yaw: float, seed_value: int) -> 
 
 
 func _build_visual() -> void:
-	var paint := GreyboxBuilder.make_material(Color(0.5, 0.16, 0.12), 0.3, 0.6, true)
+	_prop = build_model(self, ENEMY_PAINT)
+
+
+## The enemy's red.
+const ENEMY_PAINT := Color(0.5, 0.16, 0.12)
+
+
+## The fighter's look (box fuselage, wings, tail, canopy and a propeller disc), nose to -z, as
+## children of `parent` in `paint`. Returns the propeller disc, to spin about its y. Also used by
+## the friendly patrol planes over the mooring (MooringBackdrop).
+static func build_model(parent: Node3D, paint_color: Color) -> MeshInstance3D:
+	var paint := GreyboxBuilder.make_material(paint_color, 0.3, 0.6, true)
 	var dark := GreyboxBuilder.make_material(Color(0.15, 0.15, 0.16), 0.5, 0.5, true)
-	_part(BoxMesh.new(), Vector3(1.1, 1.1, 7.6), Vector3(0.0, 0.0, 0.2), paint)     # fuselage
-	_part(BoxMesh.new(), Vector3(10.5, 0.16, 1.9), Vector3(0.0, -0.1, -0.6), paint) # wings
-	_part(BoxMesh.new(), Vector3(3.8, 0.12, 1.0), Vector3(0.0, 0.2, 3.5), paint)    # tailplane
-	_part(BoxMesh.new(), Vector3(0.12, 1.3, 1.1), Vector3(0.0, 0.85, 3.5), paint)   # fin
-	_part(BoxMesh.new(), Vector3(0.7, 0.5, 1.0), Vector3(0.0, 0.7, -0.4), dark)     # canopy
+	_part(parent, Vector3(1.1, 1.1, 7.6), Vector3(0.0, 0.0, 0.2), paint)     # fuselage
+	_part(parent, Vector3(10.5, 0.16, 1.9), Vector3(0.0, -0.1, -0.6), paint) # wings
+	_part(parent, Vector3(3.8, 0.12, 1.0), Vector3(0.0, 0.2, 3.5), paint)    # tailplane
+	_part(parent, Vector3(0.12, 1.3, 1.1), Vector3(0.0, 0.85, 3.5), paint)   # fin
+	_part(parent, Vector3(0.7, 0.5, 1.0), Vector3(0.0, 0.7, -0.4), dark)     # canopy
 	var disc := CylinderMesh.new()
 	disc.top_radius = 1.4
 	disc.bottom_radius = 1.4
 	disc.height = 0.03
 	disc.radial_segments = 16
-	_prop = MeshInstance3D.new()
-	_prop.mesh = disc
-	_prop.position = Vector3(0.0, 0.0, -3.95)
-	_prop.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	var prop := MeshInstance3D.new()
+	prop.mesh = disc
+	prop.position = Vector3(0.0, 0.0, -3.95)
+	prop.rotation = Vector3(PI * 0.5, 0.0, 0.0)
 	var prop_mat := GreyboxBuilder.make_material(Color(0.1, 0.1, 0.1, 0.35), 0.0, 1.0, true)
 	prop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_prop.material_override = prop_mat
-	add_child(_prop)
+	prop.material_override = prop_mat
+	parent.add_child(prop)
+	return prop
 
 
-func _part(m: BoxMesh, size: Vector3, pos: Vector3, mat: Material) -> void:
+static func _part(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> void:
+	var m := BoxMesh.new()
 	m.size = size
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.position = pos
 	mi.material_override = mat
-	add_child(mi)
+	parent.add_child(mi)
 
 
 func _ready() -> void:

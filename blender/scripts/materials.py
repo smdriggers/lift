@@ -84,4 +84,8 @@ MATS = {
     # build_keel_props.py
     "M_BagCanvas": ((0.5, 0.45, 0.33), 0.0, 0.85, 0.0, False),
     "M_TankPaint": ((0.6, 0.61, 0.58), 0.6, 0.4, 0.0, False),
+    # build_mooring_tower.py (the inter-mission screen's mast: outdoors, so it keeps the fog)
+    "M_RedOxide": ((0.3, 0.085, 0.045), 0.35, 0.7, 0.0, False),
+    "M_Concrete": ((0.42, 0.4, 0.36), 0.0, 0.95, 0.0, False),
+    "M_Tarpaper": ((0.07, 0.07, 0.075), 0.0, 0.85, 0.0, False),
 }

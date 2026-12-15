@@ -187,7 +187,7 @@ Refined at the front (bridge: painted walls, curtains, carpet runner). Lived-in 
 - When the ship's lowest point enters the fog, a **countdown** starts (about 60 s, tunable). Climb out before it ends.
 - **[Proposed]** Once clear of the fog the clock recovers at 1 s per second, so dipping in and out repeatedly still runs it down.
 - **[Decided]** If the countdown runs out, the ship is lost and the mission fails (the user, 2026-12-10). Inside the fog visibility is near zero, instruments are what you fly by, and the ambience turns threatening.
-- What happens after a loss (restart the mission, or campaign consequences) is **[Open]**.
+- **[Decided]** After a loss (the user, 2026-12-14): no penalty for now. The mission stays playable and is simply tried again; nothing else in the campaign changes (9).
 
 ### 6.6 Navigation and wind
 **[Decided]** (the user, 2026-12-12):
@@ -288,6 +288,16 @@ Damage is located: a hit damages the part it struck.
 - **Upgrades between missions:** guns, engines, armor, gas capacity, bomb bay, and more.
 - **[Proposed]** One currency or resource earned from missions and spent on upgrades and repairs. The upgrade tree is **[Open]**.
 
+### 9.1 Mission progression [Decided] (the user, 2026-12-14)
+- The story missions are played in order. The first is open from the start; **winning a mission unlocks the next**. Losing one costs nothing: it stays open to try again.
+- Missions already won can be replayed. A **Reset campaign** button starts the campaign over.
+- Progress is saved on the machine that hosts. In co-op **the host's save decides** what can be flown; joiners join the host's sortie as before, and after it everyone returns to their own campaign screen. A shared lobby between missions is for later.
+
+### 9.2 The inter-mission screen [Decided] (the user, 2026-12-14)
+- Between missions the crew is at the **mooring**: the zeppelin rides at a mooring tower on a sky island like those in the missions, nose to the mast. The camera slowly orbits the tower, and a couple of friendly patrol planes circle about.
+- Over it, a menu: the missions with each one's state (won, open or locked), the chosen mission's briefing, the debrief of the last sortie (result, fighters downed, hits taken, crew lost, targets struck), and Fly solo / Host co-op.
+- Upgrades, loadout, crew roster and currency come later (M6).
+
 ---
 
 ## 10. Art and audio
@@ -311,7 +321,7 @@ Damage is located: a hit damages the part it struck.
 
 ## 11. Open questions
 - Number of human players per ship (4 proposed).
-- What follows a ship loss (restart the mission, or campaign consequences).
+- ~~What follows a ship loss.~~ Decided: try the mission again, no penalty (9.1).
 - ~~Detailed magazine and bomb bay layout (sketches to come).~~ Bomb bay decided (7.5). The magazine (ammo stores) is still to come.
 - Upgrade tree contents.
 - Enemy roster beyond fighters.

@@ -4,7 +4,14 @@ extends Node
 ##
 ## User args (after `--`):
 ##   --solo | --host | --join=ADDRESS     start without the menu
-##   --level=NAME                         play scenes/levels/NAME.tscn (default island_strike)
+##   --level=NAME                         play scenes/levels/NAME.tscn (default halvard_raid); not a
+##                                        campaign sortie, so a win doesn't count (GameState)
+##   --campaign-save=PATH                 use this campaign save instead of user://campaign.json
+##   --autotest-campaign                  the inter-mission screen: a won campaign sortie opens the
+##                                        next mission and comes back to the mooring with a debrief
+##                                        (--campaign-shot=PNG: then a screenshot of that screen)
+##   (no --solo/--host/--join) --autotest-shot=PATH  a screenshot of the inter-mission screen
+##   --mooring-time=S                     start the mooring backdrop S seconds into its loop
 ##   --bind=IP                            host bind address (default all interfaces)
 ##   --view=bridge|nav|ladder|keel_aft    start the local player at a debug viewpoint
 ##   --pitch=DEG                          initial look pitch
@@ -91,13 +98,21 @@ const INPUT_MOUSE := {
 	"aim": MOUSE_BUTTON_RIGHT,
 }
 
+const MOORING_SCENE := preload("res://scenes/menu/mooring.tscn")
+
 var game: Game
 var _args: Dictionary = {}
-var _menu: Control
-var _address: LineEdit
-var _status: Label
-var _level_pick: OptionButton
-var _level_blurb: Label
+## The inter-mission screen (DESIGN.md §9.2): its menu, and the mooring scene behind it (freed
+## while a sortie is flown).
+var _menu: CampaignMenu
+var _backdrop: Node3D
+## The mission to fly when no --level says otherwise (LevelList index).
+var _mission_index: int = 0
+## The campaign mission this sortie counts for (its LevelList name), or "" (joiners, --level and
+## command-line starts don't count).
+var _campaign_mission: String = ""
+## What the last campaign win opened, for the debrief.
+var _opened: String = ""
 ## The host's address, while this peer is a joiner (to rejoin if the host plays another level).
 var _join_address: String = ""
 ## The level a joiner rebuilt its game for, from the host.
@@ -113,6 +128,9 @@ func _ready() -> void:
 		_args["solo"] = ""
 		_args["level"] = Game.direct_level
 		Game.direct_level = ""
+	if _args.has("campaign-save"):
+		GameState.load_save(str(_args["campaign-save"]))
+	_mission_index = maxi(LevelList.index_of(str(_args.get("level", ""))), 0)
 	_build_menu()
 	if _args.has("quit-after"):
 		_quit_after(_arg_float("quit-after", 10.0))
@@ -122,10 +140,33 @@ func _ready() -> void:
 		start("host")
 	elif _args.has("join"):
 		start("client", str(_args["join"]))
+	else:
+		if _args.has("autotest-shot"):
+			_autotest_shot(str(_args["autotest-shot"]), _arg_float("shot-delay", 3.0))
+		if _args.has("autotest-campaign"):
+			_autotest_campaign()
+
+
+## Fly a campaign mission from the inter-mission screen.
+func fly_mission(mode: String, index: int) -> void:
+	var id := str((LevelList.ENTRIES[index] as Dictionary)["file"])
+	if not GameState.progress.is_open(id):
+		return
+	_mission_index = index
+	# The mission picked here, not one named with --level when the game was started.
+	_args.erase("level")
+	start(mode)
+	if game != null:
+		_campaign_mission = id
 
 
 func start(mode: String, address: String = "127.0.0.1") -> void:
 	_menu.hide()
+	_campaign_mission = ""
+	_opened = ""
+	if _backdrop != null:
+		_backdrop.queue_free()
+		_backdrop = null
 	game = Game.new()
 	game.name = "Game"
 	if _args.has("level"):
@@ -136,7 +177,7 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	elif mode != "client":
 		# Solo and host play the level picked in the menu; a joiner starts with the default and
 		# rebuilds for the host's level once it hears which (Game.level_mismatch).
-		game.level_path = LevelList.path(_level_pick.selected)
+		game.level_path = LevelList.path(_mission_index)
 	_join_address = address if mode == "client" else ""
 	game.debug_view = str(_args.get("view", ""))
 	game.debug_pitch_deg = _arg_float("pitch", 0.0)
@@ -153,6 +194,7 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	game.combat_enabled = not _args.has("no-enemies")
 	add_child(game)
 	game.pause_menu.exit_requested.connect(func() -> void: _back_to_menu(""))
+	game.sortie_ended.connect(_on_sortie_ended)
 
 	var err: Error = OK
 	match mode:
@@ -342,17 +384,47 @@ func _disconnect_client_signals() -> void:
 		multiplayer.server_disconnected.disconnect(_on_server_disconnected)
 
 
+## A campaign sortie was won or lost: the host (or solo player) records it in its campaign.
+func _on_sortie_ended(outcome: int) -> void:
+	if _campaign_mission == "" or not multiplayer.is_server():
+		return
+	_opened = GameState.record_sortie(_campaign_mission, outcome == Game.Outcome.WON)
+
+
 func _back_to_menu(message: String) -> void:
 	print("[net] ", message)
 	_rejoin_level = ""
 	_disconnect_client_signals()
+	# The debrief of a sortie that got under way (not a failed start or join).
+	if game != null and game.world != null and (game.net_outcome != Game.Outcome.FLYING or game.sortie_time > 10.0):
+		var d := game.debrief()
+		d["opened"] = _opened
+		GameState.last_debrief = d
 	Net.leave()
 	if game != null:
 		game.queue_free()
 		game = null
+	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_status.text = message
+	_show_menu()
+	_menu.set_status(message)
+
+
+## The inter-mission screen: the mooring behind the campaign menu, the next mission chosen.
+func _show_menu() -> void:
+	if _backdrop == null:
+		_backdrop = MOORING_SCENE.instantiate() as Node3D
+		_backdrop.name = "Mooring"
+		if _args.has("mooring-time"):
+			(_backdrop as MooringBackdrop).time = _arg_float("mooring-time", 0.0)
+		add_child(_backdrop)
+		move_child(_backdrop, 0)
+	var last := LevelList.index_of(str(GameState.last_debrief.get("level", "")))
+	var next := LevelList.index_of(_opened) if _opened != "" else (last if last >= 0 else LevelList.index_of(GameState.progress.current()))
+	_menu.refresh()
+	_menu.select(next)
 	_menu.show()
+	_menu.set_status("")
 
 
 # --- Automation -----------------------------------------------------------------
@@ -786,6 +858,55 @@ func _autotest_pivot() -> void:
 	print("PIVOT_TEST %s heading %.0f -> %.0f: swung %.0f deg to port in 20 s, now %.1f deg/s, split %.2f, speed %.1f m/s" % [
 		"PASS" if ok else "FAIL", h0, h1, swung, rate, sc.motion.differential, sc.motion.speed])
 	get_tree().quit(0 if ok else 1)
+
+
+## The inter-mission screen (DESIGN.md §9): a locked mission won't fly; winning the first opens
+## the second, is saved, and the way back lands on the mooring with the debrief and the new
+## mission chosen. Needs --campaign-save, so the player's own campaign is never touched.
+func _autotest_campaign() -> void:
+	if not _args.has("campaign-save"):
+		print("CAMPAIGN_TEST FAIL: give --campaign-save=PATH (a scratch file)")
+		get_tree().quit(1)
+		return
+	GameState.reset_campaign()
+	var first := _id_of(0)
+	var second := _id_of(1)
+	var fresh := GameState.progress.state(first) == CampaignProgress.State.OPEN and GameState.progress.state(second) == CampaignProgress.State.LOCKED
+	await get_tree().create_timer(1.5).timeout
+	var cam := get_viewport().get_camera_3d()
+	var backdrop_up := _backdrop != null and cam != null and _backdrop.is_ancestor_of(cam) and _menu.visible
+	fly_mission("solo", 1)
+	var locked_refused := game == null
+	fly_mission("solo", 0)
+	var flying := game != null and game.level_path == LevelList.path(0) and _backdrop == null and not _menu.visible
+	await get_tree().create_timer(2.0).timeout
+	# Strike every target: the sortie is won.
+	var all := PackedByteArray()
+	all.resize(game.world.targets.size())
+	all.fill(1)
+	game.net_targets_struck = all
+	var won := await _wait_for(func() -> bool: return GameState.progress.is_won(first), 5.0)
+	var opened := GameState.progress.state(second) == CampaignProgress.State.OPEN
+	game.pause_menu.call("_leave", false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var d := GameState.last_debrief
+	var back := game == null and _backdrop != null and _menu.visible and _menu.selected == 1
+	var debriefed := int(d.get("outcome", -1)) == Game.Outcome.WON and str(d.get("opened", "")) == second
+	var saved := CampaignProgress.from_dict(GameState.mission_ids(), JSON.parse_string(FileAccess.get_file_as_string(GameState.save_path)) as Dictionary)
+	var persisted := saved.is_won(first) and saved.state(second) == CampaignProgress.State.OPEN
+	var ok := fresh and backdrop_up and locked_refused and flying and won and opened and back and debriefed and persisted
+	print("CAMPAIGN_TEST %s fresh=%s backdrop=%s locked refused=%s flying=%s won=%s next open=%s back at mooring=%s debrief=%s saved=%s" % [
+		"PASS" if ok else "FAIL", fresh, backdrop_up, locked_refused, flying, won, opened, back, debriefed, persisted])
+	if _args.has("campaign-shot"):
+		# A look at the screen you come back to (it quits when saved).
+		_autotest_shot(str(_args["campaign-shot"]), 10.0)
+		return
+	get_tree().quit(0 if ok else 1)
+
+
+func _id_of(index: int) -> String:
+	return str((LevelList.ENTRIES[index] as Dictionary)["file"])
 
 
 ## Solo: the menu pauses the ship and Resume lets it fly again; Return to menu leaves the game.
@@ -1704,70 +1825,16 @@ func _arg_float(key: String, fallback: float) -> float:
 
 
 func _build_menu() -> void:
-	var centre := CenterContainer.new()
-	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(centre)
-	_menu = centre
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(340.0, 0.0)
-	box.add_theme_constant_override("separation", 10)
-	centre.add_child(box)
-
-	var title := Label.new()
-	title.text = "LIFT"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 56)
-	box.add_child(title)
-	var sub := Label.new()
-	sub.text = "M3 prototype: the whole crew"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(sub)
-
-	var pick_label := Label.new()
-	pick_label.text = "Level (solo and host; joiners play the host's)"
-	box.add_child(pick_label)
-	_level_pick = OptionButton.new()
-	for entry: Dictionary in LevelList.ENTRIES:
-		_level_pick.add_item(str(entry["title"]))
-	var from_arg := LevelList.index_of(str(_args.get("level", "")))
-	_level_pick.selected = maxi(from_arg, 0)
-	_level_pick.item_selected.connect(func(_i: int) -> void: _show_level_blurb())
-	box.add_child(_level_pick)
-	_level_blurb = Label.new()
-	_level_blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_level_blurb.custom_minimum_size = Vector2(340.0, 64.0)
-	box.add_child(_level_blurb)
-	_show_level_blurb()
-
-	var solo := Button.new()
-	solo.text = "Solo"
-	solo.pressed.connect(func() -> void: start("solo"))
-	box.add_child(solo)
-	var host := Button.new()
-	host.text = "Host co-op (port %d)" % Net.DEFAULT_PORT
-	host.pressed.connect(func() -> void: start("host"))
-	box.add_child(host)
-	var row := HBoxContainer.new()
-	box.add_child(row)
-	_address = LineEdit.new()
-	_address.text = "127.0.0.1"
-	_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_address)
-	var join := Button.new()
-	join.text = "Join"
-	join.pressed.connect(func() -> void: start("client", _address.text.strip_edges()))
-	row.add_child(join)
-	var quit := Button.new()
-	quit.text = "Quit"
-	quit.pressed.connect(func() -> void: get_tree().quit())
-	box.add_child(quit)
-	_status = Label.new()
-	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_status)
-
-
-func _show_level_blurb() -> void:
-	_level_blurb.text = str((LevelList.ENTRIES[_level_pick.selected] as Dictionary)["blurb"])
+	_menu = CampaignMenu.new()
+	_menu.name = "CampaignMenu"
+	add_child(_menu)
+	_menu.fly_requested.connect(fly_mission)
+	_menu.join_requested.connect(func(address: String) -> void: start("client", address))
+	_menu.quit_requested.connect(func() -> void: get_tree().quit())
+	if not (_args.has("solo") or _args.has("host") or _args.has("join")):
+		_show_menu()
+		if _args.has("level"):
+			_menu.select(_mission_index)
 
 
 ## The grey-box layout as JSON, for blender/scripts/build_keel.py and friends.
