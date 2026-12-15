@@ -253,8 +253,12 @@ func _process(_delta: float) -> void:
 		var length := clampf(r.vel.length() * 0.025, 2.0, 16.0)
 		var dir := r.vel.normalized()
 		var centre := r.pos - dir * (length * 0.5)
-		var xf := Transform3D(GreyboxBuilder.basis_along(dir) * Basis.from_scale(Vector3(0.12, 0.12, length)), centre)
+		# The ship's are yellow-white; the enemy's red-orange (kept low in green and blue so the
+		# tonemapper doesn't wash them out to white) and a little fatter, to read against the sky.
+		var ours := r.team == TEAM_SHIP
+		var width := 0.12 if ours else 0.2
+		var xf := Transform3D(GreyboxBuilder.basis_along(dir) * Basis.from_scale(Vector3(width, width, length)), centre)
 		_tracers.set_instance_transform(n, xf)
-		_tracers.set_instance_color(n, Color(5.0, 3.0, 1.0) if r.team == TEAM_SHIP else Color(5.0, 1.2, 0.8))
+		_tracers.set_instance_color(n, Color(5.0, 3.0, 1.0) if ours else Color(3.5, 0.25, 0.08))
 		n += 1
 	_tracers.visible_instance_count = n

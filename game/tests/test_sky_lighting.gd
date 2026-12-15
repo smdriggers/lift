@@ -50,8 +50,17 @@ func test_storm_is_dark_and_foggy() -> void:
 	var grey := SkyLighting.evaluate(12.0, 1.0, 0.0)
 	var storm := SkyLighting.evaluate(12.0, 1.0, 1.0)
 	check(storm.zenith.get_luminance() < grey.zenith.get_luminance() * 0.6, "darker sky")
-	check(storm.fog_density > grey.fog_density * 3.0, "thicker fog")
+	check(storm.fog_density > grey.fog_density * 1.5, "thicker fog")
 	check(storm.light_energy < 0.1, "hardly any direct light")
+
+
+func test_an_island_can_be_seen_from_a_kilometre_in_any_weather() -> void:
+	var data := SkyData.new()
+	for storm: float in [0.0, 0.5, 1.0]:
+		for cover: float in [0.0, 0.5, 1.0]:
+			var l := SkyLighting.evaluate(12.0, cover, storm)
+			var seen := exp(-l.fog_density * data.min_visibility)
+			check(seen >= data.visibility_floor - 0.001, "1 km visibility with storm %.1f, cloud %.1f (%.2f)" % [storm, cover, seen])
 
 
 func test_hours_wrap() -> void:

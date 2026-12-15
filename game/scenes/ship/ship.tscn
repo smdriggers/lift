@@ -88,20 +88,8 @@ size = Vector3(0.6, 0.05, 1.9)
 [sub_resource type="BoxShape3D" id="BoxShape3D_f2u7d"]
 size = Vector3(0.5, 0.05, 0.9)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_br6le"]
-disable_fog = true
-albedo_color = Color(0.2, 0.21, 0.22, 1)
-metallic = 0.8
-roughness = 0.4
-
-[sub_resource type="BoxMesh" id="BoxMesh_gw0nt"]
-size = Vector3(0.25, 0.5, 0.5)
-
 [sub_resource type="BoxShape3D" id="BoxShape3D_maswd"]
 size = Vector3(0.5, 0.7, 0.7)
-
-[sub_resource type="BoxMesh" id="BoxMesh_v6hqq"]
-size = Vector3(0.25, 0.5, 0.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_owtci"]
 size = Vector3(0.5, 0.7, 0.7)
@@ -5381,6 +5369,9 @@ size = Vector3(0.6, 17.585701, 0.5)
 [sub_resource type="BoxShape3D" id="BoxShape3D_rq8hl"]
 size = Vector3(0.6, 14.38187, 0.5)
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_quad_big"]
+size = Vector3(1.0, 1.4, 1.2)
+
 [node name="Ship" type="Node3D" unique_id=557079035]
 script = ExtResource("1_sttky")
 
@@ -5621,6 +5612,22 @@ kind = "side"
 [node name="Lamp_side_55" parent="Lighting" unique_id=1131053503 instance=ExtResource("lamp_scene")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.327529, 15.8977995, 74.45)
 kind = "side"
+
+[node name="Lamp_platform_56" parent="Lighting" instance=ExtResource("lamp_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.0300, 15.0078, -107.5538)
+kind = "platform"
+
+[node name="Lamp_platform_57" parent="Lighting" instance=ExtResource("lamp_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.0300, 15.0078, -114.6985)
+kind = "platform"
+
+[node name="Lamp_platform_58" parent="Lighting" instance=ExtResource("lamp_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.0300, 15.0078, 109.0462)
+kind = "platform"
+
+[node name="Lamp_platform_59" parent="Lighting" instance=ExtResource("lamp_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.0300, 15.0078, 101.9615)
+kind = "platform"
 
 [node name="NavCommsProbe" type="ReflectionProbe" parent="." unique_id=2093471766]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.1546683, -69)
@@ -6434,10 +6441,18 @@ script = ExtResource("25_1p3ki")
 source = "res://assets/models/fins.glb"
 part = "Elevator_Starboard"
 
-[node name="Quadrant_rudder" type="MeshInstance3D" parent="ControlSurfaces" unique_id=1216381533]
+[node name="Quadrant_rudder" type="Node3D" parent="ControlSurfaces" unique_id=1216381533]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 9.94779, 98.5)
-material_override = SubResource("StandardMaterial3D_br6le")
-mesh = SubResource("BoxMesh_gw0nt")
+
+[node name="Frame" type="MeshInstance3D" parent="ControlSurfaces/Quadrant_rudder"]
+script = ExtResource("25_1p3ki")
+source = "res://assets/models/cable_quadrants.glb"
+part = "Rudder_Frame"
+
+[node name="Pointer" type="MeshInstance3D" parent="ControlSurfaces/Quadrant_rudder"]
+script = ExtResource("25_1p3ki")
+source = "res://assets/models/cable_quadrants.glb"
+part = "Rudder_Pointer"
 
 [node name="CableQuadrant_rudder" type="Area3D" parent="ControlSurfaces" unique_id=170487190]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 9.94779, 98.5)
@@ -6446,12 +6461,20 @@ collision_mask = 0
 monitoring = false
 
 [node name="Shape" type="CollisionShape3D" parent="ControlSurfaces/CableQuadrant_rudder" unique_id=1784481461]
-shape = SubResource("BoxShape3D_maswd")
+shape = SubResource("BoxShape3D_quad_big")
 
-[node name="Quadrant_elevator" type="MeshInstance3D" parent="ControlSurfaces" unique_id=1897494883]
+[node name="Quadrant_elevator" type="Node3D" parent="ControlSurfaces" unique_id=1897494883]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 9.646976, 97)
-material_override = SubResource("StandardMaterial3D_br6le")
-mesh = SubResource("BoxMesh_v6hqq")
+
+[node name="Frame" type="MeshInstance3D" parent="ControlSurfaces/Quadrant_elevator"]
+script = ExtResource("25_1p3ki")
+source = "res://assets/models/cable_quadrants.glb"
+part = "Elevator_Frame"
+
+[node name="Pointer" type="MeshInstance3D" parent="ControlSurfaces/Quadrant_elevator"]
+script = ExtResource("25_1p3ki")
+source = "res://assets/models/cable_quadrants.glb"
+part = "Elevator_Pointer"
 
 [node name="CableQuadrant_elevator" type="Area3D" parent="ControlSurfaces" unique_id=1433101990]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 9.646976, 97)
@@ -6460,7 +6483,7 @@ collision_mask = 0
 monitoring = false
 
 [node name="Shape" type="CollisionShape3D" parent="ControlSurfaces/CableQuadrant_elevator" unique_id=610775347]
-shape = SubResource("BoxShape3D_owtci")
+shape = SubResource("BoxShape3D_quad_big")
 
 [node name="EngineDamage" type="Node3D" parent="." unique_id=493265405]
 script = ExtResource("28_bfl6p")

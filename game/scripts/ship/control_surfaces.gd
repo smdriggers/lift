@@ -18,6 +18,8 @@ const FIN_Z0 := 77.3
 const FIN_TIP_Z0 := 87.0
 const FIN_Z1 := 102.3
 const TIP_RADIUS := 15.0
+## How far a quadrant's pointer swings at full rudder or elevator (rad): the scale's end marks.
+const POINTER_SWING := 0.7854
 const SURFACE_LENGTH := 3.5
 const THICKNESS := 0.3
 ## How far the fin's root sinks into the envelope.
@@ -38,6 +40,10 @@ var net_health: PackedFloat32Array = PackedFloat32Array([100.0, 100.0])
 var _pivots: Array[Node3D] = []
 ## Ship-space hit boxes, one per fin, stored as AABB(centre, half extents).
 var _boxes: Array[AABB] = []
+## Each cable quadrant's pointer, turned with its surface (see _process).
+var _pointers: Array[Node3D] = []
+## The damage look of each fin's surface, under its hinge (built on the first frame).
+var _damage_fx: Array[ControlSurfaceFx] = []
 
 
 func setup(p_game: Game, p_data: ControlSurfaceData = null) -> void:
@@ -59,6 +65,8 @@ func _ready() -> void:
 	for h: String in HINGES:
 		_pivots.append(get_node(h) as Node3D)
 	_hit_boxes()
+	for i: int in 2:
+		_pointers.append(get_node("Quadrant_%s/Pointer" % ControlSurfaceSim.NAMES[i]) as Node3D)
 	for i: int in 2:
 		var area := get_node("CableQuadrant_%s" % ControlSurfaceSim.NAMES[i]) as Area3D
 		area.set_meta(&"hold", self)
@@ -180,13 +188,34 @@ func _server_repair(i: int) -> void:
 		net_health = sim.health.duplicate()
 
 
+## One damage-look node under each hinge: the surface's root and tip lie along the fin from the
+## hinge node, the root 0.05 m off the hull (build_fins.py).
+func _make_damage_fx() -> void:
+	var hits := ceili(data.max_health / data.damage_per_hit)
+	for k: int in _pivots.size():
+		var dir: Vector3 = FINS[k][0]
+		var hinge_r := (_pivots[k].position - Vector3(0.0, ShipDims.AXIS_Y, 0.0)).dot(dir)
+		var fx := ControlSurfaceFx.new()
+		fx.setup(_pivots[k], dir, ShipDims.hull_radius(FIN_Z1) + 0.05 - hinge_r, TIP_RADIUS - hinge_r, k + 1, hits)
+		_damage_fx.append(fx)
+
+
 func _process(_delta: float) -> void:
 	if game == null:
 		return
+	if _damage_fx.is_empty():
+		_make_damage_fx()
 	var sc := game.ship_controller
 	var defl := deg_to_rad(data.max_deflection_deg)
 	for k: int in _pivots.size():
 		if int(FINS[k][1]) == ControlSurfaceSim.RUDDER:
-			_pivots[k].rotation = Vector3(0.0, -sc.net_rudder * defl, 0.0)
+			_pivots[k].rotation = Vector3(0.0, sc.net_rudder * defl, 0.0)
 		else:
-			_pivots[k].rotation = Vector3(sc.net_elevator * defl, 0.0, 0.0)
+			_pivots[k].rotation = Vector3(-sc.net_elevator * defl, 0.0, 0.0)
+	var air_speed := sc.net_velocity.distance_to(sc.net_wind)
+	for k: int in _damage_fx.size():
+		_damage_fx[k].update_state(health_fraction(int(FINS[k][1])), air_speed)
+	# The quadrants' pointers swing over their scales with the surfaces (the rudder's about y, the
+	# elevator's about x), 45 degrees at full deflection.
+	_pointers[ControlSurfaceSim.RUDDER].rotation = Vector3(0.0, -sc.net_rudder * POINTER_SWING, 0.0)
+	_pointers[ControlSurfaceSim.ELEVATOR].rotation = Vector3(sc.net_elevator * POINTER_SWING, 0.0, 0.0)

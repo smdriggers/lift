@@ -9,7 +9,7 @@ extends Node3D
 ## edited, in the editor as well as in the game.
 
 ## Which kind of lamp this is: its energy, range and shadows come from LightingData.lamp().
-@export_enum("keel", "dorsal", "side", "gondola", "bridge", "navcomms", "shaft") var kind: String = "keel":
+@export_enum("keel", "dorsal", "side", "gondola", "bridge", "navcomms", "shaft", "platform") var kind: String = "keel":
 	set(v):
 		kind = v
 		_apply()

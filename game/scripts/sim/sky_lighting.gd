@@ -116,6 +116,8 @@ static func evaluate(hour: float, cloud_cover: float, storm: float, data: SkyDat
 	r.exposure = lerpf(r.exposure, maxf(r.exposure, data.storm_exposure), storm)
 	r.fog_color = r.horizon.lerp(r.zenith, 0.35 * r.golden)
 	r.fog_density = data.base_fog_density * lerpf(1.0, data.overcast_fog, cloud_cover) * lerpf(1.0, data.storm_fog, storm)
+	# Never so thick that an island can't be seen from data.min_visibility away.
+	r.fog_density = minf(r.fog_density, -log(data.visibility_floor) / data.min_visibility)
 
 	r.moon_phase = data.moon_phase
 	r.moon_disc = (1.0 - r.daylight * 0.85) * (1.0 - r.overcast)

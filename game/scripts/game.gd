@@ -33,6 +33,7 @@ var job_claims: Dictionary = {}
 var spawner: MultiplayerSpawner
 var enemy_spawner: MultiplayerSpawner
 var projectiles: ProjectileManager
+var rain: RainFx
 var fx: WorldFx
 var debug_tools: DebugTools
 var gas_damage: GasDamage
@@ -173,6 +174,10 @@ func _ready() -> void:
 	fx.name = "Fx"
 	add_child(fx)
 	fx.setup(world)
+	# Rain in ship space, round the camera (it hides itself inside the hull and the cabins).
+	rain = RainFx.new()
+	add_child(rain)
+	rain.setup(self)
 	gas_damage = GasDamage.new()
 	gas_damage.name = "GasDamage"
 	gas_damage.game = self

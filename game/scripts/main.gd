@@ -25,6 +25,7 @@ extends Node
 ##   --debug-holes                        host: hole the gas cells after 1 s
 ##   --debug-bullet-holes=N               host: N bullet holes in the envelope's cover after 1 s
 ##   --debug-engine-fire                  host: set engine 1 on fire after 1 s
+##   --debug-fin-hits=N                   host: N hits on the rudder and on the elevator after 1 s (20 shoots them away)
 ##   --start-altitude=M --fog-countdown=S override the start altitude and fog clock
 ##   --port=N                             host/join on port N (tests beside a running game)
 ##   --autotest-dorsal                    walk the dorsal catwalk forward from amidships
@@ -266,6 +267,12 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 		_autotest_fog()
 	if _args.has("debug-engine-fire") and multiplayer.is_server():
 		get_tree().create_timer(1.0).timeout.connect(func() -> void: game.engine_damage.sim.ignite(0))
+	if _args.has("debug-fin-hits") and multiplayer.is_server():
+		var fin_hits := int(_arg_float("debug-fin-hits", 8.0))
+		get_tree().create_timer(1.0).timeout.connect(func() -> void:
+			for k: int in fin_hits:
+				game.control_surfaces.register_hit(ControlSurfaceSim.RUDDER)
+				game.control_surfaces.register_hit(ControlSurfaceSim.ELEVATOR))
 	if _args.has("debug-orbit"):
 		get_tree().create_timer(0.5).timeout.connect(func() -> void: game.debug_tools.toggle_orbit())
 	if _args.has("debug-over-island") and multiplayer.is_server():

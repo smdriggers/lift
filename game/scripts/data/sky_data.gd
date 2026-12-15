@@ -75,6 +75,11 @@ const PATH := "res://assets/data/sky.tres"
 ## Fog multiplier at full overcast and in a full storm.
 @export var overcast_fog: float = 1.6
 @export var storm_fog: float = 6.0
+## Fog never gets thicker than this lets an island (or anything solid) show: at `min_visibility`
+## metres at least `visibility_floor` of what's there comes through the fog (the user, 2026-12-14:
+## an island must be seen from 1 km in the storm). It caps the storm's thickening, not the fog floor.
+@export var min_visibility: float = 1000.0
+@export_range(0.05, 1.0, 0.01) var visibility_floor: float = 0.6
 
 
 ## The game's sky values (PATH), or the defaults if that file is missing.

@@ -80,6 +80,11 @@ const PATH := "res://assets/data/lighting.tres"
 	set(v):
 		shaft_lamp = v
 		emit_changed()
+## The caged lamps on arms over the nose and tail gun platforms.
+@export var platform_lamp: Vector3 = Vector3(1.6, 7.0, 1.0):
+	set(v):
+		platform_lamp = v
+		emit_changed()
 
 @export_group("Bulb halo")
 ## The soft glow and haze round each bulb, a camera-facing sprite (m across).
@@ -109,7 +114,7 @@ const PATH := "res://assets/data/lighting.tres"
 ## True for the caged bulbs hung under a cap (keel, catwalks, gondolas), whose light sits
 ## caged_bulb_drop below the mount point.
 func caged(kind: StringName) -> bool:
-	return kind in [&"keel", &"dorsal", &"side", &"gondola"]
+	return kind in [&"keel", &"dorsal", &"side", &"gondola", &"platform"]
 
 
 ## True for the lamps in rooms with windows, which dim by day (day_dim).
@@ -134,6 +139,8 @@ func lamp(kind: StringName) -> Vector3:
 			return navcomms_lamp
 		&"shaft":
 			return shaft_lamp
+		&"platform":
+			return platform_lamp
 	push_warning("LightingData: unknown lamp kind %s" % kind)
 	return keel_lamp
 
