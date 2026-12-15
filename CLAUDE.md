@@ -29,6 +29,7 @@ Docs mark items **[Decided]**, **[Proposed]** or **[Open]**.
 - **Engine telegraphs:** an engine only follows the bridge's orders if someone is crewing its gondola.
 - **AI crew (M4):** a waypoint nav graph (not a navmesh), host-simulated bots holding stations as occupant `-bot_id`, orders from the comms panel in nav/comms. The stand-ins are gone.
 - **Death:** bots die permanently. Players respawn on the central keel, amidships.
+- **Campaign (M6):** missions are `LevelList` in order; winning one opens the next, a loss costs nothing, won ones can be replayed. The host's save (`GameState`, `user://campaign.json`) decides. Between sorties you're at the inter-mission screen: the ship moored to a mast on a sky island (`scenes/menu/mooring.tscn`) behind the mission menu and debrief (DESIGN.md §9, IMPLEMENTATION.md §16).
 - **Architecture:** the **ship-fixed reference frame**, to be validated in M0. The ship interior stays at the origin and the world moves around it (`IMPLEMENTATION.md` §3.1).
 
 ## Repo layout
@@ -81,6 +82,7 @@ Godot is the `_console.exe` in the install folder above. Run these from the repo
 - In-game debug keys: F1 turns enemy fighters on/off (host), F2 is an outside orbit camera (mouse orbits, wheel zooms), F3 hides the HUD. Keys still work a station from the orbit view. `--debug-orbit` starts in the orbit view. Check them with `--solo --autotest-debug`.
 - Export a Windows build with `<godot> --headless --path game --export-release "Windows Desktop" ../build/windows/Lift.exe` (preset in `game/export_presets.cfg`; `build/` is git-ignored). Ship `Lift.exe` and `Lift.pck` together; host and joiners must run the same build.
 - Export a Mac build with `<godot> --headless --path game --export-release "macOS" ../build/Lift-mac.zip`: a universal (Intel and Apple Silicon) `Lift.app`, ad-hoc signed and not notarized, so the first launch needs right-click > Open (or `xattr -cr Lift.app`). Apple Silicon needs ASTC textures, so the project imports them too (`import_etc2_astc`). Windows and Mac builds made from the same commit play together.
+- Check the campaign with `-- --campaign-save=<scratchpad json> --no-enemies --autotest-campaign` (add `--campaign-shot=<png>`; never run it on the real save). Shoot the inter-mission screen with `-- --campaign-save=<json> --autotest-shot=<png> --shot-delay=12` and no `--solo` (`--mooring-time=S` moves along the orbit).
 - Check networking with a headless `--host --bind=127.0.0.1 --autotest-host=10` plus `--join=127.0.0.1 --autotest-net=7 --autowalk`. Add the same `--port=N` to both if a game is already running.
 
 ## Workflow

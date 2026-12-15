@@ -1,7 +1,8 @@
 class_name PauseMenu
 extends CanvasLayer
 
-## The in-game menu: Esc opens it, Esc (or Resume) closes it. Return to menu leaves the sortie
+## The in-game menu: Esc opens it, Esc (or Resume) closes it. Return to the mooring leaves the sortie
+## for the inter-mission screen
 ## (the host's joiners are dropped with it); Quit leaves the game.
 ## Solo, opening it pauses the whole game. With other players aboard it can't: the ship keeps
 ## flying, and the menu is only an overlay. When the sortie ends (won, or lost in the fog) it opens
@@ -45,7 +46,7 @@ func _ready() -> void:
 	_resume.pressed.connect(close)
 	box.add_child(_resume)
 	var to_menu := Button.new()
-	to_menu.text = "Return to menu"
+	to_menu.text = "Return to the mooring"
 	to_menu.pressed.connect(func() -> void: _leave(false))
 	box.add_child(to_menu)
 	var quit := Button.new()

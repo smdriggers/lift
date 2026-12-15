@@ -18,6 +18,9 @@ enum Outcome { FLYING, WON, LOST }
 signal hit_confirmed(killed: bool)
 ## A joiner's game was built for another level than the host's: main.gd rebuilds it for that one.
 signal level_mismatch(level: String)
+## The sortie was won or lost (net_outcome), once, on every peer. Main records a campaign
+## mission's result from it (GameState, DESIGN.md §9.1).
+signal sortie_ended(outcome: int)
 
 var ship: ShipGreybox
 var ship_controller: ShipController
@@ -47,6 +50,8 @@ var waves: WaveDirector
 var hud: Hud
 var pause_menu: PauseMenu
 var _outcome_shown: bool = false
+## Seconds since the sortie began, on this peer.
+var sortie_time: float = 0.0
 var environment: Environment
 
 ## Debug: start the local player at a named viewpoint (see ShipGreybox.debug_view).
@@ -262,6 +267,7 @@ func _ready() -> void:
 
 ## Host (and solo): spawn our own player and one for each peer that joins.
 func _process(delta: float) -> void:
+	sortie_time += delta
 	if _sky_shown != net_sky:
 		_sky_shown = net_sky
 		var sky := SkyLighting.evaluate(net_sky.x, net_sky.y, net_sky.z, sky_data)
@@ -284,6 +290,7 @@ func _process(delta: float) -> void:
 		world.show_struck(_targets_shown)
 	if net_outcome != Outcome.FLYING and not _outcome_shown:
 		_outcome_shown = true
+		sortie_ended.emit(net_outcome)
 		# The sortie is over: after the banner has been read, offer the way back to the menu.
 		get_tree().create_timer(5.0).timeout.connect(func() -> void:
 			if pause_menu != null and is_instance_valid(pause_menu):
@@ -575,6 +582,24 @@ func targets_struck() -> int:
 
 
 ## Struck targets that count towards winning.
+## The sortie so far, for the inter-mission screen's debrief (DESIGN.md §9.2).
+func debrief() -> Dictionary:
+	var struck := 0
+	for b: int in net_targets_struck:
+		struck += 1 if b != 0 else 0
+	return {
+		"level": level_path.get_file().get_basename(),
+		"outcome": net_outcome,
+		"seconds": sortie_time,
+		"kills": net_kills,
+		"ship_hits": net_ship_hits,
+		"crew_lost": net_crew_lost.duplicate(),
+		"required_struck": required_struck(),
+		"required_total": world.required_count() if world != null else 0,
+		"targets_struck": struck,
+	}
+
+
 func required_struck() -> int:
 	var n := 0
 	for i: int in net_targets_struck.size():

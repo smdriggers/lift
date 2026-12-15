@@ -82,6 +82,12 @@ func apply(l: SkyLighting) -> void:
 	_mat.set_shader_parameter("horizon_color", l.horizon)
 
 
+## Where the scene sits in the world, for a scene with no ShipController (the mooring backdrop
+## is in world space: identity). In play the ship's pose sets it every frame.
+func set_scene_to_world(t: Transform3D) -> void:
+	_mat.set_shader_parameter("scene_to_world", t)
+
+
 ## A lightning strike lights the cloud round world point `pos` (set_flash drives it).
 func flash_at(pos: Vector3) -> void:
 	_mat.set_shader_parameter("flash_pos", pos)

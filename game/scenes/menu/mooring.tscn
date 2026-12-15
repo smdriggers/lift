@@ -1,0 +1,90 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/mooring_backdrop.gd" id="1_backdrop"]
+[ext_resource type="Environment" path="res://assets/data/sky_environment.tres" id="2_env"]
+[ext_resource type="CameraAttributesPractical" path="res://assets/data/camera_exposure.tres" id="3_exposure"]
+[ext_resource type="Script" path="res://scripts/world/sky_fill.gd" id="4_fill"]
+[ext_resource type="PackedScene" path="res://scenes/levels/parts/island.tscn" id="5_island"]
+[ext_resource type="PackedScene" path="res://assets/models/mooring_tower.glb" id="6_mast"]
+[ext_resource type="PackedScene" path="res://scenes/ship/ship.tscn" id="7_ship"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_fog_floor"]
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.8, 0.83, 0.87, 1)
+
+[sub_resource type="PlaneMesh" id="Mesh_fog_floor"]
+size = Vector2(40000, 40000)
+
+[node name="Mooring" type="Node3D"]
+editor_description = "The scene behind the inter-mission screen (DESIGN.md §9.2): the ship riding at the mooring mast on a sky island, with a slowly orbiting camera and friendly patrol planes (built in play). Set the hour, clouds and storm on this node to light it; the camera's orbit, the ship's swing and the planes' circuits are its other properties. The ship's place is set by the mast (MooringBackdrop.SHIP_IN_MAST): move the Mast, not the Ship."
+script = ExtResource("1_backdrop")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+editor_description = "The sun. Its direction, colour and energy follow the hour and the weather; its shadow settings are used as set here."
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 2.28
+light_indirect_energy = 2.0
+light_angular_distance = 0.5
+shadow_enabled = true
+shadow_blur = 2.0
+directional_shadow_split_1 = 0.05
+directional_shadow_split_2 = 0.15
+directional_shadow_split_3 = 0.4
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 900.0
+directional_shadow_pancake_size = 40.0
+
+[node name="SkyFill" type="Node3D" parent="."]
+editor_description = "The sky's light, as in a level (scripts/world/sky_fill.gd)."
+script = ExtResource("4_fill")
+
+[node name="North" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+sky_mode = 1
+
+[node name="East" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+sky_mode = 1
+
+[node name="South" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+sky_mode = 1
+
+[node name="West" type="DirectionalLight3D" parent="SkyFill"]
+light_energy = 0.35
+light_specular = 0.0
+sky_mode = 1
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("2_env")
+camera_attributes = ExtResource("3_exposure")
+
+[node name="FogFloor" type="MeshInstance3D" parent="."]
+editor_description = "The top of the fog floor, far below the island."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 14, 0)
+material_override = SubResource("Mat_fog_floor")
+cast_shadow = 0
+mesh = SubResource("Mesh_fog_floor")
+
+[node name="Island" parent="." instance=ExtResource("5_island")]
+editor_description = "The mooring island. The Mast stands near its rim; the ship rides out over it."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 300, 0)
+searchlights = 0
+
+[node name="Building_1" parent="Island" index="3"]
+visible = false
+
+[node name="Building_3" parent="Island" index="5"]
+visible = false
+
+[node name="Mast" parent="Island" instance=ExtResource("6_mast")]
+editor_description = "The mooring mast (blender/scripts/build_mooring_tower.py). Its head turns with the ship; the ship lies along its +z."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -120)
+
+[node name="Ship" parent="." instance=ExtResource("7_ship")]
+editor_description = "The ship, placed by the script at the mast's yoke each frame."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 324, 1.3)
