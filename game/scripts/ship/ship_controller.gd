@@ -40,6 +40,8 @@ var buoyancy: BuoyancySim
 var fog: FogFloorSim
 ## Host only: the level's wind (its Wind node), or none. Set by Game before _ready.
 var wind: WindSim
+## Host only: how stormy it is, 0-1 (Game keeps it up to date). It strengthens the wind.
+var storm: float = 0.0
 var autopilot: bool = true
 ## The ship's world pose for this frame, on every peer.
 var display_pose: Transform3D = Transform3D.IDENTITY
@@ -184,7 +186,7 @@ func _physics_process(delta: float) -> void:
 	motion.mass = buoyancy.total_mass()
 
 	if wind != null:
-		motion.wind = wind.velocity_at(_time)
+		motion.wind = wind.velocity_at(_time, storm)
 	motion.step(delta)
 	_step_fog(delta)
 	_publish_buoyancy()

@@ -46,6 +46,7 @@ extends Node
 ##   --debug-lightning                    host: a strike ahead of the ship after 1.5 s, held lit
 ##   --start-heading=D                    host: compass heading at the start
 ##   --time=H --clouds=C --storm=S        host: hour of day (0-24), cloud cover and storm (0-1)
+##   --sky-speed=N                        host: the clock and the weather run N times faster
 ##   --autotest-fog                       sink into the fog floor; check countdown and loss
 ##   --autotest-crew                      shoot the chin-turret gunner; check death and keel respawn
 ##   --no-crew                            no AI crew aboard (every station starts free)
@@ -190,6 +191,7 @@ func start(mode: String, address: String = "127.0.0.1") -> void:
 	game.debug_no_clouds = _args.has("no-clouds")
 	game.debug_fog_countdown = _arg_float("fog-countdown", -1.0)
 	game.debug_sky = Vector3(_arg_float("time", NAN), _arg_float("clouds", NAN), _arg_float("storm", NAN))
+	game.debug_sky_speed = _arg_float("sky-speed", 1.0)
 	game.debug_autogun = _args.has("autogun")
 	game.combat_enabled = not _args.has("no-enemies")
 	add_child(game)

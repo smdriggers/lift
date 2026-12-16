@@ -100,6 +100,14 @@ var sky_data: SkyData = SkyData.ship()
 var _sky_shown: Vector3 = Vector3(-1.0, -1.0, -1.0)
 ## Host: real seconds per hour of sky time (the level's TimeOfDay); 0 holds the hour still.
 var _seconds_per_hour: float = 0.0
+## Host: the sky as it really is this frame. net_sky follows it in small steps (SKY_STEP), so
+## the sky isn't re-lit and re-sent every frame.
+var _sky_now: Vector3 = Vector3.ZERO
+## Host: the changing weather, or null if it holds still.
+var _weather: WeatherSim
+const SKY_STEP := 0.003
+## Debug: runs the clock and the weather this many times faster.
+var debug_sky_speed: float = 1.0
 var _lightning: LightningSim
 ## Debug: one strike ahead of the ship after 1.5 s, held lit (for screenshots).
 var debug_lightning: bool = false
@@ -132,9 +140,15 @@ func _ready() -> void:
 	if tod != null:
 		net_sky = tod.sky()
 		_seconds_per_hour = tod.seconds_per_hour
+		# A different sortie, different weather. Only the host's is used.
+		_weather = tod.weather(randi())
+		if _weather != null:
+			net_sky.y = _weather.clouds
+			net_sky.z = _weather.storm
 	for i: int in 3:
 		if not is_nan(debug_sky[i]):
 			net_sky[i] = debug_sky[i]
+	_sky_now = net_sky
 	ship_controller = ShipController.new()
 	ship_controller.name = "ShipController"
 	# The ship starts at the level's ShipStart marker, facing its -Z.
@@ -273,8 +287,7 @@ func _process(delta: float) -> void:
 		var sky := SkyLighting.evaluate(net_sky.x, net_sky.y, net_sky.z, sky_data)
 		world.apply_sky(sky)
 	if multiplayer.is_server():
-		if _seconds_per_hour > 0.0:
-			net_sky.x = fposmod(net_sky.x + delta / _seconds_per_hour, 24.0)
+		_advance_sky(delta * debug_sky_speed)
 		if _lightning == null:
 			_lightning = LightningSim.new(sky_data, 1)
 		if debug_lightning and Time.get_ticks_msec() > 1500:
@@ -297,6 +310,22 @@ func _process(delta: float) -> void:
 				pause_menu.open("MISSION COMPLETE" if net_outcome == Outcome.WON else "MISSION FAILED"))
 	if multiplayer.is_server() and net_outcome == Outcome.FLYING:
 		_check_outcome()
+
+
+## Host: run the clock and the weather on. --clouds and --storm hold theirs where they were put.
+func _advance_sky(dt: float) -> void:
+	if _seconds_per_hour > 0.0:
+		_sky_now.x = fposmod(_sky_now.x + dt / _seconds_per_hour, 24.0)
+	if _weather != null:
+		_weather.step(dt)
+		if is_nan(debug_sky.y):
+			_sky_now.y = _weather.clouds
+		if is_nan(debug_sky.z):
+			_sky_now.z = _weather.storm
+	ship_controller.storm = _sky_now.z
+	var moved := (_sky_now - net_sky).abs()
+	if maxf(moved.x, maxf(moved.y, moved.z)) >= SKY_STEP:
+		net_sky = _sky_now
 
 
 ## Host: the sortie is won when every required target in the level is struck (optional ones,

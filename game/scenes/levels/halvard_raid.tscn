@@ -237,6 +237,10 @@ editor_description = "A ship's lamp. Its kind (and energy scale) picks its energ
 [node name="TimeOfDay" type="Node" parent="." unique_id=590660208]
 editor_description = "The hour and weather the level starts at. Change them to light the level (and the ship) in the editor as the game would."
 script = ExtResource("7_tod")
+seconds_per_hour = 420.0
+weather_changes = true
+clouds_range = Vector2(0.1, 0.85)
+storm_range = Vector2(0, 0.5)
 
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=1896872901]
 editor_description = "The sun by day and the moon by night. In play, its direction, colour and energy follow the time of day and the weather (assets/data/sky.tres); its shadow settings are used as set here. It lights the whole ship: the hull's cover shades the inside."

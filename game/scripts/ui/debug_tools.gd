@@ -108,4 +108,4 @@ func status_text() -> String:
 	var fighters := ("ON" if fighters_on() else "OFF") if multiplayer.is_server() else "host only"
 	var hour := game.net_sky.x
 	var clock := "%02d:%02d" % [int(hour), int(fposmod(hour, 1.0) * 60.0)]
-	return "Debug  F1 fighters %s   F2 outside view %s   F3 hide HUD   sky %s" % [fighters, "ON (mouse orbits, wheel zooms)" if orbiting() else "off", clock]
+	return "Debug  F1 fighters %s   F2 outside view %s   F3 hide HUD   sky %s  cloud %.2f  storm %.2f" % [fighters, "ON (mouse orbits, wheel zooms)" if orbiting() else "off", clock, game.net_sky.y, game.net_sky.z]
