@@ -54,6 +54,10 @@ const SHIP_IN_MAST := Vector3(0.0, 38.5 - ShipDims.AXIS_Y, 4.2 + 117.1)
 ## what it costs to draw (her interior lamps, keel, gas cells and frames).
 @export var hidden_inside: PackedStringArray = ["KeelArt", "HullInternalsArt", "GasCellsArt", "BombBay", "Lighting"]
 
+## The island's buildings that would stand up into the ship, hidden in play. (Hiding them with
+## overrides in the scene works in the editor but not in an exported build.)
+@export var hidden_on_island: PackedStringArray = ["Building_1", "Building_3"]
+
 @export_group("Planes")
 ## The patrol planes, each on a circuit round the orbit's centre: (radius m, height over the
 ## mast's foot m, speed m/s, phase 0-1); a negative speed flies the other way round.
@@ -88,6 +92,10 @@ func _ready() -> void:
 	elif we != null:
 		_env = we.environment
 	if not Engine.is_editor_hint():
+		for n: String in hidden_on_island:
+			var building := get_node_or_null("Island/" + n) as Node3D
+			if building != null:
+				building.visible = false
 		if _ship != null:
 			for n: String in hidden_inside:
 				var part := _ship.get_node_or_null(n) as Node3D
