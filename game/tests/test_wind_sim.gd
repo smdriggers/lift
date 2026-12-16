@@ -41,6 +41,50 @@ func test_veer_and_gust_stay_in_bounds_and_move() -> void:
 	check(smax - smin > 1.5, "and does gust")
 
 
+func _stormy() -> WindSim:
+	var sim := WindSim.new(90.0, 6.0)
+	sim.storm_speed = 7.0
+	sim.storm_gust = 4.0
+	sim.storm_veer_deg = 15.0
+	return sim
+
+
+func test_no_storm_leaves_the_wind_alone() -> void:
+	var sim := _stormy()
+	for t: float in [0.0, 33.0, 512.0]:
+		check_near(sim.speed_at(t, 0.0), 6.0, 1e-4, "speed at %d s" % int(t))
+		check_near(sim.from_deg_at(t, WindSim.STORM_START), 90.0, 1e-4, "direction at %d s" % int(t))
+
+
+func test_a_full_storm_blows_harder_gusts_and_swings() -> void:
+	var sim := _stormy()
+	var sum := 0.0
+	var smin := INF
+	var smax := -INF
+	var lo := INF
+	var hi := -INF
+	for i: int in 3600:
+		var s := sim.speed_at(float(i), 1.0)
+		sum += s
+		smin = minf(smin, s)
+		smax = maxf(smax, s)
+		var off := wrapf(sim.from_deg_at(float(i), 1.0) - 90.0, -180.0, 180.0)
+		lo = minf(lo, off)
+		hi = maxf(hi, off)
+	check_near(sum / 3600.0, 13.0, 0.5, "mean up by 7 m/s")
+	check(smin >= 8.99 and smax <= 17.01, "gusts within 4 m/s of it (%.1f..%.1f)" % [smin, smax])
+	check(smax - smin > 5.0, "and does gust")
+	check(lo >= -15.01 and hi <= 15.01 and hi - lo > 15.0, "swings within 15 deg (%.1f..%.1f)" % [lo, hi])
+
+
+func test_wind_builds_with_the_storm() -> void:
+	var last := -1.0
+	for i: int in 11:
+		var share := WindSim.storm_share(float(i) / 10.0)
+		check(share >= last, "no weaker at storm %.1f" % (float(i) / 10.0))
+		last = share
+
+
 func test_ship_drifts_with_the_wind() -> void:
 	var m := ShipMotion.new()
 	m.wind = Vector3(5.0, 0.0, 0.0)

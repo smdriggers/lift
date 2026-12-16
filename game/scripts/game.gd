@@ -322,6 +322,7 @@ func _advance_sky(dt: float) -> void:
 			_sky_now.y = _weather.clouds
 		if is_nan(debug_sky.z):
 			_sky_now.z = _weather.storm
+	ship_controller.storm = _sky_now.z
 	var moved := (_sky_now - net_sky).abs()
 	if maxf(moved.x, maxf(moved.y, moved.z)) >= SKY_STEP:
 		net_sky = _sky_now

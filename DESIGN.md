@@ -308,6 +308,7 @@ Damage is located: a hit damages the part it struck.
 - Sparse, hard lighting with deep shadows inside the hull.
 - **Sky and weather [Decided]:** the sky outside ranges across the whole day and every weather: night, dawn, midday and brilliant sunsets; cloudless to fully overcast; clear to stormy. Lighting must work in all of them, and at night the ship's own lamps carry the interior.
 - **Weather and time of day in play [Decided] (the user, 2026-12-16):** both change during a mission. Time advances steadily. The weather fluctuates within limits set per mission, so a mission can be themed (narrow limits: a night raid, a long storm) or left to vary naturally (wide limits). **[Proposed]** Weather comes in spells: it holds for 2-5 minutes, then eases over 1-2.5 minutes to a new mix, different every sortie. A sky hour takes 7-12 real minutes, depending on the mission.
+- **Storms affect the wind [Decided] (the user, 2026-12-16).** **[Proposed]** As a storm builds, the level's wind blows harder and less steadily: a full storm adds 7 m/s, with squalls gusting a further ±4 m/s and swinging the direction ±15° over a minute or so.
 - All gondolas feel cramped.
 - Rain on the control car glass (a dedicated shader; the glass is separate meshes).
 - Full brief: `zeppelin-blender-brief.md`. References: `refs/`.
@@ -328,4 +329,4 @@ Damage is located: a hit damages the part it struck.
 - Enemy roster beyond fighters.
 - Airship vs. airship design (heavy guns, enemy crews).
 - Story, factions and setting names.
-- ~~Weather and time of day in play: does a sortie pick them, do they change during it.~~ They change during it (10.1). Still open: whether they affect flight, visibility or combat (storm turbulence, lightning, night gunnery). Wind affects flight (6.6), set per level and independent of the weather. The rest is visual only.
+- ~~Weather and time of day in play: does a sortie pick them, do they change during it.~~ They change during it (10.1). Storms strengthen the wind (10.1). Still open: any other effect on flight, visibility or combat (storm turbulence, lightning strikes on the ship, night gunnery).

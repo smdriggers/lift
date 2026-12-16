@@ -16,6 +16,18 @@ extends Node
 ## Seconds for the slowest swing of direction and speed.
 @export var period: float = 900.0
 
+@export_group("In a storm")
+## What a full storm adds to the mean speed, m/s. It comes on from storm 0.15, gently at first.
+@export_range(0.0, 30.0, 0.1) var storm_speed: float = 7.0
+## How far a full storm's squalls gust above and below that, on top of `gust`, m/s.
+@export_range(0.0, 15.0, 0.1) var storm_gust: float = 4.0
+## How far a full storm's squalls swing the direction either side, on top of `veer_deg`, degrees.
+@export_range(0.0, 90.0, 1.0) var storm_veer_deg: float = 15.0
+
 
 func sim() -> WindSim:
-	return WindSim.new(from_deg, speed, veer_deg, gust, period)
+	var s := WindSim.new(from_deg, speed, veer_deg, gust, period)
+	s.storm_speed = storm_speed
+	s.storm_gust = storm_gust
+	s.storm_veer_deg = storm_veer_deg
+	return s
